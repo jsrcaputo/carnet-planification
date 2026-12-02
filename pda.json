@@ -1,0 +1,2731 @@
+{
+  "meta": {
+    "version": "1.1.0",
+    "source": "PFEQ, Progressions des apprentissages (PDA), Programme-cycle de l'éducation préscolaire, CCQ, Cadres d'évaluation et Apprentissages à prioriser (MEQ)",
+    "description": "Banque pédagogique globale filtrable par rôle, cycle et niveau, incluant les repères de progression officiels du MEQ (en développement, attendu en fin d'année, réinvesti).",
+    "statutsPlanif": [
+      "a_voir",
+      "planifie",
+      "vu",
+      "reinvesti"
+    ],
+    "progressionLegende": {
+      "dev": {
+        "symbole": "→",
+        "label": "En développement (avec intervention)",
+        "couleur": "#3b82f6"
+      },
+      "acquis": {
+        "symbole": "★",
+        "label": "Attendu en fin d'année",
+        "couleur": "#16a34a"
+      },
+      "reinvesti": {
+        "symbole": "■",
+        "label": "Réinvesti",
+        "couleur": "#64748b"
+      }
+    }
+  },
+  "roles": [
+    {
+      "id": "prescolaire",
+      "nom": "Préscolaire (4 ans / 5 ans)",
+      "niveauxDisponibles": [
+        "presco4",
+        "presco5"
+      ],
+      "matieresParDefaut": [
+        "presco_physique",
+        "presco_affectif",
+        "presco_social",
+        "presco_langagier",
+        "presco_cognitif"
+      ]
+    },
+    {
+      "id": "titulaire",
+      "nom": "Titulaire primaire (1re à 6e année)",
+      "niveauxDisponibles": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "matieresParDefaut": [
+        "francais",
+        "mathematique",
+        "univers_social",
+        "science",
+        "ccq",
+        "arts_plastiques"
+      ]
+    },
+    {
+      "id": "adaptation",
+      "nom": "Adaptation scolaire / Multi-niveau",
+      "niveauxDisponibles": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "multiNiveau": true,
+      "matieresParDefaut": [
+        "francais",
+        "mathematique",
+        "univers_social",
+        "science",
+        "ccq",
+        "arts_plastiques"
+      ]
+    },
+    {
+      "id": "specialiste_als",
+      "nom": "Spécialiste — Anglais langue seconde (ALS)",
+      "niveauxDisponibles": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "als"
+      ]
+    },
+    {
+      "id": "specialiste_musique",
+      "nom": "Spécialiste — Musique",
+      "niveauxDisponibles": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "musique"
+      ]
+    },
+    {
+      "id": "specialiste_arts_plastiques",
+      "nom": "Spécialiste — Arts plastiques",
+      "niveauxDisponibles": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "arts_plastiques"
+      ]
+    },
+    {
+      "id": "specialiste_art_dramatique",
+      "nom": "Spécialiste — Art dramatique",
+      "niveauxDisponibles": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "art_dramatique"
+      ]
+    },
+    {
+      "id": "specialiste_danse",
+      "nom": "Spécialiste — Danse",
+      "niveauxDisponibles": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "danse"
+      ]
+    }
+  ],
+  "niveaux": [
+    {
+      "id": "presco4",
+      "nom": "Maternelle 4 ans",
+      "cycle": "presco"
+    },
+    {
+      "id": "presco5",
+      "nom": "Maternelle 5 ans",
+      "cycle": "presco"
+    },
+    {
+      "id": "1",
+      "nom": "1re année",
+      "cycle": "c1"
+    },
+    {
+      "id": "2",
+      "nom": "2e année",
+      "cycle": "c1"
+    },
+    {
+      "id": "3",
+      "nom": "3e année",
+      "cycle": "c2"
+    },
+    {
+      "id": "4",
+      "nom": "4e année",
+      "cycle": "c2"
+    },
+    {
+      "id": "5",
+      "nom": "5e année",
+      "cycle": "c3"
+    },
+    {
+      "id": "6",
+      "nom": "6e année",
+      "cycle": "c3"
+    }
+  ],
+  "blocsHorsMatieres": [
+    {
+      "id": "periode_libre_prof",
+      "nom": "Période libre / Planification (spécialiste)",
+      "couleur": "#64748b",
+      "verrouillable": true
+    },
+    {
+      "id": "liberation",
+      "nom": "Libération (PI, rencontre, formation)",
+      "couleur": "#8b5cf6",
+      "verrouillable": true
+    },
+    {
+      "id": "pedago",
+      "nom": "Journée pédagogique",
+      "couleur": "#ec4899",
+      "journeeEntiere": true,
+      "verrouillable": true
+    },
+    {
+      "id": "conge",
+      "nom": "Congé férié / Relâche / Tempête",
+      "couleur": "#ef4444",
+      "journeeEntiere": true,
+      "verrouillable": true
+    },
+    {
+      "id": "temps_libre_eleves",
+      "nom": "Temps libre / Récompense élèves",
+      "couleur": "#14b8a6",
+      "verrouillable": false
+    },
+    {
+      "id": "routine",
+      "nom": "Routine / Accueil / Causerie",
+      "couleur": "#06b6d4",
+      "verrouillable": true
+    },
+    {
+      "id": "recuperation",
+      "nom": "Récupération / Sous-groupes / Ortho / TES",
+      "couleur": "#f59e0b",
+      "verrouillable": false
+    },
+    {
+      "id": "surveillance",
+      "nom": "Surveillance (cour, corridor, autobus)",
+      "couleur": "#78716c",
+      "verrouillable": true
+    },
+    {
+      "id": "activite_speciale",
+      "nom": "Sortie scolaire / Activité spéciale / Assemblée",
+      "couleur": "#f97316",
+      "verrouillable": true
+    },
+    {
+      "id": "tampon",
+      "nom": "Période tampon / Rattrapage",
+      "couleur": "#84cc16",
+      "verrouillable": false
+    },
+    {
+      "id": "biblio_info",
+      "nom": "Bibliothèque / Informatique / Tablettes",
+      "couleur": "#0ea5e9",
+      "verrouillable": false
+    },
+    {
+      "id": "recreation",
+      "nom": "Récréation",
+      "couleur": "#cbd5e1",
+      "separateur": true,
+      "verrouillable": true
+    },
+    {
+      "id": "diner",
+      "nom": "Dîner",
+      "couleur": "#94a3b8",
+      "separateur": true,
+      "verrouillable": true
+    }
+  ],
+  "matieres": [
+    {
+      "id": "presco_physique",
+      "nom": "Domaine physique et moteur",
+      "couleur": "#10b981",
+      "niveaux": [
+        "presco4",
+        "presco5"
+      ],
+      "competences": [
+        {
+          "id": "pre_phy_c1",
+          "nom": "Accroître son développement physique et moteur",
+          "notions": [
+            {
+              "id": "pre_phy_1",
+              "titre": "Motricité globale (équilibre, locomotion, manipulation)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_phy_2",
+              "titre": "Motricité fine (découpage, tenue du crayon, précision)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_phy_3",
+              "titre": "Schéma corporel et latéralité",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_phy_4",
+              "titre": "Organisation spatiale et temporelle",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_phy_5",
+              "titre": "Saines habitudes de vie (alimentation, hygiène, détente, sécurité)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presco_affectif",
+      "nom": "Domaine affectif",
+      "couleur": "#f43f5e",
+      "niveaux": [
+        "presco4",
+        "presco5"
+      ],
+      "competences": [
+        {
+          "id": "pre_aff_c1",
+          "nom": "Construire sa conscience de soi",
+          "notions": [
+            {
+              "id": "pre_aff_1",
+              "titre": "Reconnaître ses besoins et ses caractéristiques",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_aff_2",
+              "titre": "Exprimer et réguler ses émotions",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_aff_3",
+              "titre": "Expérimenter son autonomie au quotidien",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_aff_4",
+              "titre": "Développer sa confiance en soi et réagir avec assurance",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presco_social",
+      "nom": "Domaine social",
+      "couleur": "#f59e0b",
+      "niveaux": [
+        "presco4",
+        "presco5"
+      ],
+      "competences": [
+        {
+          "id": "pre_soc_c1",
+          "nom": "Vivre des relations harmonieuses avec les autres",
+          "notions": [
+            {
+              "id": "pre_soc_1",
+              "titre": "Participer à la vie de groupe et collaborer",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_soc_2",
+              "titre": "Intégrer les règles de vie et réguler son comportement",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_soc_3",
+              "titre": "Créer des liens et démontrer de l'ouverture aux autres",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "pre_soc_4",
+              "titre": "Résoudre des différends pacifiquement",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presco_langagier",
+      "nom": "Domaine langagier",
+      "couleur": "#3b82f6",
+      "niveaux": [
+        "presco4",
+        "presco5"
+      ],
+      "competences": [
+        {
+          "id": "pre_lan_c1",
+          "nom": "Communiquer à l'oral et à l'écrit",
+          "notions": [
+            {
+              "id": "pre_lan_1",
+              "titre": "Langage oral : interagir, comprendre et élargir son vocabulaire",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_lan_2",
+              "titre": "Conscience phonologique (rimes, syllabes, sons)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_lan_3",
+              "titre": "Éveil à l'écrit et conventions de la lecture",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_lan_4",
+              "titre": "Connaissance du nom et du son de la plupart des lettres",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_lan_5",
+              "titre": "Écriture émergente (prénom, tentatives d'écriture)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "presco_cognitif",
+      "nom": "Domaine cognitif",
+      "couleur": "#8b5cf6",
+      "niveaux": [
+        "presco4",
+        "presco5"
+      ],
+      "competences": [
+        {
+          "id": "pre_cog_c1",
+          "nom": "Découvrir le monde qui l'entoure",
+          "notions": [
+            {
+              "id": "pre_cog_1",
+              "titre": "Éveil aux mathématiques (dénombrement, formes, suites, mesure)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "pre_cog_2",
+              "titre": "Éveil aux sciences et à l'univers social (observer, questionner)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "pre_cog_3",
+              "titre": "Éveil aux arts et imagination",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "pre_cog_4",
+              "titre": "Stratégies et fonctions exécutives (planifier, expérimenter, raconter)",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "francais",
+      "nom": "Français",
+      "couleur": "#2563eb",
+      "niveaux": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "fra_lire",
+          "nom": "Lire des textes variés",
+          "notions": [
+            {
+              "id": "fra_l_1",
+              "titre": "Conscience phonologique et correspondances graphèmes-phonèmes",
+              "niveaux": [
+                "1",
+                "2"
+              ],
+              "progression": {
+                "1": "acquis",
+                "2": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_l_2",
+              "titre": "Décodage, reconnaissance de mots fréquents et fluidité",
+              "niveaux": [
+                "1",
+                "2",
+                "3"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_l_3",
+              "titre": "Stratégies de dépannage en cas d'incompréhension",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_l_4",
+              "titre": "Repérage d'informations explicites",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "reinvesti",
+                "4": "reinvesti",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_l_5",
+              "titre": "Inférences simples et compréhension de l'implicite",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_l_6",
+              "titre": "Idée principale, structure du récit et du texte courant",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_l_7",
+              "titre": "Reprise de l'information (pronoms, substituts) et intertitres",
+              "niveaux": [
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_l_8",
+              "titre": "Réaction, appréciation justifiée et comparaison de textes",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "fra_ecrire",
+          "nom": "Écrire des textes variés",
+          "notions": [
+            {
+              "id": "fra_e_1",
+              "titre": "Calligraphie, copie et écriture de mots/phrases simples",
+              "niveaux": [
+                "1",
+                "2"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_e_2",
+              "titre": "Structure de la phrase de base (majuscule, point, sens)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "reinvesti",
+                "4": "reinvesti",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_e_3",
+              "titre": "Planification et rédaction d'un texte narratif",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_e_4",
+              "titre": "Rédaction d'un texte courant / descriptif en paragraphes",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_e_5",
+              "titre": "Rédaction d'un texte d'opinion structuré",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_e_6",
+              "titre": "Organisateurs textuels et enrichissement du vocabulaire",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "fra_e_7",
+              "titre": "Révision, autocorrection et outils de référence (dictionnaire / aides tech.)",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "fra_langue",
+          "nom": "Conventions linguistiques (Grammaire, Conjugaison, Orthographe)",
+          "notions": [
+            {
+              "id": "fra_g_1",
+              "titre": "Classes de mots (nom, déterminant, adjectif, verbe, pronom)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "reinvesti",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_g_2",
+              "titre": "Accord dans le groupe du nom (GN) — simple et enrichi",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "reinvesti",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_g_3",
+              "titre": "Sujet, prédicat, complément de phrase (CP) et virgule",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_g_4",
+              "titre": "Accord du verbe avec son sujet",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_g_5",
+              "titre": "Conjugaison : présent, imparfait, futur simple",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_g_6",
+              "titre": "Conjugaison : passé composé, conditionnel et impératif",
+              "niveaux": [
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_g_7",
+              "titre": "Conjugaison avancée : plus-que-parfait, repérage passé simple / subjonctif",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "fra_g_8",
+              "titre": "Participe passé avec être",
+              "niveaux": [
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_g_9",
+              "titre": "Participe passé avec avoir (CD avant) et subordonnée relative",
+              "niveaux": [
+                "6"
+              ],
+              "progression": {
+                "6": "dev"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "fra_g_10",
+              "titre": "Orthographe d'usage (liste MEQ) et homophones courants",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "fra_oral",
+          "nom": "Communiquer oralement",
+          "notions": [
+            {
+              "id": "fra_o_1",
+              "titre": "Écoute active et compréhension de consignes/messages",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "reinvesti",
+                "4": "reinvesti",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_o_2",
+              "titre": "Prise de parole structurée et partage d'idées",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "fra_o_3",
+              "titre": "Exposé oral court, résumé ou discussion argumentée",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mathematique",
+      "nom": "Mathématique",
+      "couleur": "#dc2626",
+      "niveaux": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "mat_c1",
+          "nom": "Résoudre une situation-problème (C1)",
+          "notions": [
+            {
+              "id": "mat_c1_1",
+              "titre": "Comprendre la tâche, trier les données et choisir les opérations",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "reinvesti",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_c1_2",
+              "titre": "Structurer une démarche claire (étapes, calculs, validation)",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "mat_c2_arith",
+          "nom": "Raisonner — Arithmétique (C2)",
+          "notions": [
+            {
+              "id": "mat_a_1",
+              "titre": "Sens du nombre, valeur de position, décomposition et comparaison",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_2",
+              "titre": "Addition et soustraction de nombres naturels (sens et calcul)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_3",
+              "titre": "Multiplication (sens, tables et algorithme)",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_4",
+              "titre": "Division (sens du partage et algorithme)",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_5",
+              "titre": "Fractions : sens, représentation, équivalence et comparaison",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_6",
+              "titre": "Opérations sur les fractions (add./soust. ; mult. par naturel [6e])",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_7",
+              "titre": "Nombres décimaux : sens, comparaison, addition et soustraction",
+              "niveaux": [
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "4": "dev",
+                "5": "acquis",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_8",
+              "titre": "Multiplication et division de décimaux par un naturel",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_9",
+              "titre": "Équivalences fraction ↔ décimal ↔ pourcentage",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_a_10",
+              "titre": "Divisibilité, arbre de facteurs, exposants et priorité des opérations",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "mat_a_11",
+              "titre": "Pourcentage d'un nombre et nombres entiers négatifs",
+              "niveaux": [
+                "6"
+              ],
+              "progression": {
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "mat_c2_geo",
+          "nom": "Raisonner — Géométrie et Mesure (C2)",
+          "notions": [
+            {
+              "id": "mat_g_1",
+              "titre": "Repérage dans l'espace et plan cartésien",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_g_2",
+              "titre": "Figures planes (polygones, triangles, quadrilatères) et droites",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_g_3",
+              "titre": "Solides, polyèdres, développements et relation d'Euler",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "mat_g_4",
+              "titre": "Angles (classification et mesure) et frises/dallages (réflexion/translation)",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_g_5",
+              "titre": "Cercle (rayon, diamètre, circonférence, angle au centre)",
+              "niveaux": [
+                "6"
+              ],
+              "progression": {
+                "6": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "mat_g_6",
+              "titre": "Longueurs, conversions d'unités et périmètre",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_g_7",
+              "titre": "Aire et volume (prismes)",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_g_8",
+              "titre": "Temps (durées), température, masse et capacité",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "mat_c2_stat",
+          "nom": "Raisonner — Statistique, Probabilité & Communiquer (C2 / C3)",
+          "notions": [
+            {
+              "id": "mat_s_1",
+              "titre": "Tableaux et diagrammes (bandes, pictogrammes, ligne brisée)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_s_2",
+              "titre": "Diagramme circulaire et moyenne arithmétique",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mat_s_3",
+              "titre": "Probabilités (expériences aléatoires, dénombrement, prédictions)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "mat_s_4",
+              "titre": "Communiquer et justifier à l'aide du langage mathématique (C3)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "univers_social",
+      "nom": "Univers social",
+      "couleur": "#d97706",
+      "niveaux": [
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "us_c1",
+          "nom": "Lire l'organisation d'une société sur son territoire",
+          "notions": [
+            {
+              "id": "us_1",
+              "titre": "Repères dans le temps (ligne du temps) et dans l'espace (cartes)",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "us_2",
+              "titre": "Sociétés iroquoienne et algonquienne vers 1500",
+              "niveaux": [
+                "3",
+                "4"
+              ],
+              "progression": {
+                "3": "acquis",
+                "4": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "us_3",
+              "titre": "Nouvelle-France vers 1645 et vers 1745",
+              "niveaux": [
+                "3",
+                "4"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "us_4",
+              "titre": "Société canadienne vers 1820 et Québec vers 1905",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "acquis",
+                "6": "reinvesti"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "us_5",
+              "titre": "Société québécoise vers 1980",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "us_c2",
+          "nom": "Interpréter le changement dans une société et sur son territoire",
+          "notions": [
+            {
+              "id": "us_6",
+              "titre": "Évolution, continuités et changements entre deux époques",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "us_7",
+              "titre": "Personnages marquants, événements et traces du passé",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            }
+          ]
+        },
+        {
+          "id": "us_c3",
+          "nom": "S'ouvrir à la diversité des sociétés et de leur territoire",
+          "notions": [
+            {
+              "id": "us_8",
+              "titre": "Comparaison avec une autre société (Treize colonies, Inca, Prairies, Mi'kmaq, Inuit)",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "science",
+      "nom": "Science et technologie",
+      "couleur": "#16a34a",
+      "niveaux": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "sci_c1_cycle1",
+          "nom": "Explorer le monde de la science et de la technologie",
+          "notions": [
+            {
+              "id": "sci_1_1",
+              "titre": "Observation, manipulation et questionnement sur le quotidien",
+              "niveaux": [
+                "1",
+                "2"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "sci_demarche",
+          "nom": "Proposer des explications/solutions, utiliser des outils et communiquer",
+          "notions": [
+            {
+              "id": "sci_2",
+              "titre": "Univers matériel (propriétés, mélanges, états, forces, énergie)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "sci_3",
+              "titre": "Univers vivant (besoins, adaptations, chaînes alimentaires, cycles)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "sci_4",
+              "titre": "Terre et espace (météo, eau, sol, saisons, système solaire)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "sci_5",
+              "titre": "Démarche d'investigation scientifique et conception technologique",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ccq",
+      "nom": "Culture et citoyenneté québécoise (CCQ)",
+      "couleur": "#7c3aed",
+      "niveaux": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "ccq_c1",
+          "nom": "Explorer (1er cycle) / Examiner (2e cycle) / Réfléchir de façon critique (3e cycle) sur des réalités culturelles",
+          "notions": [
+            {
+              "id": "ccq_1",
+              "titre": "Conscience de soi et construction identitaire (incluant ES)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "ccq_2",
+              "titre": "Relations entre humains, civilité et vivre-ensemble (incluant ES)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "ccq_3",
+              "titre": "Quête de sens, repères culturels et diversité au Québec",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            },
+            {
+              "id": "ccq_4",
+              "titre": "Relations entre humains et environnement",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "ccq_5",
+              "titre": "Médias, vie numérique et esprit critique",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "ccq_6",
+              "titre": "Pratique du dialogue et justification d'un point de vue",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "als",
+      "nom": "Anglais, langue seconde (ALS)",
+      "couleur": "#0284c7",
+      "niveaux": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "als_c1_cycle1",
+          "nom": "Agir afin de comprendre des textes (1er cycle)",
+          "notions": [
+            {
+              "id": "als_1_1",
+              "titre": "Comprendre routines, consignes, chansons et histoires courtes",
+              "niveaux": [
+                "1",
+                "2"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "als_c2_cycle1",
+          "nom": "Communiquer oralement en anglais (1er cycle)",
+          "notions": [
+            {
+              "id": "als_1_2",
+              "titre": "Participer aux routines et utiliser des mots/expressions ciblés",
+              "niveaux": [
+                "1",
+                "2"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "als_c1",
+          "nom": "Interagir oralement en anglais (2e et 3e cycles)",
+          "notions": [
+            {
+              "id": "als_2_1",
+              "titre": "Langage fonctionnel de classe et échanges spontanés",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "als_2_2",
+              "titre": "Prononciation, vocabulaire ciblé et stratégies de dépannage",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "als_c2",
+          "nom": "Réinvestir sa compréhension de textes (2e et 3e cycles)",
+          "notions": [
+            {
+              "id": "als_2_3",
+              "titre": "Compréhension de textes variés (oraux, écrits, médiatiques)",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "als_2_4",
+              "titre": "Sélection d'informations et réinvestissement dans une tâche",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "als_c3",
+          "nom": "Écrire des textes (2e et 3e cycles)",
+          "notions": [
+            {
+              "id": "als_2_5",
+              "titre": "Rédaction de courts textes à partir d'un modèle",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "als_2_6",
+              "titre": "Conventions linguistiques de base et révision",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arts_plastiques",
+      "nom": "Arts plastiques",
+      "couleur": "#db2777",
+      "niveaux": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "ap_c1",
+          "nom": "Réaliser des créations plastiques personnelles",
+          "notions": [
+            {
+              "id": "ap_1",
+              "titre": "Démarche de création, gestes transformateurs et matériaux variés",
+              "niveaux": [
+                "presco4",
+                "presco5",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "dev",
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "ap_2",
+              "titre": "Langage plastique (couleurs, lignes, formes, textures, espace)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "ap_c2",
+          "nom": "Réaliser des créations plastiques médiatiques",
+          "notions": [
+            {
+              "id": "ap_3",
+              "titre": "Création d'images ayant une intention de communication (affiche, BD, etc.)",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": false
+            }
+          ]
+        },
+        {
+          "id": "ap_c3",
+          "nom": "Apprécier des œuvres d'art et des réalisations",
+          "notions": [
+            {
+              "id": "ap_4",
+              "titre": "Observation d'œuvres, vocabulaire plastique et partage de son appréciation",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "musique",
+      "nom": "Musique",
+      "couleur": "#9333ea",
+      "niveaux": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "mus_c1",
+          "nom": "Inventer des pièces vocales ou instrumentales",
+          "notions": [
+            {
+              "id": "mus_1",
+              "titre": "Exploration sonore, création rythmique et mélodique",
+              "niveaux": [
+                "presco4",
+                "presco5",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "dev",
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "mus_c2",
+          "nom": "Interpréter des pièces musicales",
+          "notions": [
+            {
+              "id": "mus_2",
+              "titre": "Chant, pulsation, rythme et jeu instrumental (individuel / groupe)",
+              "niveaux": [
+                "presco4",
+                "presco5",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "dev",
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            },
+            {
+              "id": "mus_3",
+              "titre": "Lecture et notation musicale (rythmes, hauteurs, nuances)",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "mus_c3",
+          "nom": "Apprécier des œuvres musicales",
+          "notions": [
+            {
+              "id": "mus_4",
+              "titre": "Écoute active, repères culturels et appréciation justifiée",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "art_dramatique",
+      "nom": "Art dramatique",
+      "couleur": "#ea580c",
+      "niveaux": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "ad_c1",
+          "nom": "Inventer des séquences dramatiques",
+          "notions": [
+            {
+              "id": "ad_1",
+              "titre": "Improvisation, création de personnages et de situations",
+              "niveaux": [
+                "presco4",
+                "presco5",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "dev",
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "ad_c2",
+          "nom": "Interpréter des séquences dramatiques",
+          "notions": [
+            {
+              "id": "ad_2",
+              "titre": "Jeu corporel, voix, espace scénique et écoute des partenaires",
+              "niveaux": [
+                "presco4",
+                "presco5",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "dev",
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "ad_c3",
+          "nom": "Apprécier des œuvres théâtrales",
+          "notions": [
+            {
+              "id": "ad_3",
+              "titre": "Réaction et appréciation de prestations ou d'œuvres théâtrales",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "danse",
+      "nom": "Danse",
+      "couleur": "#0d9488",
+      "niveaux": [
+        "presco4",
+        "presco5",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "competences": [
+        {
+          "id": "dan_c1",
+          "nom": "Inventer des danses",
+          "notions": [
+            {
+              "id": "dan_1",
+              "titre": "Exploration du mouvement, de l'espace, du temps et de l'énergie",
+              "niveaux": [
+                "presco4",
+                "presco5",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "dev",
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "dan_c2",
+          "nom": "Interpréter des danses",
+          "notions": [
+            {
+              "id": "dan_2",
+              "titre": "Enchaînements chorégraphiques, rythme et coordination en groupe",
+              "niveaux": [
+                "presco4",
+                "presco5",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "presco4": "dev",
+                "presco5": "dev",
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        },
+        {
+          "id": "dan_c3",
+          "nom": "Apprécier des œuvres chorégraphiques",
+          "notions": [
+            {
+              "id": "dan_3",
+              "titre": "Observation et appréciation de danses et de réalisations",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "1": "dev",
+                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "essentiel": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
