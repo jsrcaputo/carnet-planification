@@ -1,4 +1,6 @@
 // Read-only index over pda.json; user data only stores the ids referenced here.
+import { normalizeText } from './util.js';
+
 const asArray = (v) => (Array.isArray(v) ? v : []);
 
 export function buildCatalog(pda) {
@@ -25,6 +27,7 @@ export function buildCatalog(pda) {
         progression: n.progression && typeof n.progression === 'object' ? n.progression : {},
         competenceId: c.id,
         matiereId: subject.id,
+        _norm: normalizeText(n.titre),
       }));
       const niv = new Set(notions.flatMap((n) => n.niveaux));
       const competence = {
@@ -89,12 +92,13 @@ export function selectableEntries(cat, doc) {
   ].filter((g) => g.items.length);
 }
 
-/** Subjects relevant for coverage: profile defaults + any subject used in planning. */
-export function trackedSubjects(cat, doc) {
+/** Subjects relevant for coverage: profile defaults + any subject used in planning (plus optional extraId). */
+export function trackedSubjects(cat, doc, extraId = '') {
   const ids = new Set(roleOf(cat, doc)?.matieresParDefaut || []);
   for (const l of doc.lessons) {
     for (const id of [l.catalogId, ...l.linkedCatalogIds]) if (cat.subjectById.has(id)) ids.add(id);
   }
+  if (extraId && cat.subjectById.has(extraId)) ids.add(extraId);
   return cat.subjects.filter((s) => ids.has(s.id));
 }
 
