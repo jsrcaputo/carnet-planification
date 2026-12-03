@@ -36,11 +36,71 @@ export function weekday(iso) {
 export function mondayOf(iso) {
   return addDays(iso, 1 - weekday(iso));
 }
+/** First Monday whose Mon–Fri week contains at least one weekday of the month. */
+export function monthGridStart(firstOfMonth) {
+  const w = weekday(firstOfMonth);
+  if (w === 6) return addDays(firstOfMonth, 2);
+  if (w === 7) return addDays(firstOfMonth, 1);
+  return mondayOf(firstOfMonth);
+}
 export function todayISO(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 export function isValidTime(t) {
   return typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+}
+export function periodMinutes(p) {
+  const [h1, m1] = (p?.debut || '00:00').split(':').map(Number);
+  const [h2, m2] = (p?.fin || '00:00').split(':').map(Number);
+  const diff = h2 * 60 + m2 - (h1 * 60 + m1);
+  return diff > 0 ? diff : 0;
+}
+export function formatHours(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+
+/** Statutory Quebec school holidays falling within [debut, fin] (Mon–Fri). */
+export function quebecHolidays(debut, fin) {
+  if (!isValidISO(debut) || !isValidISO(fin)) return [];
+  const yStart = Number(debut.slice(0, 4));
+  const yEnd = Number(fin.slice(0, 4));
+  const nthWeekday = (year, month, dow, n) => {
+    const first = new Date(Date.UTC(year, month - 1, 1));
+    const offset = (dow - first.getUTCDay() + 7) % 7;
+    return toISO(new Date(Date.UTC(year, month - 1, 1 + offset + (n - 1) * 7)));
+  };
+  const easter = (year) => {
+    const a = year % 19;
+    const b = Math.floor(year / 100);
+    const c = year % 100;
+    const d = Math.floor(b / 4);
+    const e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4);
+    const k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31);
+    const day = ((h + l - 7 * m + 114) % 31) + 1;
+    return toISO(new Date(Date.UTC(year, month - 1, day)));
+  };
+  const patriotes = (year) => {
+    const may25 = new Date(Date.UTC(year, 4, 25));
+    const back = (may25.getUTCDay() + 6) % 7 || 7;
+    return toISO(new Date(Date.UTC(year, 4, 25 - back)));
+  };
+  const list = [
+    { date: nthWeekday(yStart, 9, 1, 1), titre: 'Fête du Travail' },
+    { date: nthWeekday(yStart, 10, 1, 2), titre: 'Action de grâce' },
+    { date: addDays(easter(yEnd), -2), titre: 'Vendredi saint' },
+    { date: addDays(easter(yEnd), 1), titre: 'Lundi de Pâques' },
+    { date: patriotes(yEnd), titre: 'Journée nationale des patriotes' },
+  ];
+  return list.filter((x) => x.date >= debut && x.date <= fin && weekday(x.date) <= 5);
 }
 
 const fmtCache = new Map();
@@ -131,6 +191,21 @@ export function lessonsOn(doc, iso) {
   return doc.lessons
     .filter((l) => l.date === iso)
     .sort((a, b) => (order.get(a.slotId) ?? 99) - (order.get(b.slotId) ?? 99));
+}
+/** O(N) lookup maps for rendering grids and batch operations without quadratic scans. */
+export function lessonIndex(doc) {
+  const order = new Map(doc.timetable.periods.map((p, i) => [p.id, i]));
+  const byCell = new Map();
+  const byDate = new Map();
+  for (const l of doc.lessons) {
+    for (const c of lessonCells(doc, l)) byCell.set(`${l.date}|${c}`, l);
+    if (!byDate.has(l.date)) byDate.set(l.date, []);
+    byDate.get(l.date).push(l);
+  }
+  for (const list of byDate.values()) {
+    list.sort((a, b) => (order.get(a.slotId) ?? 99) - (order.get(b.slotId) ?? 99));
+  }
+  return { byCell, byDate };
 }
 export function weekDates(monday) {
   return [0, 1, 2, 3, 4].map((i) => addDays(monday, i));

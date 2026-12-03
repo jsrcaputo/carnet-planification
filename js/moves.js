@@ -1,10 +1,25 @@
 // Placement commands. Each mutates the given draft document and returns { ok, error?, ... }.
 import {
   addDays, inYear, weekday, exceptionOn, cellBlocked, nextAdjacentPeriodId, lessonAt,
-  lessonCells, teachingPeriods, schoolDays, compareCells,
+  lessonCells, teachingPeriods, schoolDays, compareCells, templateCell, lessonIndex,
 } from './calendar.js';
 import { normalizeLesson, routineModel } from './storage.js';
 import { uid } from './util.js';
+
+export function isBlankLesson(l) {
+  return Boolean(
+    l && l.statut === 'planifiee' && !l.locked && !l.routineId
+    && !l.titre.trim() && !l.notes.trim() && !l.privateNotes.trim()
+    && !l.notionIds.length && !l.competenceIds.length
+    && !l.materiel.length && !l.liens.length && !l.tagIds.length,
+  );
+}
+
+export function clearBlankLessons(doc) {
+  const before = doc.lessons.length;
+  doc.lessons = doc.lessons.filter((l) => !isBlankLesson(l));
+  return { ok: true, removed: before - doc.lessons.length };
+}
 
 export function placementError(doc, lesson, date, slotId, ignoreIds = new Set()) {
   if (!inYear(doc, date)) return "Cette date est hors de l'année scolaire.";
@@ -31,7 +46,9 @@ export function moveLesson(doc, id, date, slotId, { copy = false } = {}) {
   const error = placementError(doc, lesson, date, slotId, copy ? new Set() : new Set([id]));
   if (error) return { ok: false, error };
   if (copy) {
-    const c = { ...structuredClone(lesson), id: uid('s'), date, slotId, statut: 'planifiee', routineId: '', locked: false };
+    const tpl = templateCell(doc, weekday(date), slotId);
+    const targetGroup = tpl?.groupId && doc.groups.some((g) => g.id === tpl.groupId) ? tpl.groupId : lesson.groupId;
+    const c = { ...structuredClone(lesson), id: uid('s'), date, slotId, groupId: targetGroup, statut: 'planifiee', routineId: '', locked: false };
     doc.lessons.push(c);
     return { ok: true, lesson: c };
   }
@@ -53,34 +70,62 @@ export function teachingCellsFrom(doc, date, slotId) {
   return out;
 }
 
-export function nextFreeCell(doc, lesson, date = lesson.date, slotId = lesson.slotId) {
+export function nextFreeCell(doc, lesson, date = lesson.date, slotId = lesson.slotId, { preferSameSubject = true } = {}) {
   const ignore = new Set([lesson.id]);
-  for (const c of teachingCellsFrom(doc, date, slotId)) {
+  const cells = teachingCellsFrom(doc, date, slotId);
+  let fallback = null;
+  for (const c of cells) {
     if (c.date === lesson.date && c.slotId === lesson.slotId) continue;
-    if (!placementError(doc, lesson, c.date, c.slotId, ignore)) return c;
+    if (placementError(doc, lesson, c.date, c.slotId, ignore)) continue;
+    if (!fallback) fallback = c;
+    if (preferSameSubject && lesson.catalogId) {
+      const tpl = templateCell(doc, weekday(c.date), c.slotId);
+      if (tpl && !tpl.locked && tpl.catalogId === lesson.catalogId && (!lesson.groupId || !tpl.groupId || tpl.groupId === lesson.groupId)) {
+        return c;
+      }
+    } else {
+      return c;
+    }
   }
-  return null;
+  return fallback;
 }
 
 /**
  * Décaler: pushes the lesson at (date, slotId) to the next available cell and cascades
  * through following lessons until a free cell absorbs the shift. Locked lessons,
  * locked blocks and non-school days are skipped. All-or-nothing.
+ * When `sameSubject: true`, only lessons of the same subject (and group if set) are
+ * shifted, respecting `tpl.groupId` on empty slots.
  */
-export function shiftFrom(doc, date, slotId) {
+export function shiftFrom(doc, date, slotId, { sameSubject = false } = {}) {
   const start = lessonAt(doc, date, slotId);
   if (!start) return { ok: false, error: 'Aucune séance à décaler dans cette case.' };
   if (start.locked) return { ok: false, error: 'Cette séance est verrouillée.' };
+  const filterSubj = sameSubject && Boolean(start.catalogId);
   const cells = teachingCellsFrom(doc, start.date, start.slotId);
   const key = (c) => `${c.date}|${c.slotId}`;
   const occ = new Map();
   for (const l of doc.lessons) for (const c of lessonCells(doc, l)) occ.set(`${l.date}|${c}`, l);
-  const blocked = (c) => cellBlocked(doc, c.date, c.slotId) || occ.get(key(c))?.locked;
+
+  const sameLane = (other) => !filterSubj || (other.catalogId === start.catalogId && (!start.groupId || !other.groupId || other.groupId === start.groupId));
+  const hasTemplateForSubject = filterSubj && Object.values(doc.timetable.template).some(
+    (t) => t && !t.locked && t.catalogId === start.catalogId && (!start.groupId || !t.groupId || t.groupId === start.groupId),
+  );
+  const cellAcceptable = (c) => {
+    if (cellBlocked(doc, c.date, c.slotId)) return false;
+    const other = occ.get(key(c));
+    if (other?.locked) return false;
+    if (!filterSubj) return true;
+    if (other) return sameLane(other);
+    if (!hasTemplateForSubject) return true;
+    const tpl = templateCell(doc, weekday(c.date), c.slotId);
+    return Boolean(tpl && !tpl.locked && tpl.catalogId === start.catalogId && (!start.groupId || !tpl.groupId || tpl.groupId === start.groupId));
+  };
   const fits = (k, span) => {
-    if (k >= cells.length || blocked(cells[k])) return false;
+    if (k >= cells.length || !cellAcceptable(cells[k])) return false;
     if (span === 1) return true;
     const n = cells[k + 1];
-    return !!n && n.date === cells[k].date && nextAdjacentPeriodId(doc, cells[k].slotId) === n.slotId && !blocked(n);
+    return !!n && n.date === cells[k].date && nextAdjacentPeriodId(doc, cells[k].slotId) === n.slotId && cellAcceptable(n);
   };
   const release = (l) => {
     for (const c of lessonCells(doc, l)) if (occ.get(`${l.date}|${c}`) === l) occ.delete(`${l.date}|${c}`);
@@ -111,12 +156,90 @@ export function shiftFrom(doc, date, slotId) {
     for (const c of lessonCells(doc, placed)) occ.set(`${placed.date}|${c}`, l);
     pos = k + span;
   }
-  // Apply after the full plan succeeded, using placed positions.
   for (const { lesson, to } of plan.values()) {
     lesson.date = to.date;
     lesson.slotId = to.slotId;
   }
   return { ok: true, moves: [...plan.values()].map(({ lesson, from, to }) => ({ id: lesson.id, titre: lesson.titre, from, to })) };
+}
+
+/**
+ * Atomic storm/holiday/pedago day action (single undo step).
+ * Marks `date` as an exception and either shifts unlocked non-cancelled lessons of that day
+ * forward onto subsequent school days (cascading cleanly) or marks them cancelled.
+ */
+export function shiftDay(doc, date, { type = 'conge', titre = '', action = 'shift' } = {}) {
+  if (!inYear(doc, date)) return { ok: false, error: "Cette date est hors de l'année scolaire." };
+  if (weekday(date) > 5) return { ok: false, error: 'Choisissez un jour de semaine (lundi à vendredi).' };
+  const periodOrder = new Map(doc.timetable.periods.map((p, i) => [p.id, i]));
+  const dayLessons = doc.lessons
+    .filter((l) => l.date === date && !l.locked && l.statut !== 'annulee')
+    .sort((a, b) => (periodOrder.get(a.slotId) ?? 99) - (periodOrder.get(b.slotId) ?? 99));
+
+  const nextEx = { date, type: type === 'pedago' ? 'pedago' : 'conge', titre: titre || (type === 'pedago' ? 'Journée pédagogique' : 'Congé') };
+  const prevExceptions = doc.calendarExceptions;
+
+  if (action === 'cancel' || !dayLessons.length) {
+    doc.calendarExceptions = doc.calendarExceptions.filter((x) => x.date !== date);
+    doc.calendarExceptions.push(nextEx);
+    if (action === 'cancel') for (const l of dayLessons) l.statut = 'annulee';
+    return { ok: true, action, moves: [], cancelled: action === 'cancel' ? dayLessons.length : 0 };
+  }
+
+  // Tentatively apply the exception so teachingCellsFrom skips `date` automatically.
+  doc.calendarExceptions = [...prevExceptions.filter((x) => x.date !== date), nextEx];
+  const futureDays = schoolDays(doc, addDays(date, 1));
+  const ids = teachingPeriods(doc).map((p) => p.id);
+  const cells = [];
+  for (const d of futureDays) for (const pid of ids) cells.push({ date: d, slotId: pid });
+
+  const key = (c) => `${c.date}|${c.slotId}`;
+  const occ = new Map();
+  for (const l of doc.lessons) for (const c of lessonCells(doc, l)) occ.set(`${l.date}|${c}`, l);
+  const blocked = (c) => cellBlocked(doc, c.date, c.slotId) || occ.get(key(c))?.locked;
+  const fits = (k, span) => {
+    if (k >= cells.length || blocked(cells[k])) return false;
+    if (span === 1) return true;
+    const n = cells[k + 1];
+    return !!n && n.date === cells[k].date && nextAdjacentPeriodId(doc, cells[k].slotId) === n.slotId && !blocked(n);
+  };
+  const release = (l) => {
+    for (const c of lessonCells(doc, l)) if (occ.get(`${l.date}|${c}`) === l) occ.delete(`${l.date}|${c}`);
+  };
+
+  const plan = new Map();
+  const queue = [...dayLessons];
+  dayLessons.forEach(release);
+  let pos = 0;
+  while (queue.length) {
+    const l = queue.shift();
+    const span = l.span === 2 ? 2 : 1;
+    let k = pos;
+    while (k < cells.length && !fits(k, span)) k++;
+    if (k >= cells.length) {
+      doc.calendarExceptions = prevExceptions;
+      return { ok: false, error: "Le décalage de cette journée dépasserait la fin de l'année scolaire. Aucune séance n'a été déplacée." };
+    }
+    const target = cells.slice(k, k + span);
+    const displaced = [];
+    for (const c of target) {
+      const other = occ.get(key(c));
+      if (other && other !== l && !displaced.includes(other)) displaced.push(other);
+    }
+    displaced.forEach(release);
+    queue.push(...displaced);
+    const from = { date: l.date, slotId: l.slotId };
+    plan.set(l.id, { lesson: l, from, to: target[0] });
+    const placed = { ...l, date: target[0].date, slotId: target[0].slotId };
+    for (const c of lessonCells(doc, placed)) occ.set(`${placed.date}|${c}`, l);
+    pos = k + span;
+  }
+
+  for (const { lesson, to } of plan.values()) {
+    lesson.date = to.date;
+    lesson.slotId = to.slotId;
+  }
+  return { ok: true, action: 'shift', moves: [...plan.values()].map(({ lesson, from, to }) => ({ id: lesson.id, titre: lesson.titre, from, to })), cancelled: 0 };
 }
 
 export function setSpan(doc, id, span) {
@@ -148,15 +271,21 @@ function defaultGroupId(doc, preferred) {
   return doc.groups.length === 1 ? doc.groups[0].id : '';
 }
 
-/** Materializes the timetable template on every school day, never overwriting existing lessons. */
-export function applyTemplate(doc, fromDate = doc.year.debut) {
+/** Materializes the timetable template over [fromDate, toDate] in O(N), never overwriting existing lessons. */
+export function applyTemplate(doc, fromDate = doc.year.debut, toDate = doc.year.fin) {
   let created = 0;
-  for (const date of schoolDays(doc, fromDate)) {
-    for (const p of teachingPeriods(doc)) {
-      const t = doc.timetable.template[`${weekday(date)}-${p.id}`];
+  const { byCell } = lessonIndex(doc);
+  const tPeriods = teachingPeriods(doc);
+  for (const date of schoolDays(doc, fromDate, toDate)) {
+    const j = weekday(date);
+    for (const p of tPeriods) {
+      const t = doc.timetable.template[`${j}-${p.id}`];
       if (!t || !t.catalogId || t.locked) continue;
-      if (lessonAt(doc, date, p.id)) continue;
-      doc.lessons.push(normalizeLesson({ id: uid('s'), date, slotId: p.id, catalogId: t.catalogId, groupId: defaultGroupId(doc, t.groupId) }));
+      const k = `${date}|${p.id}`;
+      if (byCell.has(k)) continue;
+      const l = normalizeLesson({ id: uid('s'), date, slotId: p.id, catalogId: t.catalogId, groupId: defaultGroupId(doc, t.groupId) });
+      doc.lessons.push(l);
+      byCell.set(k, l);
       created++;
     }
   }
@@ -212,14 +341,24 @@ export function stopRoutine(doc, routineId, fromDate) {
   return { ok: true, removed: before - doc.lessons.length };
 }
 
-export function ideaToLesson(doc, ideaId, date, slotId, groupId) {
+export function ideaToLesson(doc, ideaId, date, slotId, groupId, { keepIdea = false } = {}) {
   const idea = doc.ideas.find((i) => i.id === ideaId);
   if (!idea) return { ok: false, error: 'Idée introuvable.' };
-  const lesson = normalizeLesson({ id: uid('s'), date, slotId, titre: idea.titre, catalogId: idea.catalogId, notes: idea.notes, groupId: defaultGroupId(doc, groupId) });
+  const tpl = templateCell(doc, weekday(date), slotId);
+  const catalogId = idea.catalogId || (!tpl?.locked ? tpl?.catalogId : '') || '';
+  const lesson = normalizeLesson({
+    id: uid('s'),
+    date,
+    slotId,
+    titre: idea.titre,
+    catalogId,
+    notes: idea.notes,
+    groupId: defaultGroupId(doc, groupId || tpl?.groupId),
+  });
   const error = placementError(doc, lesson, date, slotId);
   if (error) return { ok: false, error };
   doc.lessons.push(lesson);
-  doc.ideas = doc.ideas.filter((i) => i.id !== ideaId);
+  if (!keepIdea) doc.ideas = doc.ideas.filter((i) => i.id !== ideaId);
   return { ok: true, lesson };
 }
 

@@ -17,14 +17,25 @@ export function buildDemoDoc(cat, today) {
   ];
   const plan = { 1: ['francais', 'mathematique', 'francais', 'science', 'arts_plastiques'], 2: ['mathematique', 'francais', 'univers_social', 'mathematique', 'ccq'], 3: ['francais', 'mathematique', 'biblio_info', 'science', 'tampon'], 4: ['mathematique', 'francais', 'francais', 'univers_social', 'arts_plastiques'], 5: ['francais', 'mathematique', 'routine', 'ccq', 'temps_libre_eleves'] };
   const ids = doc.timetable.periods.filter((p) => p.type === 'periode').map((p) => p.id);
-  for (let j = 1; j <= 5; j++) ids.forEach((pid, i) => { doc.timetable.template[`${j}-${pid}`] = { catalogId: plan[j][i], locked: false, groupId: 'g1' }; });
+  for (let j = 1; j <= 5; j++) {
+    ids.forEach((pid, i) => {
+      const isBiblio = j === 3 && pid === 'p3';
+      doc.timetable.template[`${j}-${pid}`] = {
+        catalogId: plan[j][i],
+        locked: isBiblio,
+        groupId: 'g1',
+        ...(isBiblio ? { note: 'Conduire le groupe à la bibliothèque' } : {}),
+      };
+    });
+  }
 
   const anchor = inYear(doc, today) ? today : doc.year.debut;
   const monday = mondayOf(anchor);
   const pedago = addDays(monday, 18);
   if (inYear(doc, pedago)) doc.calendarExceptions.push({ date: pedago, type: 'pedago', titre: 'Journée pédagogique' });
-  applyTemplate(doc, addDays(monday, -7));
-  doc.lessons = doc.lessons.filter((l) => l.date <= addDays(monday, 11));
+  doc.weekMemos[monday] = 'Photocopies d’évaluation math prêtes pour jeudi. Penser aux feuilles d’autorisation pour la sortie au parc.';
+  if (isSchoolDay(doc, anchor)) doc.dayNotes[anchor] = 'Récréation : surveillance cour arrière (10 h – 10 h 20).';
+  applyTemplate(doc, addDays(monday, -7), addDays(monday, 11));
 
   const fra = competencesFor(cat, 'francais', ['3']);
   const mat = competencesFor(cat, 'mathematique', ['3']);

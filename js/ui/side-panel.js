@@ -1,50 +1,201 @@
 import { esc, uid } from '../util.js';
 import { entryOf } from '../catalog.js';
-import { mondayOf, weekDates, formatDate, lessonsOn } from '../calendar.js';
+import { mondayOf, addDays, weekDates, formatDate, lessonsOn, isSchoolDay } from '../calendar.js';
 import { formDialog, confirmDialog } from './dom.js';
 import { subjectOptions, lessonTitle } from './render.js';
+import { planIdeaDialog } from './actions.js';
+import { icon } from './icons.js';
+
+const prepKey = (lessonId, item) => `${lessonId}|${item}`;
 
 export function renderSidePanel(ctx, el) {
   const doc = ctx.doc();
   const { cat } = ctx;
-  const days = weekDates(mondayOf(ctx.ui.date));
+  const monday = mondayOf(ctx.ui.date);
+  const weekLabel = `${formatDate(monday, { day: 'numeric', month: 'short' })} – ${formatDate(addDays(monday, 4), { day: 'numeric', month: 'short' })}`;
+  const memo = doc.weekMemos?.[monday] || '';
+  const doneSet = new Set(doc.prepDone || []);
+  const customPrep = doc.prepCustom?.[monday] || [];
+  const onlyPending = Boolean(ctx.ui.prepOnlyPending);
+
+  const days = weekDates(monday);
+  let totalPrep = customPrep.length;
+  let checkedPrep = customPrep.filter((x) => x.done).length;
+
   const prep = days
+    .filter((date) => isSchoolDay(doc, date))
     .map((date) => ({
       date,
       items: lessonsOn(doc, date)
-        .filter((l) => l.statut !== 'annulee' && l.materiel.length && (!ctx.ui.groupId || !l.groupId || l.groupId === ctx.ui.groupId))
-        .map((l) => ({ l, e: entryOf(cat, doc, l.catalogId) })),
+        .filter((l) => l.statut === 'planifiee' && l.materiel.length && (!ctx.ui.groupId || !l.groupId || l.groupId === ctx.ui.groupId))
+        .map((l) => {
+          const rows = l.materiel.map((m) => {
+            const k = prepKey(l.id, m);
+            const checked = doneSet.has(k);
+            totalPrep++;
+            if (checked) checkedPrep++;
+            return { m, k, checked };
+          });
+          const visibleRows = onlyPending ? rows.filter((r) => !r.checked) : rows;
+          return { l, e: entryOf(cat, doc, l.catalogId), rows: visibleRows };
+        })
+        .filter((x) => x.rows.length),
     }))
     .filter((d) => d.items.length);
-  el.innerHTML = `<div class="panel-head"><h2>Outils</h2><button type="button" class="icon-btn" data-close-panel aria-label="Replier le panneau">⇥</button></div>
+
+  const visibleCustom = onlyPending ? customPrep.filter((x) => !x.done) : customPrep;
+  const pct = totalPrep ? Math.round((checkedPrep / totalPrep) * 100) : 0;
+
+  el.innerHTML = `<div class="panel-head">
+      <h2>Outils</h2>
+      <button type="button" class="icon-btn btn-sm" data-close-panel aria-label="Replier le panneau">${icon('panelClose', 'ico')}</button>
+    </div>
+
     <section class="panel-section">
-      <h3>💡 Bac à idées</h3>
-      <form class="idea-add" data-idea-form><input name="titre" placeholder="Nouvelle idée…" aria-label="Nouvelle idée" autocomplete="off"><button class="btn btn-primary btn-sm" type="submit">Ajouter</button></form>
+      <div class="panel-section-head">
+        <h3>${icon('note', 'ico ico-sm')}Mémo de la semaine</h3>
+        <span class="panel-count">${esc(weekLabel)}</span>
+      </div>
+      <div class="memo-box">
+        <textarea data-week-memo rows="2" placeholder="Thème, devoirs/dictée, sortie, rappels… (imprimé sur la semaine)">${esc(memo)}</textarea>
+      </div>
+    </section>
+
+    <section class="panel-section">
+      <div class="panel-section-head">
+        <h3>${icon('checklist', 'ico ico-sm')}À préparer</h3>
+        <div style="display:inline-flex;align-items:center;gap:.25rem">
+          ${totalPrep ? `<span class="panel-count">${checkedPrep}/${totalPrep}</span>` : ''}
+          ${totalPrep ? `<button type="button" class="btn btn-ghost btn-sm" data-toggle-pending aria-pressed="${onlyPending}" style="min-height:24px;padding:.05rem .42rem;font-size:.72rem">${onlyPending ? 'Tout' : 'Restant'}</button>` : ''}
+          ${totalPrep ? `<button type="button" class="icon-btn btn-sm" data-copy-prep title="Copier la liste de matériel" aria-label="Copier la liste de matériel">${icon('copy', 'ico ico-xs')}</button>` : ''}
+        </div>
+      </div>
+      ${totalPrep ? `<div class="prep-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}
+      <form class="idea-add" data-custom-prep-form>
+        <input name="text" data-custom-prep-input placeholder="Tâche libre (ex. photocopier devoirs)…" aria-label="Ajouter un item à préparer" autocomplete="off">
+        <button class="btn btn-ghost btn-sm" type="submit" aria-label="Ajouter">${icon('plus', 'ico ico-sm')}</button>
+      </form>
+      ${visibleCustom.length ? `<ul class="prep-items">${visibleCustom.map((x) => `<li class="prep-custom-row">
+        <label class="prep-check ${x.done ? 'is-checked' : ''}"><input type="checkbox" data-custom-prep="${esc(x.id)}" ${x.done ? 'checked' : ''}><span>${esc(x.text)}</span></label>
+        <button type="button" class="icon-btn btn-sm is-danger" data-del-custom-prep="${esc(x.id)}" aria-label="Supprimer">${icon('close', 'ico ico-xs')}</button>
+      </li>`).join('')}</ul>` : ''}
+      ${prep.length ? prep.map((d) => `<h4>${esc(formatDate(d.date, { weekday: 'long', day: 'numeric' }))}</h4>
+        <ul class="prep-list">${d.items.map(({ l, e, rows }) => `<li style="--c:${esc(e?.couleur || '#94a3b8')}">
+          <button type="button" class="link-btn" data-open="${esc(l.id)}">${esc(lessonTitle(cat, doc, l))}</button>
+          <ul class="prep-items">${rows.map(({ m, k, checked }) => `<li><label class="prep-check ${checked ? 'is-checked' : ''}"><input type="checkbox" data-prep="${esc(k)}" ${checked ? 'checked' : ''}><span>${esc(m)}</span></label></li>`).join('')}</ul>
+        </li>`).join('')}</ul>`).join('') : (!visibleCustom.length ? `<p class="hint">${totalPrep && onlyPending ? 'Tout est prêt pour cette semaine.' : 'Rien à préparer pour les séances planifiées de cette semaine.'}</p>` : '')}
+    </section>
+
+    <section class="panel-section">
+      <div class="panel-section-head">
+        <h3>${icon('lightbulb', 'ico ico-sm')}Bac à idées</h3>
+        <span class="panel-count">${doc.ideas.length}</span>
+      </div>
+      <form class="idea-add" data-idea-form>
+        <input name="titre" data-idea-input placeholder="Nouvelle idée…" aria-label="Nouvelle idée" autocomplete="off">
+        <button class="btn btn-primary btn-sm" type="submit">Ajouter</button>
+        <select name="catalogId" class="idea-add-subj" aria-label="Matière de l'idée">${subjectOptions(cat, doc, '', { empty: 'Matière (facultatif)…' })}</select>
+      </form>
       <ul class="idea-list">${doc.ideas.map((i) => {
         const e = i.catalogId ? entryOf(cat, doc, i.catalogId) : null;
-        return `<li class="idea" draggable="true" data-idea="${esc(i.id)}" style="--c:${esc(e?.couleur || '#94a3b8')}" tabindex="0">
-          <span class="idea-title">${esc(i.titre || 'Idée sans titre')}</span>${e ? `<small>${esc(e.nom)}</small>` : ''}
-          <button type="button" class="icon-btn btn-sm" data-edit-idea="${esc(i.id)}" aria-label="Modifier l'idée">✎</button></li>`;
-      }).join('') || '<li class="hint">Notez vos idées ici, puis glissez-les dans la grille.</li>'}</ul>
-      ${doc.ideas.length ? '<p class="hint">Glissez une idée vers une case de la semaine ou du jour. Ctrl+Z pour annuler.</p>' : ''}
-    </section>
-    <section class="panel-section">
-      <h3>🧺 À préparer cette semaine</h3>
-      ${prep.length ? prep.map((d) => `<h4>${esc(formatDate(d.date, { weekday: 'long', day: 'numeric' }))}</h4>
-        <ul class="prep-list">${d.items.map(({ l, e }) => `<li style="--c:${esc(e?.couleur || '#94a3b8')}"><button type="button" class="link-btn" data-open="${esc(l.id)}">${esc(lessonTitle(cat, doc, l))}</button>
-          <ul>${l.materiel.map((m) => `<li>${esc(m)}</li>`).join('')}</ul></li>`).join('')}</ul>`).join('') : '<p class="hint">Rien à préparer : le champ « Matériel » des séances de la semaine est vide.</p>'}
+        return `<li class="idea" draggable="true" data-idea="${esc(i.id)}" style="--c:${esc(e?.couleur || '#64748b')}" tabindex="0">
+          <div class="idea-copy">
+            <span class="idea-title">${esc(i.titre || 'Idée sans titre')}</span>
+            ${e ? `<span class="idea-subject">${esc(e.nom)}</span>` : ''}
+          </div>
+          <span class="idea-acts">
+            <button type="button" class="icon-btn btn-sm" data-plan-idea="${esc(i.id)}" title="Planifier dans la grille…" aria-label="Planifier l'idée">${icon('calendarPlus', 'ico ico-xs')}</button>
+            <button type="button" class="icon-btn btn-sm" data-edit-idea="${esc(i.id)}" title="Modifier l'idée" aria-label="Modifier l'idée">${icon('edit', 'ico ico-xs')}</button>
+          </span>
+        </li>`;
+      }).join('') || '<li class="hint">Notez vos idées ici, puis planifiez-les ou glissez-les dans la grille.</li>'}</ul>
     </section>`;
+
+  const memoEl = el.querySelector('[data-week-memo]');
+  memoEl.onblur = () => {
+    const val = memoEl.value.trim();
+    if (val === (ctx.doc().weekMemos?.[monday] || '').trim()) return;
+    ctx.run((d) => {
+      d.weekMemos = d.weekMemos || {};
+      if (val) d.weekMemos[monday] = val;
+      else delete d.weekMemos[monday];
+    }, { scope: 'chrome', undoLabel: 'mémo de semaine' });
+  };
+
+  el.querySelector('[data-custom-prep-form]').onsubmit = (e) => {
+    e.preventDefault();
+    const text = e.target.text.value.trim();
+    if (!text) return;
+    ctx.run((d) => {
+      d.prepCustom = d.prepCustom || {};
+      d.prepCustom[monday] = d.prepCustom[monday] || [];
+      d.prepCustom[monday].push({ id: uid('pr'), text, done: false });
+    }, { scope: 'side', undoLabel: 'item à préparer' });
+  };
 
   el.querySelector('[data-idea-form]').onsubmit = (e) => {
     e.preventDefault();
     const titre = e.target.titre.value.trim();
     if (!titre) return;
-    ctx.run((d) => { d.ideas.unshift({ id: uid('idee'), titre, catalogId: '', notes: '' }); }, { undoLabel: 'ajout d’idée' });
+    const catalogId = e.target.catalogId.value || '';
+    ctx.run((d) => { d.ideas.unshift({ id: uid('idee'), titre, catalogId, notes: '' }); }, { scope: 'side', undoLabel: 'ajout d’idée' });
   };
+
+  el.onchange = (e) => {
+    const chk = e.target.closest('[data-prep]');
+    if (chk) {
+      const key = chk.dataset.prep;
+      ctx.run((d) => {
+        d.prepDone = Array.isArray(d.prepDone) ? d.prepDone : [];
+        if (chk.checked) { if (!d.prepDone.includes(key)) d.prepDone.push(key); }
+        else d.prepDone = d.prepDone.filter((x) => x !== key);
+      }, { scope: 'side' });
+      return;
+    }
+    const cchk = e.target.closest('[data-custom-prep]');
+    if (cchk) {
+      const id = cchk.dataset.customPrep;
+      ctx.run((d) => {
+        const item = d.prepCustom?.[monday]?.find((x) => x.id === id);
+        if (item) item.done = cchk.checked;
+      }, { scope: 'side' });
+    }
+  };
+
   el.onclick = async (e) => {
     if (e.target.closest('[data-close-panel]')) { ctx.togglePanel(false); return; }
+    if (e.target.closest('[data-toggle-pending]')) { ctx.setUI({ prepOnlyPending: !onlyPending }, 'side'); return; }
+    const delC = e.target.closest('[data-del-custom-prep]');
+    if (delC) {
+      const id = delC.dataset.delCustomPrep;
+      ctx.run((d) => {
+        if (!d.prepCustom?.[monday]) return;
+        d.prepCustom[monday] = d.prepCustom[monday].filter((x) => x.id !== id);
+        if (!d.prepCustom[monday].length) delete d.prepCustom[monday];
+      }, { scope: 'side', undoLabel: 'retrait item à préparer' });
+      return;
+    }
+    if (e.target.closest('[data-copy-prep]')) {
+      const lines = [`À préparer — semaine du ${weekLabel}`];
+      if (customPrep.length) lines.push('', 'Général :', ...customPrep.map((x) => `  ${x.done ? '[x]' : '[ ]'} ${x.text}`));
+      for (const d of prep) {
+        lines.push('', formatDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' }));
+        for (const { l, rows } of d.items) {
+          lines.push(`  • ${lessonTitle(cat, doc, l)} : ${rows.map((r) => `${r.checked ? '[x]' : '[ ]'} ${r.m}`).join(', ')}`);
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        ctx.toast('Liste de matériel copiée.');
+      } catch {
+        ctx.toast('Copie impossible dans ce navigateur.', { kind: 'error' });
+      }
+      return;
+    }
     const open = e.target.closest('[data-open]');
     if (open) { const { openLessonDialog } = await import('./lesson-dialog.js'); openLessonDialog(ctx, open.dataset.open); return; }
+    const plan = e.target.closest('[data-plan-idea]');
+    if (plan) { planIdeaDialog(ctx, plan.dataset.planIdea); return; }
     const edit = e.target.closest('[data-edit-idea]');
     if (edit) editIdea(ctx, edit.dataset.editIdea);
   };
@@ -56,7 +207,7 @@ export function renderSidePanel(ctx, el) {
     const idea = e.target.closest('[data-idea]');
     if (!idea) return;
     e.dataTransfer.setData('text/plain', `idea:${idea.dataset.idea}`);
-    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.effectAllowed = 'copyMove';
   };
 }
 
@@ -64,24 +215,29 @@ async function editIdea(ctx, id) {
   const doc = ctx.doc();
   const idea = doc.ideas.find((i) => i.id === id);
   if (!idea) return;
-  await formDialog({
-    title: 'Idée',
+  const res = await formDialog({
+    title: 'Modifier l’idée',
     body: `<div class="form-grid">
       <label class="field span-2">Titre <input name="titre" value="${esc(idea.titre)}" autocomplete="off"></label>
       <label class="field span-2">Matière / bloc <select name="catalogId">${subjectOptions(ctx.cat, doc, idea.catalogId)}</select></label>
-      <label class="field span-2">Notes <textarea name="notes" rows="4">${esc(idea.notes)}</textarea></label></div>
-      <p class="hint">Pour planifier l'idée, glissez-la vers une case de la grille.</p>`,
-    actions: [{ label: 'Supprimer', value: 'delete', danger: true, left: true }, { label: 'Annuler', value: 'cancel' }, { label: 'Enregistrer', value: 'ok', primary: true }],
+      <label class="field span-2">Notes <textarea name="notes" rows="4">${esc(idea.notes)}</textarea></label></div>`,
+    actions: [
+      { label: 'Supprimer', value: 'delete', danger: true, ghost: true, left: true, icon: icon('trash', 'ico ico-sm') },
+      { label: 'Planifier…', value: 'plan', icon: icon('calendarPlus', 'ico ico-sm') },
+      { label: 'Annuler', value: 'cancel' },
+      { label: 'Enregistrer', value: 'ok', primary: true, icon: icon('check', 'ico ico-sm') },
+    ],
     async onSubmit(action, form) {
       if (action === 'delete') {
         if (!(await confirmDialog('Supprimer cette idée ?', { ok: 'Supprimer', danger: true }))) return false;
-        ctx.run((d) => { d.ideas = d.ideas.filter((i) => i.id !== id); }, { undoLabel: 'suppression d’idée', undoToast: true, success: 'Idée supprimée.' });
+        ctx.run((d) => { d.ideas = d.ideas.filter((i) => i.id !== id); }, { scope: 'side', undoLabel: 'suppression d’idée', undoToast: true, success: 'Idée supprimée.' });
         return true;
       }
       const r = ctx.run((d) => {
         Object.assign(d.ideas.find((i) => i.id === id), { titre: form.titre.value.trim(), catalogId: form.catalogId.value, notes: form.notes.value });
-      }, { undoLabel: 'modification d’idée' });
+      }, { scope: 'side', undoLabel: 'modification d’idée' });
       return r.ok || r.error;
     },
   });
+  if (res?.action === 'plan') planIdeaDialog(ctx, id);
 }

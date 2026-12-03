@@ -15,6 +15,15 @@ export const DEFAULT_TAGS = [
 ];
 export const EVAL_TAG = 'evaluation';
 
+export const SUBSTITUTION_TEMPLATE = [
+  'Local : [n° du local] · Collègue-ressource : [local voisin]',
+  'Accueil & routines : [ex. lecture silencieuse 10 min, prise des présences au secrétariat]',
+  'Surveillances : [ex. récréation du mardi matin, corridor dîner — voir horaire affiché]',
+  'Documents sur le bureau : plan de classe, liste des allergies et procédures d’urgence.',
+  'Déplacements / spécialistes : [ex. conduire le groupe en musique / arts au local indiqué]',
+  'Plan B (si une activité se termine tôt) : [ex. lecture autonome, bac de défis math, dessin libre]',
+].join('\n');
+
 export function defaultPeriods() {
   return [
     { id: 'p1', type: 'periode', debut: '08:00', fin: '09:00', locked: false },
@@ -61,6 +70,10 @@ export function defaultDoc(cat, today, roleId = 'titulaire') {
     calendarExceptions: [],
     annualTargets: [],
     ideas: [],
+    prepDone: [],
+    prepCustom: {},
+    weekMemos: {},
+    dayNotes: {},
     substitutionBlock: '',
     lessons: [],
   };
@@ -69,6 +82,7 @@ export function defaultDoc(cat, today, roleId = 'titulaire') {
 const str = (v, d = '') => (typeof v === 'string' ? v : v == null ? d : String(v));
 const strArr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const strMap = (v) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, val]) => isValidISO(k) && typeof val === 'string' && val.trim()).map(([k, val]) => [k, val])) : {});
 
 export function normalizeLesson(raw = {}) {
   return {
@@ -122,6 +136,20 @@ export function normalizeDoc(raw, cat) {
   const base = defaultDoc(cat, isValidISO(raw?.year?.debut) ? raw.year.debut : '2026-09-01', raw?.profile?.roleId);
   const p = isObj(raw.preferences) ? raw.preferences : {};
   const y = isObj(raw.year) ? raw.year : {};
+  const tagDefs = Array.isArray(raw.tagDefs)
+    ? raw.tagDefs.filter(isObj).map((t) => ({ id: str(t.id) || uid('tag'), label: str(t.label), couleur: str(t.couleur, '#64748b') }))
+    : base.tagDefs;
+  if (!tagDefs.some((t) => t.id === EVAL_TAG)) {
+    tagDefs.unshift({ ...DEFAULT_TAGS[0] });
+  }
+  const rawPrepCustom = isObj(raw.prepCustom) ? raw.prepCustom : {};
+  const prepCustom = {};
+  for (const [wk, arr] of Object.entries(rawPrepCustom)) {
+    if (!isValidISO(wk) || !Array.isArray(arr)) continue;
+    const clean = arr.filter(isObj).map((x) => ({ id: str(x.id) || uid('pr'), text: str(x.text).trim(), done: !!x.done })).filter((x) => x.text);
+    if (clean.length) prepCustom[wk] = clean;
+  }
+
   const doc = {
     schemaVersion: SCHEMA_VERSION,
     catalogVersion: cat.version,
@@ -150,9 +178,7 @@ export function normalizeDoc(raw, cat) {
       ? raw.customBlocks.filter(isObj).map((b) => ({ id: str(b.id) || uid('perso'), nom: str(b.nom), couleur: str(b.couleur, '#64748b'), verrouillable: !!b.verrouillable }))
       : [],
     colors: isObj(raw.colors) ? Object.fromEntries(Object.entries(raw.colors).filter(([, v]) => typeof v === 'string')) : {},
-    tagDefs: Array.isArray(raw.tagDefs)
-      ? raw.tagDefs.filter(isObj).map((t) => ({ id: str(t.id) || uid('tag'), label: str(t.label), couleur: str(t.couleur, '#64748b') }))
-      : base.tagDefs,
+    tagDefs,
     timetable: {
       periods: Array.isArray(raw.timetable?.periods)
         ? raw.timetable.periods.filter(isObj).map((x) => ({
@@ -167,7 +193,7 @@ export function normalizeDoc(raw, cat) {
         ? Object.fromEntries(
             Object.entries(raw.timetable.template)
               .filter(([, v]) => isObj(v))
-              .map(([k, v]) => [k, { catalogId: str(v.catalogId), locked: !!v.locked, groupId: str(v.groupId) }]),
+              .map(([k, v]) => [k, { catalogId: str(v.catalogId), locked: !!v.locked, groupId: str(v.groupId), ...(str(v.note).trim() ? { note: str(v.note).trim() } : {}) }]),
           )
         : {},
     },
@@ -190,6 +216,10 @@ export function normalizeDoc(raw, cat) {
     ideas: Array.isArray(raw.ideas)
       ? raw.ideas.filter(isObj).map((i) => ({ id: str(i.id) || uid('idee'), titre: str(i.titre), catalogId: str(i.catalogId), notes: str(i.notes) }))
       : [],
+    prepDone: [...new Set(strArr(raw.prepDone))],
+    prepCustom,
+    weekMemos: strMap(raw.weekMemos),
+    dayNotes: strMap(raw.dayNotes),
     substitutionBlock: str(raw.substitutionBlock),
     lessons: Array.isArray(raw.lessons) ? raw.lessons.filter(isObj).map(normalizeLesson) : [],
   };
@@ -203,6 +233,7 @@ export function normalizeDoc(raw, cat) {
   const teaching = new Set(doc.timetable.periods.filter((x) => x.type === 'periode').map((x) => x.id));
   const unknownRefs = new Set();
   const occupancy = new Map();
+  const validPrepKeys = new Set();
   for (const l of doc.lessons) {
     if (!isValidISO(l.date)) { errors.push(`Séance « ${l.titre || l.id} » : date invalide.`); continue; }
     if (!teaching.has(l.slotId)) { errors.push(`Séance « ${l.titre || l.id} » (${l.date}) : période inconnue.`); continue; }
@@ -217,10 +248,12 @@ export function normalizeDoc(raw, cat) {
       if (occupancy.has(key)) errors.push(`Collision le ${l.date} : deux séances dans la même période.`);
       occupancy.set(key, l.id);
     }
+    for (const m of l.materiel) validPrepKeys.add(`${l.id}|${m}`);
     [l.catalogId, ...l.linkedCatalogIds].filter((id) => !known(id)).forEach((id) => unknownRefs.add(id));
     l.notionIds.filter((id) => !cat.notionById.has(id)).forEach((id) => unknownRefs.add(id));
     l.competenceIds.filter((id) => !cat.competenceById.has(id)).forEach((id) => unknownRefs.add(id));
   }
+  doc.prepDone = doc.prepDone.filter((k) => validPrepKeys.has(k));
   for (const k of Object.keys(doc.timetable.template)) {
     const pid = k.slice(k.indexOf('-') + 1);
     if (!periodIds.has(pid)) delete doc.timetable.template[k];
@@ -285,6 +318,10 @@ export function cloneForNewYear(doc) {
     routines: doc.routines.map((r) => ({ ...structuredClone(r), debut: year.debut })),
     calendarExceptions: [],
     annualTargets: [],
+    prepDone: [],
+    prepCustom: {},
+    weekMemos: {},
+    dayNotes: {},
     lessons: [],
   };
 }
