@@ -1,0 +1,325 @@
+import { isValidISO, isValidTime, addYears, lessonCells, weekday } from './calendar.js';
+import { uid } from './util.js';
+
+export const STORAGE_KEY = 'maplanif.v1';
+export const SCHEMA_VERSION = 1;
+export const STATUTS = ['planifiee', 'faite', 'annulee'];
+export const MIN_PERIODS = 2;
+export const MAX_PERIODS = 8;
+
+export const DEFAULT_TAGS = [
+  { id: 'evaluation', label: 'Évaluation', couleur: '#dc2626' },
+  { id: 'magistral', label: 'Magistral', couleur: '#2563eb' },
+  { id: 'sous_groupes', label: 'Sous-groupes', couleur: '#d97706' },
+  { id: 'ateliers', label: 'Ateliers', couleur: '#059669' },
+];
+export const EVAL_TAG = 'evaluation';
+
+export function defaultPeriods() {
+  return [
+    { id: 'p1', type: 'periode', debut: '08:00', fin: '09:00', locked: false },
+    { id: 'p2', type: 'periode', debut: '09:00', fin: '10:00', locked: false },
+    { id: 'r1', type: 'recreation', debut: '10:00', fin: '10:20', locked: true },
+    { id: 'p3', type: 'periode', debut: '10:20', fin: '11:20', locked: false },
+    { id: 'd1', type: 'diner', debut: '11:20', fin: '12:40', locked: true },
+    { id: 'p4', type: 'periode', debut: '12:40', fin: '13:40', locked: false },
+    { id: 'p5', type: 'periode', debut: '13:40', fin: '14:40', locked: false },
+  ];
+}
+
+export function defaultYear(today) {
+  const [y, m] = today.split('-').map(Number);
+  const start = m >= 7 ? y : y - 1;
+  return {
+    id: `annee_${start}`,
+    libelle: `${start}-${start + 1}`,
+    debut: `${start}-08-27`,
+    fin: `${start + 1}-06-22`,
+    terms: [
+      { id: 'e1', debut: `${start}-08-27`, fin: `${start}-11-06` },
+      { id: 'e2', debut: `${start}-11-09`, fin: `${start + 1}-02-19` },
+      { id: 'e3', debut: `${start + 1}-02-22`, fin: `${start + 1}-06-22` },
+    ],
+  };
+}
+
+export function defaultDoc(cat, today, roleId = 'titulaire') {
+  const role = cat.roles.find((r) => r.id === roleId) || cat.roles[0];
+  const niveau = role?.niveauxDisponibles?.[0];
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    catalogVersion: cat.version,
+    preferences: { theme: 'light', view: 'week', density: 'confort', panelOpen: true, lastExportAt: null },
+    year: defaultYear(today),
+    profile: { roleId: role?.id || '', niveauIds: niveau ? [niveau] : [] },
+    groups: [{ id: 'g1', nom: 'Mon groupe', niveauIds: niveau ? [niveau] : [] }],
+    customBlocks: [],
+    colors: {},
+    tagDefs: DEFAULT_TAGS.map((t) => ({ ...t })),
+    timetable: { periods: defaultPeriods(), template: {} },
+    routines: [],
+    calendarExceptions: [],
+    annualTargets: [],
+    ideas: [],
+    substitutionBlock: '',
+    lessons: [],
+  };
+}
+
+const str = (v, d = '') => (typeof v === 'string' ? v : v == null ? d : String(v));
+const strArr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
+export function normalizeLesson(raw = {}) {
+  return {
+    id: str(raw.id) || uid('s'),
+    date: str(raw.date),
+    slotId: str(raw.slotId),
+    span: raw.span === 2 ? 2 : 1,
+    locked: !!raw.locked,
+    catalogId: str(raw.catalogId),
+    linkedCatalogIds: strArr(raw.linkedCatalogIds),
+    titre: str(raw.titre),
+    groupId: str(raw.groupId),
+    niveauIds: strArr(raw.niveauIds),
+    notes: str(raw.notes),
+    privateNotes: str(raw.privateNotes),
+    competenceIds: strArr(raw.competenceIds),
+    notionIds: strArr(raw.notionIds),
+    materiel: strArr(raw.materiel),
+    liens: strArr(raw.liens),
+    tagIds: strArr(raw.tagIds),
+    statut: STATUTS.includes(raw.statut) ? raw.statut : 'planifiee',
+    coverageAction: raw.coverageAction === 'reinvesti' ? 'reinvesti' : 'vu',
+    includeSubstitution: raw.includeSubstitution !== false,
+    routineId: str(raw.routineId),
+  };
+}
+
+function lessonModel(raw = {}) {
+  const l = normalizeLesson(raw);
+  const { id, date, slotId, statut, routineId, privateNotes, ...model } = l;
+  return { ...model, privateNotes };
+}
+
+export function routineModel(lesson) {
+  return lessonModel(lesson);
+}
+
+/**
+ * Validates and fills a user document. Errors block an import; warnings are reported.
+ */
+export function normalizeDoc(raw, cat) {
+  const errors = [];
+  const warnings = [];
+  if (!isObj(raw)) return { doc: null, errors: ['Le fichier ne contient pas un document « Ma planif » valide.'], warnings };
+  if (typeof raw.schemaVersion === 'number' && raw.schemaVersion > SCHEMA_VERSION) {
+    errors.push(`Version de document ${raw.schemaVersion} plus récente que celle de l'application (${SCHEMA_VERSION}).`);
+  }
+  if (raw.catalogVersion && raw.catalogVersion !== cat.version) {
+    warnings.push(`Document créé avec la banque PDA ${raw.catalogVersion} (actuelle : ${cat.version}).`);
+  }
+  const base = defaultDoc(cat, isValidISO(raw?.year?.debut) ? raw.year.debut : '2026-09-01', raw?.profile?.roleId);
+  const p = isObj(raw.preferences) ? raw.preferences : {};
+  const y = isObj(raw.year) ? raw.year : {};
+  const doc = {
+    schemaVersion: SCHEMA_VERSION,
+    catalogVersion: cat.version,
+    preferences: {
+      theme: p.theme === 'dark' ? 'dark' : 'light',
+      view: ['year', 'month', 'week', 'day'].includes(p.view) ? p.view : 'week',
+      density: p.density === 'compact' ? 'compact' : 'confort',
+      panelOpen: p.panelOpen !== false,
+      lastExportAt: typeof p.lastExportAt === 'string' ? p.lastExportAt : null,
+    },
+    year: {
+      id: str(y.id) || base.year.id,
+      libelle: str(y.libelle) || base.year.libelle,
+      debut: str(y.debut) || base.year.debut,
+      fin: str(y.fin) || base.year.fin,
+      terms: Array.isArray(y.terms) ? y.terms.map((t, i) => ({ id: str(t?.id) || `e${i + 1}`, debut: str(t?.debut), fin: str(t?.fin) })) : base.year.terms,
+    },
+    profile: {
+      roleId: str(raw.profile?.roleId) || base.profile.roleId,
+      niveauIds: raw.profile ? strArr(raw.profile.niveauIds) : base.profile.niveauIds,
+    },
+    groups: Array.isArray(raw.groups)
+      ? raw.groups.filter(isObj).map((g) => ({ id: str(g.id) || uid('g'), nom: str(g.nom), niveauIds: strArr(g.niveauIds) }))
+      : base.groups,
+    customBlocks: Array.isArray(raw.customBlocks)
+      ? raw.customBlocks.filter(isObj).map((b) => ({ id: str(b.id) || uid('perso'), nom: str(b.nom), couleur: str(b.couleur, '#64748b'), verrouillable: !!b.verrouillable }))
+      : [],
+    colors: isObj(raw.colors) ? Object.fromEntries(Object.entries(raw.colors).filter(([, v]) => typeof v === 'string')) : {},
+    tagDefs: Array.isArray(raw.tagDefs)
+      ? raw.tagDefs.filter(isObj).map((t) => ({ id: str(t.id) || uid('tag'), label: str(t.label), couleur: str(t.couleur, '#64748b') }))
+      : base.tagDefs,
+    timetable: {
+      periods: Array.isArray(raw.timetable?.periods)
+        ? raw.timetable.periods.filter(isObj).map((x) => ({
+            id: str(x.id) || uid('p'),
+            type: ['periode', 'recreation', 'diner'].includes(x.type) ? x.type : 'periode',
+            debut: str(x.debut),
+            fin: str(x.fin),
+            locked: x.type === 'periode' ? false : x.locked !== false,
+          })).sort((a, b) => a.debut.localeCompare(b.debut))
+        : base.timetable.periods,
+      template: isObj(raw.timetable?.template)
+        ? Object.fromEntries(
+            Object.entries(raw.timetable.template)
+              .filter(([, v]) => isObj(v))
+              .map(([k, v]) => [k, { catalogId: str(v.catalogId), locked: !!v.locked, groupId: str(v.groupId) }]),
+          )
+        : {},
+    },
+    routines: Array.isArray(raw.routines)
+      ? raw.routines.filter(isObj).map((r) => ({ id: str(r.id) || uid('rt'), jour: Number(r.jour) || 1, slotId: str(r.slotId), debut: str(r.debut), model: lessonModel(r.model) }))
+      : [],
+    calendarExceptions: Array.isArray(raw.calendarExceptions)
+      ? raw.calendarExceptions.filter(isObj).map((e) => ({ date: str(e.date), type: e.type === 'conge' ? 'conge' : 'pedago', titre: str(e.titre) }))
+      : [],
+    annualTargets: Array.isArray(raw.annualTargets)
+      ? raw.annualTargets.filter(isObj).map((t) => ({
+          id: str(t.id) || uid('obj'),
+          termId: str(t.termId),
+          groupId: str(t.groupId),
+          niveauId: str(t.niveauId),
+          notionIds: strArr(t.notionIds),
+          evalCompetenceIds: strArr(t.evalCompetenceIds),
+        }))
+      : [],
+    ideas: Array.isArray(raw.ideas)
+      ? raw.ideas.filter(isObj).map((i) => ({ id: str(i.id) || uid('idee'), titre: str(i.titre), catalogId: str(i.catalogId), notes: str(i.notes) }))
+      : [],
+    substitutionBlock: str(raw.substitutionBlock),
+    lessons: Array.isArray(raw.lessons) ? raw.lessons.filter(isObj).map(normalizeLesson) : [],
+  };
+
+  errors.push(...validateYear(doc.year));
+  errors.push(...validatePeriods(doc.timetable.periods));
+
+  for (const e of doc.calendarExceptions) if (!isValidISO(e.date)) errors.push(`Date de pédago/congé invalide : « ${e.date} ».`);
+  const known = (id) => !id || cat.subjectById.has(id) || cat.blockById.has(id) || doc.customBlocks.some((b) => b.id === id);
+  const periodIds = new Set(doc.timetable.periods.map((x) => x.id));
+  const teaching = new Set(doc.timetable.periods.filter((x) => x.type === 'periode').map((x) => x.id));
+  const unknownRefs = new Set();
+  const occupancy = new Map();
+  for (const l of doc.lessons) {
+    if (!isValidISO(l.date)) { errors.push(`Séance « ${l.titre || l.id} » : date invalide.`); continue; }
+    if (!teaching.has(l.slotId)) { errors.push(`Séance « ${l.titre || l.id} » (${l.date}) : période inconnue.`); continue; }
+    if (weekday(l.date) > 5) errors.push(`Séance « ${l.titre || l.id} » placée un ${l.date} hors lundi-vendredi.`);
+    if (l.date < doc.year.debut || l.date > doc.year.fin) warnings.push(`Séance « ${l.titre || l.id} » (${l.date}) hors de l'année scolaire.`);
+    if (l.span === 2 && lessonCells(doc, l).length < 2) {
+      l.span = 1;
+      warnings.push(`Bloc double « ${l.titre || l.id} » réduit à une période (pas de période adjacente).`);
+    }
+    for (const cell of lessonCells(doc, l)) {
+      const key = `${l.date}|${cell}`;
+      if (occupancy.has(key)) errors.push(`Collision le ${l.date} : deux séances dans la même période.`);
+      occupancy.set(key, l.id);
+    }
+    [l.catalogId, ...l.linkedCatalogIds].filter((id) => !known(id)).forEach((id) => unknownRefs.add(id));
+    l.notionIds.filter((id) => !cat.notionById.has(id)).forEach((id) => unknownRefs.add(id));
+    l.competenceIds.filter((id) => !cat.competenceById.has(id)).forEach((id) => unknownRefs.add(id));
+  }
+  for (const k of Object.keys(doc.timetable.template)) {
+    const pid = k.slice(k.indexOf('-') + 1);
+    if (!periodIds.has(pid)) delete doc.timetable.template[k];
+  }
+  if (unknownRefs.size) {
+    warnings.push(`${unknownRefs.size} référence(s) PDA inconnue(s) conservée(s) telles quelles : ${[...unknownRefs].slice(0, 6).join(', ')}${unknownRefs.size > 6 ? '…' : ''}`);
+  }
+  return { doc, errors: [...new Set(errors)], warnings };
+}
+
+export function validateYear(year) {
+  const errors = [];
+  if (!isValidISO(year.debut) || !isValidISO(year.fin) || year.debut >= year.fin) {
+    errors.push("Les dates de début et de fin de l'année sont invalides.");
+    return errors;
+  }
+  if (year.terms.length !== 3) {
+    errors.push("L'année doit compter exactement 3 étapes.");
+    return errors;
+  }
+  let prevEnd = null;
+  year.terms.forEach((t, i) => {
+    if (!isValidISO(t.debut) || !isValidISO(t.fin) || t.debut > t.fin) errors.push(`Étape ${i + 1} : dates invalides.`);
+    else {
+      if (t.debut < year.debut || t.fin > year.fin) errors.push(`Étape ${i + 1} : hors de l'année scolaire.`);
+      if (prevEnd && t.debut <= prevEnd) errors.push(`Étape ${i + 1} : chevauche l'étape précédente.`);
+      prevEnd = t.fin;
+    }
+  });
+  return errors;
+}
+
+export function validatePeriods(periods) {
+  const errors = [];
+  const count = periods.filter((p) => p.type === 'periode').length;
+  if (count < MIN_PERIODS || count > MAX_PERIODS) errors.push(`L'horaire doit compter de ${MIN_PERIODS} à ${MAX_PERIODS} périodes (actuellement ${count}).`);
+  let prev = null;
+  for (const p of periods) {
+    if (!isValidTime(p.debut) || !isValidTime(p.fin) || p.debut >= p.fin) {
+      errors.push(`Heures invalides pour une ligne de l'horaire (${p.debut || '?'}–${p.fin || '?'}).`);
+      continue;
+    }
+    if (prev && p.debut < prev.fin) errors.push(`Chevauchement d'horaire entre ${prev.debut}–${prev.fin} et ${p.debut}–${p.fin}.`);
+    prev = p;
+  }
+  return errors;
+}
+
+/** New school year: keeps structure and preferences, drops sessions, coverage and dated items. */
+export function cloneForNewYear(doc) {
+  const year = {
+    id: `annee_${uid('y').slice(2, 8)}`,
+    libelle: nextLabel(doc.year.libelle, doc.year.debut),
+    debut: addYears(doc.year.debut, 1),
+    fin: addYears(doc.year.fin, 1),
+    terms: doc.year.terms.map((t) => ({ id: t.id, debut: addYears(t.debut, 1), fin: addYears(t.fin, 1) })),
+  };
+  return {
+    ...structuredClone(doc),
+    preferences: { ...doc.preferences, lastExportAt: null },
+    year,
+    routines: doc.routines.map((r) => ({ ...structuredClone(r), debut: year.debut })),
+    calendarExceptions: [],
+    annualTargets: [],
+    lessons: [],
+  };
+}
+
+function nextLabel(label, debut) {
+  const m = /^(\d{4})\s*-\s*(\d{4})$/.exec(label || '');
+  if (m) return `${+m[1] + 1}-${+m[2] + 1}`;
+  const y = Number(String(debut).slice(0, 4)) + 1;
+  return `${y}-${y + 1}`;
+}
+
+export function hasUserData(doc) {
+  return doc.lessons.length > 0 || doc.ideas.length > 0 || doc.annualTargets.length > 0;
+}
+
+export function exportFilename(doc, today) {
+  return `ma-planif_${(doc.year.libelle || 'annee').replace(/[^\w-]+/g, '_')}_${today}.json`;
+}
+
+export function loadDoc(storage, cat) {
+  let text;
+  try {
+    text = storage.getItem(STORAGE_KEY);
+  } catch (e) {
+    return { doc: null, errors: [`Lecture du stockage local impossible : ${e.message}`], warnings: [] };
+  }
+  if (!text) return { doc: null, errors: [], warnings: [] };
+  try {
+    return normalizeDoc(JSON.parse(text), cat);
+  } catch {
+    return { doc: null, errors: ['Les données locales sont illisibles (JSON corrompu).'], warnings: [], raw: text };
+  }
+}
+
+/** Throws on quota/permission errors so callers can keep the last valid state. */
+export function saveDoc(storage, doc) {
+  storage.setItem(STORAGE_KEY, JSON.stringify(doc));
+}

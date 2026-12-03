@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ma planif — planification scolaire (Québec), 100 % locale, sans donnée d'élève.">
+  <meta name="color-scheme" content="light dark">
+  <title>Ma planif</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231e4b85'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h9' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#view">Aller au contenu</a>
+  <header class="topbar no-print">
+    <div class="topbar-row">
+      <h1 class="brand brand-title">Ma planif</h1>
+      <nav class="view-tabs" aria-label="Vues">
+        <button type="button" data-view="year">Annuelle</button>
+        <button type="button" data-view="month">Mensuelle</button>
+        <button type="button" data-view="week">Hebdo</button>
+        <button type="button" data-view="day">Quotidienne</button>
+      </nav>
+      <div class="search">
+        <input id="search" type="search" placeholder="Rechercher… ( / )" aria-label="Recherche globale" autocomplete="off" aria-controls="searchResults" aria-expanded="false">
+        <ul id="searchResults" class="search-results" role="listbox" hidden></ul>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btnUndo" title="Annuler (Ctrl+Z)" aria-label="Annuler la dernière action" disabled>↶</button>
+        <button type="button" class="icon-btn" id="btnDensity" title="Densité Compact / Confort" aria-label="Changer la densité">▤</button>
+        <button type="button" class="icon-btn" id="btnTheme" title="Thème clair / sombre" aria-label="Changer de thème">◐</button>
+        <button type="button" class="icon-btn" id="btnPanel" title="Bac à idées et matériel" aria-label="Afficher le panneau d'outils" aria-expanded="false">☰</button>
+        <button type="button" class="btn btn-ghost" id="btnMenu" aria-haspopup="menu">Menu ▾</button>
+      </div>
+    </div>
+    <div class="topbar-row sub">
+      <div class="date-nav">
+        <button type="button" class="icon-btn" id="btnPrev" aria-label="Précédent">‹</button>
+        <button type="button" class="btn btn-ghost" id="btnToday">Aujourd'hui</button>
+        <button type="button" class="icon-btn" id="btnNext" aria-label="Suivant">›</button>
+        <input type="date" id="datePick" aria-label="Aller à la date">
+        <span id="dateLabel" class="date-label"></span>
+        <span id="termBadge" class="term-badge"></span>
+      </div>
+      <div class="context">
+        <label class="inline-field" id="groupField">Groupe <select id="groupSelect"></select></label>
+        <label class="inline-field">Niveau <select id="niveauSelect"></select></label>
+      </div>
+    </div>
+  </header>
+  <div id="banners" class="no-print" aria-live="polite"></div>
+  <div class="layout">
+    <main id="view" tabindex="-1"></main>
+    <aside id="side" class="side-panel no-print" aria-label="Bac à idées et matériel"></aside>
+  </div>
+  <div id="print-root" aria-hidden="true"></div>
+  <div id="toasts" class="toasts no-print"></div>
+  <noscript><p class="notice">Ma planif nécessite JavaScript.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,58 @@
+/* Ma planif — impression. Seul #print-root est imprimé (contenu projeté sans notes privées). */
+#print-root { display: none; }
+
+@media print {
+  @page { size: letter portrait; margin: 12mm; }
+  @page week { size: letter landscape; margin: 8mm; }
+
+  html, body { background: #fff !important; color: #000 !important; font-size: 11pt; }
+  body[data-print] > *:not(#print-root) { display: none !important; }
+  body[data-print] #print-root { display: block !important; }
+  * { animation: none !important; transition: none !important; box-shadow: none !important; }
+  #print-root, #print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  #print-root h1 { font-size: 16pt; margin: 0 0 2mm; }
+  #print-root h2 { font-size: 12pt; margin: 0 0 1mm; }
+  .print-date { margin: 0 0 4mm; color: #333; }
+  .print-date::first-letter { text-transform: uppercase; }
+  .print-table { width: 100%; border-collapse: collapse; }
+  .print-table th, .print-table td { border: 1px solid #999; padding: 1.5mm 2mm; vertical-align: top; text-align: left; }
+  .print-table thead th { background: #eef2f7; }
+  .print-table tr { break-inside: avoid; }
+  .print-table .pause td { background: #f3f4f6; font-size: 9pt; color: #444; padding: .8mm 2mm; }
+  .print-table td.off { background: #f1f1f1; color: #555; text-align: center; vertical-align: middle; }
+  .print-table p { margin: 1mm 0 0; }
+  .dot { display: inline-block; width: 3mm; height: 3mm; border-radius: 50%; margin-right: 1.5mm; vertical-align: middle; }
+
+  .print-week { page: week; }
+  .print-week .print-table { table-layout: fixed; font-size: 8.5pt; }
+  .print-week .print-table th:first-child, .print-week .print-table td:first-child { width: 14mm; font-size: 8pt; }
+  .print-week .clip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: #333; }
+
+  .print-sub .print-fixed { border: 1px solid #999; border-radius: 2mm; padding: 2mm 3mm; margin-bottom: 4mm; }
+  .print-sub .print-table td:first-child { width: 16mm; white-space: nowrap; }
+  .print-sub .print-table td:nth-child(2) { width: 38mm; }
+  .print-sub .print-table td:last-child { width: 40mm; }
+  .print-foot { margin-top: 6mm; font-weight: 600; }
+  .print-lines { height: 40mm; background: repeating-linear-gradient(#fff 0 7.5mm, #bbb 7.5mm 7.8mm); }
+
+  .print-annual .term-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-bottom: 4mm; }
+  .print-annual .term-card { border: 1px solid #999; border-radius: 2mm; padding: 2mm; break-inside: avoid; }
+  .print-annual .term-card h3 { font-size: 11pt; margin: 0; }
+  .print-annual .stats { display: flex; gap: 3mm; font-size: 9pt; flex-wrap: wrap; }
+  .print-annual .cov-bar { display: flex; height: 2.5mm; border: 1px solid #999; border-radius: 2mm; overflow: hidden; }
+  .print-annual .cov-bar > span { display: block; height: 100%; }
+  .print-annual .cov-bar .st-a_voir, .print-annual .cov-bar .cov-a_voir { background: #cbd5e1; }
+  .print-annual .cov-bar .st-planifie, .print-annual .cov-bar .cov-planifie { background: #3b82f6; }
+  .print-annual .cov-bar .st-vu, .print-annual .cov-bar .cov-vu { background: #16a34a; }
+  .print-annual .cov-bar .st-reinvesti, .print-annual .cov-bar .cov-reinvesti { background: #7c3aed; }
+  .print-annual .annual-subject { margin: 4mm 0 1mm; }
+  .print-annual .annual-subject > h3 { font-size: 12pt; margin: 0 0 1mm; break-after: avoid; }
+  .print-annual .annual-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  .print-annual .annual-table th, .print-annual .annual-table td { border: 1px solid #aaa; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
+  .print-annual .annual-table tr { break-inside: avoid; }
+  .print-annual .comp-row th, .print-annual .comp-row td { background: #eef2f7; }
+  .print-annual .status { font-size: 8pt; border: 1px solid #999; border-radius: 2mm; padding: 0 1.5mm; white-space: nowrap; }
+  .print-annual button, .print-annual .cov-legend { display: none !important; }
+  .print-annual .prog-cell { text-align: center; }
+}
