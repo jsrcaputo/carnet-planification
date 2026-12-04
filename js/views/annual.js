@@ -1,5 +1,5 @@
 import { esc, uid } from '../util.js';
-import { trackedSubjects, competencesFor, progressionBadges, shortNiveau, niveauName, entryOf, STATUT_LABELS } from '../catalog.js';
+import { trackedSubjects, competencesFor, progressionBadges, shortNiveau, niveauName, entryOf, groupByCategory, STATUT_LABELS } from '../catalog.js';
 import { formatDate, termWeekInfo, termOf, todayISO } from '../calendar.js';
 import { notionStatuses, statusOf, evaluations, termSummary, scopeNotions, targetNotionSet, targetEvalSet, targetsFor, lessonsForNotion } from '../coverage.js';
 import { formDialog } from '../ui/dom.js';
@@ -9,6 +9,14 @@ import { printHtml } from '../print.js';
 import { icon } from '../ui/icons.js';
 
 const ORDER = ['reinvesti', 'vu', 'planifie', 'a_voir'];
+
+const catKey = (competenceId, categorie) => `${competenceId}::${categorie}`;
+
+/** Session-only set of collapsed competence ids and category keys in the annual table. */
+function collapsedSet(ctx) {
+  if (!(ctx.ui.annualCollapsed instanceof Set)) ctx.ui.annualCollapsed = new Set();
+  return ctx.ui.annualCollapsed;
+}
 
 function bar(counts) {
   const total = ORDER.reduce((s, k) => s + counts[k], 0) || 1;
@@ -93,6 +101,36 @@ export function annualTablesHtml(ctx, { print = false, subjectId = '', filter = 
     ${doc.year.terms.map(() => '<col style="width:136px">').join('')}
     <col style="width:108px">
   </colgroup>`;
+  const colCount = doc.year.terms.length + 3;
+  const collapsed = print ? new Set() : collapsedSet(ctx);
+
+  const notionRow = (n) => {
+    const badges = progressionBadges(cat, n, nv ? [nv] : []).map((b) => `<span class="prog-${esc(b.key)}" title="${esc(b.label)}">${esc(b.symbole)}</span>`).join('');
+    const yearSt = statusOf(d.year, n.id);
+    return `<tr data-notion-row="${esc(n.id)}">
+      <td>${print ? esc(n.titre) : `<button type="button" class="notion-link" data-notion-lessons="${esc(n.id)}" title="Détails et séances liées à cette notion">${esc(n.titre)}</button>`}${n.essentiel ? '<span class="essential" title="Apprentissage essentiel" aria-label="Apprentissage essentiel"></span>' : ''}</td>
+      <td class="prog-cell">${print ? badges : `<button type="button" class="cell-link" data-notion-lessons="${esc(n.id)}" title="Repères de progression par niveau">${badges || '—'}</button>`}</td>
+      ${d.perTerm.map((m, i) => `<td>${statusCell(m, n.id, i)}</td>`).join('')}
+      <td>${print
+        ? `<span class="status is-readonly st-${yearSt}">${STATUT_LABELS[yearSt]}</span>`
+        : `<button type="button" class="status is-readonly st-${yearSt}" data-notion-lessons="${esc(n.id)}" title="Voir les séances qui couvrent cette notion">${STATUT_LABELS[yearSt]}</button>`}</td>
+    </tr>`;
+  };
+
+  const notionRows = (c) => {
+    const groups = groupByCategory(c.notions);
+    const showCats = groups.length > 1;
+    return groups.map((g) => {
+      const key = catKey(c.id, g.categorie);
+      const closed = collapsed.has(key);
+      const head = showCats && g.categorie
+        ? `<tr class="cat-row"><th scope="rowgroup" colspan="${colCount}">${print
+          ? esc(g.categorie)
+          : `<button type="button" class="cat-toggle" data-toggle-collapse="${esc(key)}" aria-expanded="${!closed}">${icon('chevronDown', 'ico ico-xs cat-chev')}<span>${esc(g.categorie)}</span><small class="num">${g.notions.length}</small></button>`}</th></tr>`
+        : '';
+      return head + (closed ? '' : g.notions.map(notionRow).join(''));
+    }).join('');
+  };
 
   return subjects.map((s) => {
     const comps = competencesFor(cat, s.id, nv ? [nv] : [])
@@ -104,8 +142,12 @@ export function annualTablesHtml(ctx, { print = false, subjectId = '', filter = 
       <div class="${print ? '' : 'annual-table-wrap'}"><table class="annual-table">
         ${colgroup}
         <thead><tr><th>Compétence / notion</th><th title="Repère de progression officiel">Repère</th>${doc.year.terms.map((_, i) => `<th>Étape ${i + 1}</th>`).join('')}<th>Année</th></tr></thead>
-        <tbody>${comps.map((c) => `
-          <tr class="comp-row"><th scope="row" colspan="2">${esc(c.nom)}</th>
+        <tbody>${comps.map((c) => {
+          const compClosed = collapsed.has(c.id);
+          return `
+          <tr class="comp-row"><th scope="row" colspan="2">${print
+            ? esc(c.nom)
+            : `<button type="button" class="comp-toggle" data-toggle-collapse="${esc(c.id)}" aria-expanded="${!compClosed}" title="${compClosed ? 'Afficher' : 'Masquer'} les notions de cette compétence">${icon('chevronDown', 'ico ico-xs cat-chev')}<span>${esc(c.nom)}</span><small class="num">${c.notions.length}</small></button>`}</th>
             ${d.evalTerm.map((m, i) => {
               const e = m.get(c.id) || { done: 0, planned: 0 };
               const prevue = d.evalTargetSets[i].has(c.id);
@@ -119,12 +161,8 @@ export function annualTablesHtml(ctx, { print = false, subjectId = '', filter = 
               </td>`;
             }).join('')}
             <td>${d.evalTerm.reduce((sum, m) => sum + (m.get(c.id)?.done || 0), 0)} éval.</td></tr>
-          ${c.notions.map((n) => `<tr data-notion-row="${esc(n.id)}">
-            <td>${print ? esc(n.titre) : `<button type="button" class="notion-link" data-notion-lessons="${esc(n.id)}" title="Voir les séances liées à cette notion">${esc(n.titre)}</button>`}${n.essentiel ? '<span class="essential" title="Apprentissage essentiel" aria-label="Apprentissage essentiel"></span>' : ''}</td>
-            <td class="prog-cell">${progressionBadges(cat, n, nv ? [nv] : []).map((b) => `<span class="prog-${esc(b.key)}" title="${esc(b.label)}">${esc(b.symbole)}</span>`).join('')}</td>
-            ${d.perTerm.map((m, i) => `<td>${statusCell(m, n.id, i)}</td>`).join('')}
-            <td><span class="status is-readonly st-${statusOf(d.year, n.id)}">${STATUT_LABELS[statusOf(d.year, n.id)]}</span></td>
-          </tr>`).join('')}`).join('')}
+          ${compClosed ? '' : notionRows(c)}`;
+        }).join('')}
         </tbody></table></div></section>`;
   }).filter(Boolean).join('') || '<div class="notice">Aucune notion ne correspond à ce filtre.</div>';
 }
@@ -158,10 +196,20 @@ async function openNotionLessonsDialog(ctx, notionId) {
   if (!notion) return;
   const list = lessonsForNotion(doc, notionId, { groupId: ctx.ui.groupId, niveauId: ctx.ui.niveauId });
   let chosen = null;
+  const subject = entryOf(cat, doc, notion.matiereId);
+  const competence = cat.competenceById.get(notion.competenceId);
+  const reperes = progressionBadges(cat, notion, notion.niveaux);
+  const infoHtml = `<dl class="notion-facts" style="--c:${esc(subject?.couleur || '#64748b')}">
+      <div><dt>Matière</dt><dd>${esc(subject?.nom || '')}</dd></div>
+      <div><dt>Compétence</dt><dd>${esc(competence?.nom || '')}</dd></div>
+      ${notion.categorie ? `<div><dt>Catégorie</dt><dd>${esc(notion.categorie)}</dd></div>` : ''}
+      ${notion.essentiel ? '<div><dt>Statut</dt><dd><span class="essential" style="margin:0 .3rem 0 0"></span>Apprentissage essentiel</dd></div>' : ''}
+    </dl>
+    ${reperes.length ? `<div class="notion-reperes" aria-label="Repères de progression MEQ">${reperes.map((b) => `<span class="notion-repere${b.niveau === ctx.ui.niveauId ? ' is-active' : ''}" title="${esc(b.label)}"><strong>${esc(shortNiveau(b.niveau))}</strong><span class="prog-${esc(b.key)}">${esc(b.symbole)}</span><small>${esc(b.label)}</small></span>`).join('')}</div>` : ''}`;
 
   await formDialog({
     title: notion.titre,
-    body: `${list.length
+    body: `${infoHtml}${list.length
       ? `<p class="hint" style="margin:0">${list.length} séance${list.length > 1 ? 's' : ''} liée${list.length > 1 ? 's' : ''} à cette notion (séances annulées et journées non scolaires exclues).</p>
          <ul class="edit-list" style="max-height:46vh;overflow:auto">
            ${list.map((l) => {
@@ -201,6 +249,12 @@ export function renderAnnual(ctx, el) {
   const nv = ctx.ui.niveauId;
   const niveaux = ctx.niveaux();
   const data = computeAnnualData(ctx, sel);
+  const hl = cat.notionById.get(ctx.ui.highlightNotionId);
+  if (hl) {
+    const set = collapsedSet(ctx);
+    set.delete(hl.competenceId);
+    set.delete(catKey(hl.competenceId, hl.categorie || ''));
+  }
 
   const groupHtml = doc.groups.length > 1
     ? `<label class="inline-field">Groupe <select data-ctx-group><option value="">Tous les groupes</option>${doc.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === ctx.ui.groupId ? 'selected' : ''}>${esc(g.nom || 'Groupe sans nom')}</option>`).join('')}</select></label>`
@@ -249,6 +303,15 @@ export function renderAnnual(ctx, el) {
     if (f) { ctx.setUI({ annualFilter: f.dataset.filter }); return; }
     const nl = e.target.closest('[data-notion-lessons]');
     if (nl) { openNotionLessonsDialog(ctx, nl.dataset.notionLessons); return; }
+    const tc = e.target.closest('[data-toggle-collapse]');
+    if (tc) {
+      const set = collapsedSet(ctx);
+      const key = tc.dataset.toggleCollapse;
+      if (set.has(key)) set.delete(key); else set.add(key);
+      ctx.setUI({});
+      el.querySelector(`[data-toggle-collapse="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     const n = e.target.closest('[data-target-notion]');
     if (n) { toggleTarget(ctx, Number(n.dataset.term), 'notionIds', n.dataset.targetNotion); return; }
     const c = e.target.closest('[data-target-comp]');

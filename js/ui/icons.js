@@ -72,6 +72,7 @@ const SUBJECT_PATHS = {
   musique: '<path d="M9 18V5l10-2v13M9 9l10-2"/><ellipse cx="6.5" cy="18.5" rx="2.5" ry="1.5"/><ellipse cx="16.5" cy="16.5" rx="2.5" ry="1.5"/>',
   art_dramatique: '<path d="M3 5c3 1 6 1 9 0v5c0 3-2 5-4.5 6C5 15 3 13 3 10V5Zm9 4c3 1 6 1 9 0v4c0 3-2 5-4.5 6-1.4-.5-2.5-1.3-3.3-2.4"/>',
   danse: '<circle cx="13" cy="5" r="2"/><path d="M9 21 11 14l-3-2 3-4 4 2 3-2M11 14l4 2 2 5"/>',
+  eps: '<circle cx="12" cy="12" r="9"/><path d="M12 3c-2.5 3-2.5 15 0 18M12 3c2.5 3 2.5 15 0 18M3.5 9h17M3.5 15h17"/>',
   presco_physique: '<circle cx="12" cy="5" r="2"/><path d="M6 10h12M12 7v6l-4 7M12 13l4 7"/>',
   presco_affectif: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z"/>',
   presco_social: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5M16 14c2.8 0 5 1.8 5 4"/>',

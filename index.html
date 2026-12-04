@@ -10,14 +10,56 @@
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/print.css">
+  <link rel="stylesheet" href="css/landing.css">
+  <script>try { if (localStorage.getItem('maplanif.accueil') !== 'skip') document.documentElement.classList.add('landing-on'); } catch (e) { document.documentElement.classList.add('landing-on'); }</script>
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <section id="landing" class="landing no-print" aria-labelledby="landingTitle">
+    <div class="nb-desk" aria-hidden="true">
+      <span class="nb-pencil nb-pencil-1"></span>
+      <span class="nb-pencil nb-pencil-2"></span>
+      <span class="nb-eraser"></span>
+    </div>
+    <article class="nb-book">
+      <div class="nb-spiral" aria-hidden="true"></div>
+      <div class="nb-page">
+        <div class="nb-tabs" aria-hidden="true">
+          <span style="--c:#2563eb">Français</span>
+          <span style="--c:#dc2626">Maths</span>
+          <span style="--c:#16a34a">Sciences</span>
+          <span style="--c:#d97706">Univers social</span>
+          <span style="--c:#7c3aed">Arts</span>
+        </div>
+        <p class="nb-school">École primaire · Québec</p>
+        <div class="nb-label">
+          <span class="nb-label-kicker">Carnet de notes</span>
+          <h1 id="landingTitle" class="nb-title">Primaire</h1>
+          <span class="nb-label-line">Ma planif<span id="landingYear" class="nb-year"></span></span>
+        </div>
+        <ul class="nb-notes">
+          <li style="--c:#fde68a;--r:-2deg"><strong>Annuelle</strong><span>Suivi PFEQ par étape</span></li>
+          <li style="--c:#bfdbfe;--r:1.5deg"><strong>Mensuelle</strong><span>Vue d’ensemble du mois</span></li>
+          <li style="--c:#bbf7d0;--r:-1deg"><strong>Hebdo</strong><span>Horaire et séances</span></li>
+          <li style="--c:#fbcfe8;--r:2deg"><strong>Quotidienne</strong><span>Journée et suppléance</span></li>
+        </ul>
+        <p id="landingInfo" class="nb-info" aria-live="polite"></p>
+        <div class="nb-actions">
+          <button type="button" class="nb-enter" id="btnEnter">
+            <span>Ouvrir mon carnet</span>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </button>
+          <label class="nb-skip"><input type="checkbox" id="landingSkip"> Ouvrir directement mon carnet la prochaine fois</label>
+        </div>
+        <p class="nb-foot">100 % local · aucune donnée d’élève · Entrée pour commencer</p>
+      </div>
+    </article>
+  </section>
   <a class="skip-link" href="#view">Aller au contenu</a>
   <header class="topbar no-print" id="topbar">
     <div class="topbar-row">
       <div class="brand-wrap">
-        <h1 class="brand brand-title">Ma planif</h1>
+        <h1 class="brand brand-title"><button type="button" class="brand-home" id="btnHome" title="Revenir à la page d’accueil">Ma planif</button></h1>
         <span id="yearPill" class="year-pill num"></span>
       </div>
       <nav class="view-tabs" aria-label="Vues">
