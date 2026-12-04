@@ -11,7 +11,7 @@ import { icon } from './ui/icons.js';
 import { openLessonDialog } from './ui/lesson-dialog.js';
 import { openSettings } from './ui/settings.js';
 import { renderSidePanel } from './ui/side-panel.js';
-import { enterApp, initLanding, isLandingOpen, openAbout, setLandingInfo } from './ui/landing.js';
+import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo } from './ui/landing.js';
 import { applyTemplateDialog, duplicateWeekDialog } from './ui/actions.js';
 import { renderAnnual, printAnnual, openTermReport } from './views/annual.js';
 import { renderMonth } from './views/monthly.js';
@@ -82,7 +82,6 @@ async function boot() {
   const firstVisit = !doc;
   if (!doc) {
     doc = defaultDoc(cat, today);
-    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) doc.preferences.theme = 'dark';
   }
 
   let pendingScope = 'all';
@@ -247,6 +246,7 @@ async function boot() {
     groupSelect.innerHTML = `<option value="">Tous les groupes</option>${d.groups.map((g) => `<option value="${esc(g.id)}">${esc(g.nom || 'Groupe sans nom')}</option>`).join('')}`;
     groupSelect.value = ui.groupId;
     $('#yearPill').textContent = d.year.libelle || '';
+    $('#yearPill').hidden = ui.view === 'year';
     $$('.view-tabs [data-view]').forEach((b) => b.setAttribute('aria-current', b.dataset.view === ui.view ? 'page' : 'false'));
     const btnUndo = $('#btnUndo');
     btnUndo.disabled = !store.canUndo();
@@ -263,7 +263,7 @@ async function boot() {
   function renderBanners(d) {
     const items = [...startup];
     if (store.isDemo()) {
-      items.push({ kind: 'demo', text: 'Mode Démo : données fictives, rien n’est enregistré.', action: 'Quitter la démo', run: () => { exitDemo(); toast('Retour à vos données.'); } });
+      items.push({ kind: 'demo', text: 'Démo 2026-2027 : données fictives, calendrier de l’Orée-du-Parc. Rien n’est enregistré.', action: 'Quitter la démo', run: () => { exitDemo(); toast('Retour à vos données.'); } });
     } else if (ui.welcome && !isSetupDone(d)) {
       const hasTpl = Object.values(d.timetable.template).some((t) => t && t.catalogId);
       const hasConges = d.calendarExceptions.length > 0;
@@ -272,7 +272,6 @@ async function boot() {
         html: `<div class="onboard-bar">
           <div class="onboard-head">
             <strong>Démarrage rapide</strong>
-            <span class="hint" style="margin:0">Profil actuel : ${esc(roleOf(cat, d)?.nom || '—')}</span>
           </div>
           <div class="onboard-steps">
             <button type="button" class="onboard-step" data-ob="profil"><span class="step-num">1</span>Profil et niveau</button>
@@ -309,12 +308,7 @@ async function boot() {
   }
 
   function renderLandingInfo(d) {
-    const done = d.lessons.filter((l) => l.statut === 'faite').length;
-    const planned = d.lessons.filter((l) => l.statut === 'planifiee' && !isBlankLesson(l)).length;
-    const info = d.lessons.length
-      ? `${planned} séance${planned > 1 ? 's' : ''} à venir · ${done} séance${done > 1 ? 's' : ''} faite${done > 1 ? 's' : ''}`
-      : 'Nouveau carnet : essayez la démo ou configurez votre année.';
-    setLandingInfo({ year: d.year.libelle || '', info: store.isDemo() ? 'Mode démo (rien n’est enregistré)' : info });
+    setLandingInfo({ year: d.year.libelle || '', info: store.isDemo() ? 'Mode démo (rien n’est enregistré)' : '' });
   }
 
   function render(scope = 'all') {
@@ -425,7 +419,9 @@ async function boot() {
 
   function startDemo() {
     if (store.isDemo()) return;
-    store.enterDemo(buildDemoDoc(cat, todayISO()));
+    const demo = buildDemoDoc(cat, todayISO());
+    demo.preferences.theme = store.get().preferences.theme;
+    store.enterDemo(demo);
     ui.date = inYear(store.get(), todayISO()) ? todayISO() : store.get().year.debut;
     ui.groupId = '';
     render('all');
@@ -574,7 +570,7 @@ async function boot() {
       { label: 'Horaire et horaire-type', icon: icon('clock', 'ico ico-sm'), run: () => openSettings(ctx, 'horaire') },
       { label: 'Remplir cette semaine (horaire-type)', icon: icon('grid', 'ico ico-sm'), run: () => applyTemplateDialog(ctx, mondayOf(ui.date)) },
       { label: 'Dupliquer la semaine', icon: icon('copy', 'ico ico-sm'), run: () => duplicateWeekDialog(ctx, mondayOf(ui.date)) },
-      { label: 'Feuille de suppléance (jour actif)', icon: icon('mail', 'ico ico-sm'), run: () => ctx.setUI({ view: 'day' }) },
+      { label: 'Ouvrir la vue quotidienne', icon: icon('mail', 'ico ico-sm'), run: () => ctx.setUI({ view: 'day' }) },
       { label: "Mini-bilan de l'étape", icon: icon('chart', 'ico ico-sm'), run: () => { const info = termWeekInfo(store.get(), ui.date); openTermReport(ctx, info ? info.termIndex - 1 : 0); } },
       { label: printLabel, icon: icon('print', 'ico ico-sm'), run: printCurrent },
       blankCount > 0 && { label: `Nettoyer ${blankCount} séance(s) vide(s)…`, icon: icon('broom', 'ico ico-sm'), run: cleanBlanks },
@@ -589,7 +585,8 @@ async function boot() {
       { section: 'Préférences' },
       { label: d.preferences.theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre', icon: icon(d.preferences.theme === 'dark' ? 'sun' : 'moon', 'ico ico-sm'), run: () => ctx.run((x) => { x.preferences.theme = x.preferences.theme === 'dark' ? 'light' : 'dark'; }, { scope: 'chrome' }) },
       { label: d.preferences.density === 'compact' ? 'Densité confort' : 'Densité compacte', icon: icon('densityCompact', 'ico ico-sm'), run: () => ctx.run((x) => { x.preferences.density = x.preferences.density === 'compact' ? 'confort' : 'compact'; }, { scope: 'chrome' }) },
-      { label: 'À propos et sources pédagogiques', icon: icon('info', 'ico ico-sm'), run: openAbout },
+      { label: 'À propos', icon: icon('info', 'ico ico-sm'), run: openAbout },
+      { label: 'Sources pédagogiques', icon: icon('info', 'ico ico-sm'), run: openSources },
       '-',
       { section: 'Zone sensible' },
       { label: 'Tout effacer…', icon: icon('trash', 'ico ico-sm'), danger: true, disabled: store.isDemo(), run: eraseAll },

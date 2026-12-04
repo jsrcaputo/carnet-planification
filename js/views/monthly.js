@@ -50,7 +50,6 @@ export function renderMonth(ctx, el) {
 
   el.innerHTML = `<div class="view-toolbar">
       ${ctx.viewHeaderNavHtml(formatDate(first, { month: 'long', year: 'numeric' }))}
-      <div class="toolbar-actions"><span class="hint" style="margin:0">Menu « ⋯ » d’une journée : congé, tempête ou pédagogique</span></div>
     </div>
     ${ctx.ui.groupId ? '<p class="group-filter-hint">Seuls le groupe sélectionné et les séances sans groupe sont affichés.</p>' : ''}
     <div class="month-agenda" aria-label="Agenda du mois">

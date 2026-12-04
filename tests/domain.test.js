@@ -8,7 +8,7 @@ import {
   setSpan, ideaToLesson, isBlankLesson, clearBlankLessons,
 } from '../js/moves.js';
 import { notionStatuses, evaluations, targetNotionSet, targetEvalSet, termSummary, lessonsForNotion } from '../js/coverage.js';
-import { termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays } from '../js/calendar.js';
+import { termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, isSchoolDay } from '../js/calendar.js';
 import { projectSubstitution, substitutionHtml, substitutionText, multiSubstitutionHtml } from '../js/print.js';
 import { createStore } from '../js/store.js';
 import { buildDemoDoc } from '../js/demo.js';
@@ -26,6 +26,22 @@ function baseDoc() {
 }
 const L = (date, slotId, extra = {}) => normalizeLesson({ id: extra.id || `${date}-${slotId}`, date, slotId, ...extra });
 const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m }; };
+
+test('demo uses the 2026-2027 Orée-du-Parc calendar without blocking conditional storm days', () => {
+  const demo = buildDemoDoc(cat, '2026-12-04');
+  assert.equal(demo.year.libelle, '2026-2027');
+  for (const date of ['2026-09-07', '2026-10-12', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25',
+    '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-03-01', '2027-03-02', '2027-03-03',
+    '2027-03-04', '2027-03-05', '2027-03-26', '2027-03-29', '2027-05-24']) {
+    assert.equal(demo.calendarExceptions.find((e) => e.date === date)?.type, 'conge', date);
+  }
+  for (const date of ['2026-09-25', '2026-10-05', '2026-11-04', '2026-11-20', '2026-12-04', '2027-01-04', '2027-01-21', '2027-02-05', '2027-02-26', '2027-04-22', '2027-05-11']) {
+    assert.equal(demo.calendarExceptions.find((e) => e.date === date)?.type, 'pedago', date);
+  }
+  for (const date of ['2026-08-27', '2026-08-28', '2027-05-21', '2027-06-14']) assert.equal(isSchoolDay(demo, date), true, date);
+  assert.ok(demo.lessons.every((lesson) => isSchoolDay(demo, lesson.date)));
+  assert.equal(buildDemoDoc(cat, '2029-01-01').year.libelle, '2026-2027');
+});
 
 test('catalog normalizes string notions to an empty list', () => {
   const c = buildCatalog({ meta: {}, roles: [], niveaux: [], blocsHorsMatieres: [], matieres: [{ id: 'x', nom: 'X', niveaux: ['1'], competences: [{ id: 'c', nom: 'C', notions: '' }] }] });

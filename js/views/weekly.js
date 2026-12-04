@@ -154,7 +154,7 @@ export function renderWeek(ctx, el) {
         </div></details>
       </div>
     </div>
-    ${ctx.ui.groupId ? '<p class="group-filter-hint">Les autres groupes restent visibles en atténué. L’impression utilise le groupe sélectionné et les séances sans groupe.</p>' : ''}
+    ${ctx.ui.groupId ? '<p class="group-filter-hint">Autres groupes atténués ; impression du groupe actif et des séances sans groupe.</p>' : ''}
     ${pending.length ? `<div class="week-pending-strip">${icon('clock', 'ico ico-xs')}<span><strong>${pending.length}</strong> séance${pending.length > 1 ? 's' : ''} passée${pending.length > 1 ? 's' : ''} non cochée${pending.length > 1 ? 's' : ''}</span><button type="button" class="link-btn" data-act="pending">Vérifier…</button></div>` : ''}
     <div class="week-mobile">
       <div class="week-mobile-days" role="group" aria-label="Jour de la semaine">
