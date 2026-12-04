@@ -9,7 +9,7 @@ Aucune installation, aucun serveur applicatif, **aucune donnée d’élève**.
 - **En local** : servir le dossier en HTTP (le catalogue `pda.json` est chargé par `fetch`), par exemple :
   `npx serve .` puis ouvrir l’adresse affichée. Ouvrir `index.html` directement (`file://`) ne fonctionne pas.
 
-Premier lancement : **Essayer la démo** (rien n’est enregistré) ou **Paramètres** (année, profil, horaire).
+Premier lancement : une **page d’accueil** (carnet de notes) précède l’application — bouton **Ouvrir mon carnet** ou touche Entrée ; la case « Ne plus afficher » la masque (clic sur « Ma planif » pour y revenir). Ensuite : **Essayer la démo** (rien n’est enregistré) ou **Paramètres** (année, profil, horaire).
 
 ## Données
 
@@ -24,9 +24,9 @@ Entrée = valider · Échap = fermer · Ctrl+Z = annuler · `/` ou Ctrl+K = rech
 
 ## Structure
 
-- `index.html`, `css/app.css` (écran), `css/print.css` (impression), `base.css` (base visuelle).
-- `js/` : domaine pur (`calendar`, `catalog`, `storage`, `moves`, `coverage`, `store`, `search`, `print`, `demo`), `js/ui/` (modales, panneau, paramètres), `js/views/` (annuelle, mensuelle, hebdo, quotidienne).
-- `pda.json` : catalogue pédagogique (profils, matières, compétences, notions).
+- `index.html`, `css/app.css` (écran), `css/landing.css` (page d’accueil), `css/print.css` (impression), `base.css` (base visuelle).
+- `js/` : domaine pur (`calendar`, `catalog`, `storage`, `moves`, `coverage`, `store`, `search`, `print`, `demo`), `js/ui/` (accueil, modales, panneau, paramètres), `js/views/` (annuelle, mensuelle, hebdo, quotidienne).
+- `pda.json` : catalogue pédagogique PFEQ (profils, matières dont l’éducation physique, compétences, notions). Chaque notion porte une `categorie` (ex. « Lecture — stratégies », « Géométrie ») qui regroupe l’affichage dans la vue annuelle et le sélecteur de notions ; dans la vue annuelle, compétences et catégories se replient et chaque notion ouvre sa fiche (repères, séances liées).
 
 ## Tests
 

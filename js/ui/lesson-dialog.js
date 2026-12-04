@@ -1,5 +1,5 @@
 import { esc, lines, safeUrl, normalizeText } from '../util.js';
-import { entryOf, competencesFor, progressionBadges, shortNiveau, roleOf, STATUT_LABELS } from '../catalog.js';
+import { entryOf, competencesFor, progressionBadges, shortNiveau, roleOf, groupByCategory, STATUT_LABELS } from '../catalog.js';
 import { formatDate, nextAdjacentPeriodId } from '../calendar.js';
 import { placementError, createRoutine, updateRoutineSeries, stopRoutine } from '../moves.js';
 import { lessonNiveaux, notionStatuses, statusOf } from '../coverage.js';
@@ -285,7 +285,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
         const filteredNotions = compMatch ? c.notions : c.notions.filter((n) => matchesQ(n.titre));
         if (qTerms.length && !compMatch && !filteredNotions.length) return '';
         const selectedInComp = c.notions.filter((n) => st.notions.has(n.id)).length;
-        const rowsHtml = filteredNotions.map((n) => {
+        const rowHtml = (n) => {
           const badges = progressionBadges(cat, n, niv).map((b) => `<span class="pda-prog-tag" style="color:${esc(b.couleur)}" title="${esc(`${shortNiveau(b.niveau)} : ${b.label}`)}">${niv.length > 1 ? esc(shortNiveau(b.niveau)) : ''}${esc(b.symbole)}</span>`).join('');
           const cov = statusOf(coverage, n.id);
           return `<button type="button" class="pda-notion-row" aria-pressed="${st.notions.has(n.id)}" data-notion="${esc(n.id)}">
@@ -298,8 +298,24 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
               </span>
             </span>
           </button>`;
-        });
-        if (rowsHtml.length % 2 === 1) rowsHtml.push('<div class="pda-empty-cell" aria-hidden="true"></div>');
+        };
+        const gridHtml = (list) => {
+          const rows = list.map(rowHtml);
+          if (rows.length % 2 === 1) rows.push('<div class="pda-empty-cell" aria-hidden="true"></div>');
+          return `<div class="pda-notion-grid">${rows.join('')}</div>`;
+        };
+        const groups = groupByCategory(filteredNotions);
+        const bodyHtml = groups.length > 1
+          ? groups.map((g) => {
+            const all = g.notions.every((n) => st.notions.has(n.id));
+            return `<div class="pda-cat">
+              <button type="button" class="pda-cat-head" aria-pressed="${all}" data-notion-cat="${esc(g.notions.map((n) => n.id).join(' '))}" title="${all ? 'Retirer' : 'Cocher'} toutes les notions de cette catégorie">
+                ${CHECK_BOX}<span>${esc(g.categorie || 'Autres notions')}</span><small class="num">${g.notions.filter((n) => st.notions.has(n.id)).length} / ${g.notions.length}</small>
+              </button>
+              ${gridHtml(g.notions)}
+            </div>`;
+          }).join('')
+          : gridHtml(filteredNotions);
         return `<section class="pda-comp-card" style="--c:${esc(e.couleur)}">
           <div class="pda-comp-head">
             <button type="button" class="pda-comp-toggle" aria-pressed="${st.comps.has(c.id)}" data-comp="${esc(c.id)}">
@@ -309,7 +325,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
             <span class="pda-comp-meta ${selectedInComp ? 'has-sel' : ''}">${selectedInComp} / ${c.notions.length}</span>
           </div>
           ${filteredNotions.length
-            ? `<div class="pda-notion-grid">${rowsHtml.join('')}</div>`
+            ? bodyHtml
             : '<p class="hint" style="padding:.5rem .75rem;margin:0">Aucune notion à ce niveau.</p>'}
         </section>`;
       });
@@ -403,6 +419,11 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
           const nv = b.dataset.niveau;
           st.niveauIds = st.niveauIds.includes(nv) ? st.niveauIds.filter((x) => x !== nv) : [...st.niveauIds, nv];
           renderNiveaux(form);
+          renderPda(form);
+        } else if (b.dataset.notionCat) {
+          const ids = b.dataset.notionCat.split(' ').filter(Boolean);
+          const all = ids.every((id) => st.notions.has(id));
+          ids.forEach((id) => (all ? st.notions.delete(id) : st.notions.add(id)));
           renderPda(form);
         } else if (b.dataset.notion) {
           toggle(st.notions, b.dataset.notion);

@@ -113,6 +113,17 @@ export function competencesFor(cat, subjectId, niveauIds = []) {
     .map((c) => ({ ...c, notions: c.notions.filter((n) => match(n.niveaux)) }));
 }
 
+/** Notions grouped by logical category (first-appearance order); uncategorized notions share an empty label. */
+export function groupByCategory(notions) {
+  const groups = new Map();
+  for (const n of notions) {
+    const key = n.categorie || '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(n);
+  }
+  return [...groups].map(([categorie, list]) => ({ categorie, notions: list }));
+}
+
 export function progressionBadges(cat, notion, niveauIds) {
   return niveauIds
     .filter((nv) => notion.progression[nv])

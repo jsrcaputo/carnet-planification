@@ -11,6 +11,7 @@ import { icon } from './ui/icons.js';
 import { openLessonDialog } from './ui/lesson-dialog.js';
 import { openSettings } from './ui/settings.js';
 import { renderSidePanel } from './ui/side-panel.js';
+import { initLanding, isLandingOpen, setLandingInfo } from './ui/landing.js';
 import { applyTemplateDialog, duplicateWeekDialog } from './ui/actions.js';
 import { renderAnnual, printAnnual, openTermReport } from './views/annual.js';
 import { renderMonth } from './views/monthly.js';
@@ -55,6 +56,7 @@ function restoreScrolls(root, saved) {
 }
 
 async function boot() {
+  initLanding();
   let pda;
   try {
     const res = await fetch('./pda.json', { cache: 'no-cache' });
@@ -307,6 +309,15 @@ async function boot() {
     };
   }
 
+  function renderLandingInfo(d) {
+    const done = d.lessons.filter((l) => l.statut === 'faite').length;
+    const planned = d.lessons.filter((l) => l.statut === 'planifiee' && !isBlankLesson(l)).length;
+    const info = d.lessons.length
+      ? `${planned} séance${planned > 1 ? 's' : ''} à venir · ${done} séance${done > 1 ? 's' : ''} faite${done > 1 ? 's' : ''}`
+      : 'Nouveau carnet : essayez la démo ou configurez votre année.';
+    setLandingInfo({ year: d.year.libelle || '', info: store.isDemo() ? 'Mode démo (rien n’est enregistré)' : info });
+  }
+
   function render(scope = 'all') {
     const d = store.get();
     ui.view = d.preferences.view in VIEWS ? d.preferences.view : 'week';
@@ -314,14 +325,21 @@ async function boot() {
     const focusSel = scope !== 'chrome' ? captureFocusTarget() : null;
     renderHeader(d);
     renderBanners(d);
+    renderLandingInfo(d);
 
     if (scope === 'all') {
       const main = $('#view');
       const scrolls = captureScrolls(main);
+      const viewChanged = main.dataset.view !== ui.view;
       for (const k of ['onclick', 'onchange', 'onkeydown', 'ondragstart', 'ondragend', 'ondragover', 'ondragleave', 'ondrop']) main[k] = null;
       main.dataset.view = ui.view;
       VIEWS[ui.view](ctx, main);
       restoreScrolls(main, scrolls);
+      if (viewChanged) {
+        main.classList.remove('view-enter');
+        void main.offsetWidth;
+        main.classList.add('view-enter');
+      }
     }
 
     if ((scope === 'all' || scope === 'side' || scope === 'chrome-side') && ctx.isPanelOpen()) {
@@ -608,7 +626,7 @@ async function boot() {
 
   // Global shortcuts (bypassed while a dialog, menu or search dropdown is open)
   document.addEventListener('keydown', (e) => {
-    if (document.querySelector('dialog[open]') || isMenuOpen() || !results.hidden) return;
+    if (isLandingOpen() || document.querySelector('dialog[open]') || isMenuOpen() || !results.hidden) return;
     const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); ctx.undo(); return; }
     if (typing) return;
