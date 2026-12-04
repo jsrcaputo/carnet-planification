@@ -17,6 +17,7 @@ export function renderSidePanel(ctx, el) {
   const doneSet = new Set(doc.prepDone || []);
   const customPrep = doc.prepCustom?.[monday] || [];
   const onlyPending = Boolean(ctx.ui.prepOnlyPending);
+  const sections = ctx.ui.panelSections || (ctx.ui.panelSections = { memo: true, prep: true, ideas: false });
 
   const days = weekDates(monday);
   let totalPrep = customPrep.length;
@@ -51,24 +52,24 @@ export function renderSidePanel(ctx, el) {
       <button type="button" class="icon-btn btn-sm" data-close-panel aria-label="Replier le panneau">${icon('panelClose', 'ico')}</button>
     </div>
 
-    <section class="panel-section">
-      <div class="panel-section-head">
+    <details class="panel-section" data-panel-section="memo" ${sections.memo ? 'open' : ''}>
+      <summary class="panel-section-head">
         <h3>${icon('note', 'ico ico-sm')}Mémo de la semaine</h3>
         <span class="panel-count">${esc(weekLabel)}</span>
-      </div>
+      </summary>
       <div class="memo-box">
         <textarea data-week-memo rows="2" placeholder="Thème, devoirs/dictée, sortie, rappels… (imprimé sur la semaine)">${esc(memo)}</textarea>
       </div>
-    </section>
+    </details>
 
-    <section class="panel-section">
-      <div class="panel-section-head">
+    <details class="panel-section" data-panel-section="prep" ${sections.prep ? 'open' : ''}>
+      <summary class="panel-section-head">
         <h3>${icon('checklist', 'ico ico-sm')}À préparer</h3>
-        <div style="display:inline-flex;align-items:center;gap:.25rem">
-          ${totalPrep ? `<span class="panel-count">${checkedPrep}/${totalPrep}</span>` : ''}
+        ${totalPrep ? `<span class="panel-count">${checkedPrep}/${totalPrep}</span>` : ''}
+      </summary>
+      <div style="display:flex;justify-content:flex-end;align-items:center;gap:.25rem">
           ${totalPrep ? `<button type="button" class="btn btn-ghost btn-sm" data-toggle-pending aria-pressed="${onlyPending}" style="min-height:24px;padding:.05rem .42rem;font-size:.72rem">${onlyPending ? 'Tout' : 'Restant'}</button>` : ''}
           ${totalPrep ? `<button type="button" class="icon-btn btn-sm" data-copy-prep title="Copier la liste de matériel" aria-label="Copier la liste de matériel">${icon('copy', 'ico ico-xs')}</button>` : ''}
-        </div>
       </div>
       ${totalPrep ? `<div class="prep-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}
       <form class="idea-add" data-custom-prep-form>
@@ -84,13 +85,13 @@ export function renderSidePanel(ctx, el) {
           <button type="button" class="link-btn" data-open="${esc(l.id)}">${esc(lessonTitle(cat, doc, l))}</button>
           <ul class="prep-items">${rows.map(({ m, k, checked }) => `<li><label class="prep-check ${checked ? 'is-checked' : ''}"><input type="checkbox" data-prep="${esc(k)}" ${checked ? 'checked' : ''}><span>${esc(m)}</span></label></li>`).join('')}</ul>
         </li>`).join('')}</ul>`).join('') : (!visibleCustom.length ? `<p class="hint">${totalPrep && onlyPending ? 'Tout est prêt pour cette semaine.' : 'Rien à préparer pour les séances planifiées de cette semaine.'}</p>` : '')}
-    </section>
+    </details>
 
-    <section class="panel-section">
-      <div class="panel-section-head">
+    <details class="panel-section" data-panel-section="ideas" ${sections.ideas ? 'open' : ''}>
+      <summary class="panel-section-head">
         <h3>${icon('lightbulb', 'ico ico-sm')}Bac à idées</h3>
         <span class="panel-count">${doc.ideas.length}</span>
-      </div>
+      </summary>
       <form class="idea-add" data-idea-form>
         <input name="titre" data-idea-input placeholder="Nouvelle idée…" aria-label="Nouvelle idée" autocomplete="off">
         <button class="btn btn-primary btn-sm" type="submit">Ajouter</button>
@@ -109,7 +110,11 @@ export function renderSidePanel(ctx, el) {
           </span>
         </li>`;
       }).join('') || '<li class="hint">Notez vos idées ici, puis planifiez-les ou glissez-les dans la grille.</li>'}</ul>
-    </section>`;
+    </details>`;
+
+  el.querySelectorAll('[data-panel-section]').forEach((section) => {
+    section.addEventListener('toggle', () => { sections[section.dataset.panelSection] = section.open; });
+  });
 
   const memoEl = el.querySelector('[data-week-memo]');
   memoEl.onblur = () => {

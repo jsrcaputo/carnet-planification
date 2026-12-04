@@ -35,7 +35,7 @@ export function renderMonth(ctx, el) {
     const max = 4;
     return `<div class="month-day ${out ? 'is-out' : ''} ${date === today ? 'is-today' : ''} ${ex ? `off-${ex.type}` : ''} ${inYear(doc, date) ? '' : 'is-outside'}" ${exColor ? `style="--ex-c:${esc(exColor)}"` : ''}>
       <div class="month-day-head">
-        <button type="button" class="day-num-btn" data-day="${date}" aria-label="Ouvrir ${esc(formatDate(date))}">${parseISO(date).getUTCDate()}</button>
+        <button type="button" class="day-num-btn" data-day="${date}" aria-label="Ouvrir ${esc(formatDate(date))}"><span class="month-grid-date">${parseISO(date).getUTCDate()}</span><span class="month-agenda-date">${esc(formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></button>
         ${tm ? `<span class="term-mark" title="${esc(tm.full)}"><span class="term-mark-full">${esc(tm.full)}</span><span class="term-mark-short">${esc(tm.short)}</span></span>` : ''}
         <button type="button" class="icon-btn btn-sm" data-daymenu="${date}" aria-label="Options du ${esc(formatDate(date))}">${icon('more', 'ico ico-sm')}</button>
       </div>
@@ -44,7 +44,7 @@ export function renderMonth(ctx, el) {
       <ul class="month-items">${lessons.slice(0, max).map((l) => {
         const e = entryOf(cat, doc, l.catalogId);
         return `<li style="--c:${esc(e?.couleur || '#94a3b8')}" class="${l.statut === 'faite' ? 'is-done' : ''} ${l.statut === 'annulee' ? 'is-cancelled' : ''}"><button type="button" data-lesson="${esc(l.id)}">${esc(lessonTitle(cat, doc, l))}</button></li>`;
-      }).join('')}${lessons.length > max ? `<li class="more"><button type="button" data-day="${date}">+${lessons.length - max} autres</button></li>` : ''}</ul>
+      }).join('')}${lessons.length > max ? `<li class="more"><button type="button" data-day="${date}">Voir ${lessons.length - max} autre${lessons.length - max > 1 ? 's' : ''} séance${lessons.length - max > 1 ? 's' : ''}</button></li>` : ''}</ul>
     </div>`;
   };
 
@@ -52,7 +52,11 @@ export function renderMonth(ctx, el) {
       ${ctx.viewHeaderNavHtml(formatDate(first, { month: 'long', year: 'numeric' }))}
       <div class="toolbar-actions"><span class="hint" style="margin:0">Menu « ⋯ » d’une journée : congé, tempête ou pédagogique</span></div>
     </div>
-    <div class="grid-scroll"><div class="month-grid">
+    ${ctx.ui.groupId ? '<p class="group-filter-hint">Seuls le groupe sélectionné et les séances sans groupe sont affichés.</p>' : ''}
+    <div class="month-agenda" aria-label="Agenda du mois">
+      ${weeks.flatMap((w) => [0, 1, 2, 3, 4].map((i) => addDays(w, i))).filter((date) => parseISO(date).getUTCMonth() === month).map(dayCell).join('')}
+    </div>
+    <div class="grid-scroll month-desktop"><div class="month-grid">
       ${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'].map((d) => `<div class="month-head">${d}</div>`).join('')}
       ${weeks.map((w) => [0, 1, 2, 3, 4].map((i) => dayCell(addDays(w, i))).join('')).join('')}
     </div></div>`;
