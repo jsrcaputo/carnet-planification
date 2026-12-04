@@ -52,13 +52,16 @@ export function renderDay(ctx, el) {
   el.innerHTML = `<div class="view-toolbar">
       ${ctx.viewHeaderNavHtml(formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}
       <div class="toolbar-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-act="print" ${school ? '' : 'disabled'}>${icon('print', 'ico ico-sm')}Feuille de suppléance</button>
+        <details class="actions-disclosure"><summary class="btn btn-ghost btn-sm">Plus d’actions ${icon('chevronDown', 'ico ico-xs')}</summary><div class="actions-list">
         ${inYear(doc, date) && weekday(date) <= 5 ? `<button type="button" class="btn btn-ghost btn-sm" data-act="dayex">${icon('flag', 'ico ico-sm')}${ex ? 'Modifier congé/pédago' : 'Tempête / Congé'}</button>` : ''}
         <button type="button" class="btn btn-ghost btn-sm" data-act="subblock">${icon('edit', 'ico ico-sm')}Bloc fixe</button>
         <button type="button" class="btn btn-ghost btn-sm" data-act="copysub" ${school ? '' : 'disabled'} title="Copier le texte de suppléance prêt pour courriel">${icon('mail', 'ico ico-sm')}Copier courriel</button>
         <button type="button" class="btn btn-ghost btn-sm" data-act="submulti" title="Imprimer une feuille de suppléance sur plusieurs jours">${icon('calendar', 'ico ico-sm')}Multi-jours…</button>
-        <button type="button" class="btn btn-primary btn-sm" data-act="print" ${school ? '' : 'disabled'}>${icon('print', 'ico ico-sm')}Feuille de suppléance</button>
+        </div></details>
       </div>
     </div>
+    ${ctx.ui.groupId ? '<p class="group-filter-hint">Les autres groupes restent visibles en atténué. La feuille de suppléance utilise le groupe sélectionné et les séances sans groupe.</p>' : ''}
     ${!school
       ? `<div class="notice">${ex ? `${ex.type === 'conge' ? 'Congé' : 'Journée pédagogique'}${ex.titre ? ` : ${esc(ex.titre)}` : ''}` : inYear(doc, date) ? 'Fin de semaine — aucune classe.' : "Cette date est hors de l'année scolaire."}</div>`
       : `<div class="day-note-box">

@@ -148,12 +148,21 @@ export function renderWeek(ctx, el) {
       ${ctx.viewHeaderNavHtml(`Semaine du ${formatDate(monday, { day: 'numeric', month: 'long' })}`)}
       <div class="toolbar-actions">
         <button type="button" class="btn btn-ghost btn-sm" data-act="template">${icon('grid', 'ico ico-sm')}Remplir semaine</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-act="duplicate">${icon('copy', 'ico ico-sm')}Dupliquer</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-act="print">${icon('print', 'ico ico-sm')}Imprimer</button>
+        <details class="actions-disclosure"><summary class="btn btn-ghost btn-sm">Plus d’actions ${icon('chevronDown', 'ico ico-xs')}</summary><div class="actions-list">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="duplicate">${icon('copy', 'ico ico-sm')}Dupliquer</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="print">${icon('print', 'ico ico-sm')}Imprimer</button>
+        </div></details>
       </div>
     </div>
+    ${ctx.ui.groupId ? '<p class="group-filter-hint">Les autres groupes restent visibles en atténué. L’impression utilise le groupe sélectionné et les séances sans groupe.</p>' : ''}
     ${pending.length ? `<div class="week-pending-strip">${icon('clock', 'ico ico-xs')}<span><strong>${pending.length}</strong> séance${pending.length > 1 ? 's' : ''} passée${pending.length > 1 ? 's' : ''} non cochée${pending.length > 1 ? 's' : ''}</span><button type="button" class="link-btn" data-act="pending">Vérifier…</button></div>` : ''}
-    <div class="grid-scroll"><div class="week-grid" style="grid-template-rows:${rowTemplate}">
+    <div class="week-mobile">
+      <div class="week-mobile-days" role="group" aria-label="Jour de la semaine">
+        ${days.map((date) => `<button type="button" class="btn btn-sm ${date === (days.includes(ctx.ui.date) ? ctx.ui.date : days[0]) ? 'btn-primary' : 'btn-ghost'}" data-mobile-week-day="${date}" aria-pressed="${date === (days.includes(ctx.ui.date) ? ctx.ui.date : days[0])}">${esc(formatDate(date, { weekday: 'short', day: 'numeric' }))}</button>`).join('')}
+      </div>
+      ${mobileDayHtml(ctx, days.includes(ctx.ui.date) ? ctx.ui.date : days[0], byCell)}
+    </div>
+    <div class="grid-scroll week-desktop"><div class="week-grid" style="grid-template-rows:${rowTemplate}">
       <div class="corner" style="grid-row:1;grid-column:1"></div>
       ${days.map((d, c) => `<div class="day-head ${d === today ? 'is-today' : ''}" style="grid-row:1;grid-column:${c + 2}">
         <button type="button" class="link-btn" data-day="${d}">${esc(formatDate(d, { weekday: 'short' }))} <strong>${esc(formatDate(d, { day: 'numeric', month: 'short' }))}</strong></button>
@@ -171,9 +180,37 @@ export function renderWeek(ctx, el) {
   bindGrid(ctx, el);
 }
 
+function mobileDayHtml(ctx, date, byCell) {
+  const doc = ctx.doc();
+  if (!isSchoolDay(doc, date)) {
+    const ex = exceptionOn(doc, date);
+    return `<p class="notice">${esc(ex?.titre || (ex?.type === 'pedago' ? 'Journée pédagogique' : ex ? 'Congé' : "Hors de l’année scolaire"))}</p>`;
+  }
+  let number = 0;
+  const rows = doc.timetable.periods.map((p) => {
+    if (p.type !== 'periode') return `<li class="day-row pause"><span class="time num">${esc(p.debut)}–${esc(p.fin)}</span><span>${p.type === 'diner' ? 'Dîner' : 'Récréation'}</span></li>`;
+    number++;
+    const lesson = byCell.get(`${date}|${p.id}`);
+    if (lesson && lesson.slotId !== p.id) return '';
+    const lastPeriod = lesson?.span === 2 ? doc.timetable.periods.find((period) => period.id === lessonCells(doc, lesson).at(-1)) : p;
+    const time = `<span class="time num"><strong>P${number}${lesson?.span === 2 ? `–${number + 1}` : ''}</strong><span>${esc(p.debut)}–${esc(lastPeriod?.fin || p.fin)}</span></span>`;
+    if (lesson) {
+      const other = ctx.ui.groupId && lesson.groupId && lesson.groupId !== ctx.ui.groupId;
+      return `<li class="day-row ${other ? 'is-other' : ''}">${time}<div class="cell has-card" data-date="${date}" data-slot="${esc(p.id)}">${cardHtml(ctx.cat, doc, lesson)}</div></li>`;
+    }
+    const template = templateCell(doc, weekday(date), p.id);
+    const entry = template?.catalogId ? entryOf(ctx.cat, doc, template.catalogId) : null;
+    if (template?.locked) return `<li class="day-row">${time}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entry?.nom || 'Verrouillé')}</strong>${template.note ? `<small>${esc(template.note)}</small>` : ''}</span></li>`;
+    return `<li class="day-row">${time}<div class="cell" data-date="${date}" data-slot="${esc(p.id)}"><button type="button" class="cell-empty" data-new>${icon('plus', 'ico ico-sm')}<span>Ajouter une séance${entry ? ` (${esc(entry.nom)})` : ''}</span></button></div></li>`;
+  }).join('');
+  return `<ol class="day-list">${rows}</ol>`;
+}
+
 export function bindGrid(ctx, el) {
   el.onclick = (e) => {
     if (e.target.closest('a.card-meta-link')) return;
+    const mobileDay = e.target.closest('[data-mobile-week-day]');
+    if (mobileDay) { ctx.setUI({ date: mobileDay.dataset.mobileWeekDay }); return; }
     const dayEx = e.target.closest('[data-day-ex]');
     if (dayEx) { dayExceptionDialog(ctx, dayEx.dataset.dayEx); return; }
     const quickDone = e.target.closest('[data-quick-done]');

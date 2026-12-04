@@ -256,9 +256,6 @@ export function renderAnnual(ctx, el) {
     set.delete(catKey(hl.competenceId, hl.categorie || ''));
   }
 
-  const groupHtml = doc.groups.length > 1
-    ? `<label class="inline-field">Groupe <select data-ctx-group><option value="">Tous les groupes</option>${doc.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === ctx.ui.groupId ? 'selected' : ''}>${esc(g.nom || 'Groupe sans nom')}</option>`).join('')}</select></label>`
-    : '';
   const niveauHtml = niveaux.length > 1
     ? `<label class="inline-field">Niveau <select data-ctx-niveau>${niveaux.map((id) => `<option value="${esc(id)}" ${id === nv ? 'selected' : ''}>${esc(niveauName(cat, id))}</option>`).join('')}</select></label>`
     : (nv ? `<span class="term-badge">${esc(niveauName(cat, nv))}</span>` : '');
@@ -266,7 +263,6 @@ export function renderAnnual(ctx, el) {
   el.innerHTML = `<div class="view-toolbar">
       <div class="view-nav-cluster">
         <h2 class="view-title">Année ${esc(doc.year.libelle)}</h2>
-        ${groupHtml}
         ${niveauHtml}
       </div>
       <div class="toolbar-actions">
@@ -295,7 +291,6 @@ export function renderAnnual(ctx, el) {
 
   el.onchange = (e) => {
     if (e.target.matches('[data-subject]')) ctx.setUI({ annualSubject: e.target.value });
-    if (e.target.matches('[data-ctx-group]')) ctx.setUI({ groupId: e.target.value });
     if (e.target.matches('[data-ctx-niveau]')) ctx.setUI({ niveauId: e.target.value });
   };
   el.onclick = (e) => {

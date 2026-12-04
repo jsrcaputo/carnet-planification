@@ -11,7 +11,7 @@ import { icon } from './ui/icons.js';
 import { openLessonDialog } from './ui/lesson-dialog.js';
 import { openSettings } from './ui/settings.js';
 import { renderSidePanel } from './ui/side-panel.js';
-import { initLanding, isLandingOpen, setLandingInfo } from './ui/landing.js';
+import { enterApp, initLanding, isLandingOpen, openAbout, setLandingInfo } from './ui/landing.js';
 import { applyTemplateDialog, duplicateWeekDialog } from './ui/actions.js';
 import { renderAnnual, printAnnual, openTermReport } from './views/annual.js';
 import { renderMonth } from './views/monthly.js';
@@ -22,6 +22,7 @@ import { projectWeek, weekHtml, projectSubstitution, substitutionHtml, printHtml
 const VIEWS = { year: renderAnnual, month: renderMonth, week: renderWeek, day: renderDay };
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 const FIRST_BACKUP_MIN_LESSONS = 5;
+const ACTIVE_GROUP_KEY = 'maplanif.activeGroup';
 const narrowMq = window.matchMedia('(max-width: 1100px)');
 const isNarrow = () => narrowMq.matches;
 
@@ -64,6 +65,7 @@ async function boot() {
     pda = await res.json();
   } catch {
     $('#view').innerHTML = `<div class="notice error">Impossible de charger <code>pda.json</code>. Ouvrez Ma planif depuis GitHub Pages ou un petit serveur local (ex. <code>npx serve</code>), pas en double-cliquant le fichier.</div>`;
+    $('#landingInfo').textContent = 'Impossible de charger le catalogue pédagogique. Ouvrez le carnet pour afficher les instructions.';
     return;
   }
   const cat = buildCatalog(pda);
@@ -85,10 +87,13 @@ async function boot() {
 
   let pendingScope = 'all';
   const store = createStore(doc, localStorage, { onError: (msg) => toast(msg, { kind: 'error' }) });
+  let savedGroup = '';
+  try { savedGroup = localStorage.getItem(ACTIVE_GROUP_KEY) || ''; }
+  catch { toast('Impossible de retrouver le dernier groupe sélectionné.', { kind: 'error' }); }
   const ui = {
     view: doc.preferences.view,
     date: inYear(doc, today) ? today : doc.year.debut,
-    groupId: '',
+    groupId: savedGroup,
     niveauId: '',
     annualSubject: '',
     annualFilter: 'all',
@@ -187,9 +192,6 @@ async function boot() {
     viewHeaderNavHtml(titleText) {
       const d = store.get();
       const info = termWeekInfo(d, ui.date);
-      const groupHtml = d.groups.length > 1
-        ? `<label class="inline-field">Groupe <select data-ctx-group>${`<option value="">Tous les groupes</option>${d.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === ui.groupId ? 'selected' : ''}>${esc(g.nom || 'Groupe sans nom')}</option>`).join('')}`}</select></label>`
-        : '';
       return `<div class="view-nav-cluster">
         <div class="date-nav">
           <button type="button" class="icon-btn btn-nav" data-nav-prev aria-label="Précédent" title="Précédent (←)">${icon('chevronLeft', 'ico')}</button>
@@ -204,7 +206,6 @@ async function boot() {
           </div>
           <span class="term-badge num">${info ? `Étape ${info.termIndex} — Sem. ${info.week}/${info.total}` : 'Hors étape'}</span>
         </div>
-        ${groupHtml}
       </div>`;
     },
     bindViewHeaderNav(el) {
@@ -224,7 +225,6 @@ async function boot() {
         });
         pick.addEventListener('change', (e) => ctx.goDate(e.target.value));
       }
-      el.querySelector('[data-ctx-group]')?.addEventListener('change', (e) => ctx.setUI({ groupId: e.target.value }));
     },
   };
 
@@ -243,10 +243,9 @@ async function boot() {
     $('#btnPanel').setAttribute('aria-expanded', String(panelOpen));
     $('#btnPanel').innerHTML = icon('panel', 'ico');
     $('#sideBackdrop').hidden = !(panelOpen && isNarrow());
-    $('#btnDensity').innerHTML = icon(d.preferences.density === 'compact' ? 'densityCompact' : 'densityComfort', 'ico');
-    $('#btnDensity').title = `Densité : ${d.preferences.density === 'compact' ? 'Compact' : 'Confort'} (cliquer pour changer)`;
-    $('#btnTheme').innerHTML = icon(d.preferences.theme === 'dark' ? 'sun' : 'moon', 'ico');
-    $('#btnTheme').title = d.preferences.theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre';
+    const groupSelect = $('#activeGroup');
+    groupSelect.innerHTML = `<option value="">Tous les groupes</option>${d.groups.map((g) => `<option value="${esc(g.id)}">${esc(g.nom || 'Groupe sans nom')}</option>`).join('')}`;
+    groupSelect.value = ui.groupId;
     $('#yearPill').textContent = d.year.libelle || '';
     $$('.view-tabs [data-view]').forEach((b) => b.setAttribute('aria-current', b.dataset.view === ui.view ? 'page' : 'false'));
     const btnUndo = $('#btnUndo');
@@ -264,7 +263,7 @@ async function boot() {
   function renderBanners(d) {
     const items = [...startup];
     if (store.isDemo()) {
-      items.push({ kind: 'demo', text: 'Mode Démo : données fictives, rien n’est enregistré.', action: 'Quitter la démo', run: () => { store.exitDemo(); toast('Retour à vos données.'); } });
+      items.push({ kind: 'demo', text: 'Mode Démo : données fictives, rien n’est enregistré.', action: 'Quitter la démo', run: () => { exitDemo(); toast('Retour à vos données.'); } });
     } else if (ui.welcome && !isSetupDone(d)) {
       const hasTpl = Object.values(d.timetable.template).some((t) => t && t.catalogId);
       const hasConges = d.calendarExceptions.length > 0;
@@ -401,7 +400,7 @@ async function boot() {
     });
     if (!res || res.action === 'cancel') return;
     if (res.action === 'backup_import') exportJson();
-    if (store.isDemo()) store.exitDemo();
+    if (store.isDemo()) exitDemo();
     if (store.replace(next, { undoLabel: 'import' })) {
       ui.date = inYear(next, todayISO()) ? todayISO() : next.year.debut;
       ui.welcome = false;
@@ -425,10 +424,16 @@ async function boot() {
   }
 
   function startDemo() {
+    if (store.isDemo()) return;
     store.enterDemo(buildDemoDoc(cat, todayISO()));
     ui.date = inYear(store.get(), todayISO()) ? todayISO() : store.get().year.debut;
     ui.groupId = '';
     render('all');
+  }
+
+  function exitDemo() {
+    ui.groupId = savedGroup;
+    store.exitDemo();
   }
 
   async function eraseAll() {
@@ -502,10 +507,38 @@ async function boot() {
   });
 
   // Header events
+  $('#btnLandingImport').disabled = false;
+  $('#btnLandingImport').onclick = () => { enterApp({ immediate: true }); importJson(); };
+  $('#btnLandingDemo').disabled = false;
+  $('#btnLandingDemo').onclick = () => { enterApp({ immediate: true }); startDemo(); };
+  document.addEventListener('pointerdown', (e) => {
+    document.querySelectorAll('.actions-disclosure[open]').forEach((details) => {
+      if (!details.contains(e.target)) details.open = false;
+    });
+  });
+  document.addEventListener('click', (e) => {
+    const action = e.target.closest?.('.actions-list button');
+    if (action) action.closest('details').open = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    const details = e.target.closest?.('.actions-disclosure[open]');
+    if (e.key !== 'Escape' || !details) return;
+    e.preventDefault();
+    details.open = false;
+    details.querySelector('summary').focus();
+  });
   $$('.view-tabs [data-view]').forEach((b) => b.addEventListener('click', () => ctx.setUI({ view: b.dataset.view })));
+  $('#activeGroup').onchange = (e) => {
+    const groupId = e.target.value;
+    if (!store.isDemo()) {
+      savedGroup = groupId;
+      try { localStorage.setItem(ACTIVE_GROUP_KEY, groupId); }
+      catch { toast('Le groupe sélectionné ne pourra pas être mémorisé.', { kind: 'error' }); }
+    }
+    ctx.setUI({ groupId });
+  };
+  $('#btnGroups').onclick = () => openSettings(ctx, 'profil');
   $('#btnUndo').onclick = () => ctx.undo();
-  $('#btnTheme').onclick = () => ctx.run((d) => { d.preferences.theme = d.preferences.theme === 'dark' ? 'light' : 'dark'; }, { scope: 'chrome' });
-  $('#btnDensity').onclick = () => ctx.run((d) => { d.preferences.density = d.preferences.density === 'compact' ? 'confort' : 'compact'; }, { scope: 'chrome' });
   $('#btnPanel').onclick = () => ctx.togglePanel();
   $('#sideBackdrop').onclick = () => ctx.togglePanel(false);
   let lastNarrow = isNarrow();
@@ -550,8 +583,13 @@ async function boot() {
       { label: 'Exporter (.json)', icon: icon('download', 'ico ico-sm'), run: exportJson },
       { label: 'Importer (.json)…', icon: icon('upload', 'ico ico-sm'), run: importJson },
       { label: 'Nouvelle année (cloner)…', icon: icon('refresh', 'ico ico-sm'), run: newYear },
-      store.isDemo() ? { label: 'Quitter la démo', icon: icon('close', 'ico ico-sm'), run: () => store.exitDemo() } : { label: 'Mode Démo', icon: icon('sparkles', 'ico ico-sm'), run: startDemo },
+      store.isDemo() ? { label: 'Quitter la démo', icon: icon('close', 'ico ico-sm'), run: exitDemo } : { label: 'Mode Démo', icon: icon('sparkles', 'ico ico-sm'), run: startDemo },
       { meta: lastExp },
+      '-',
+      { section: 'Préférences' },
+      { label: d.preferences.theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre', icon: icon(d.preferences.theme === 'dark' ? 'sun' : 'moon', 'ico ico-sm'), run: () => ctx.run((x) => { x.preferences.theme = x.preferences.theme === 'dark' ? 'light' : 'dark'; }, { scope: 'chrome' }) },
+      { label: d.preferences.density === 'compact' ? 'Densité confort' : 'Densité compacte', icon: icon('densityCompact', 'ico ico-sm'), run: () => ctx.run((x) => { x.preferences.density = x.preferences.density === 'compact' ? 'confort' : 'compact'; }, { scope: 'chrome' }) },
+      { label: 'À propos et sources pédagogiques', icon: icon('info', 'ico ico-sm'), run: openAbout },
       '-',
       { section: 'Zone sensible' },
       { label: 'Tout effacer…', icon: icon('trash', 'ico ico-sm'), danger: true, disabled: store.isDemo(), run: eraseAll },
@@ -570,7 +608,9 @@ async function boot() {
       ctx.setUI({ date: r.date, view: ui.view === 'year' ? 'week' : ui.view });
       openLessonDialog(ctx, r.id);
     } else if (r.kind === 'idea') {
+      ui.panelSections = { ...ui.panelSections, memo: ui.panelSections?.memo ?? true, prep: ui.panelSections?.prep ?? true, ideas: true };
       if (!ctx.isPanelOpen()) ctx.togglePanel(true);
+      else render('side');
       setTimeout(() => $(`[data-idea="${CSS.escape(r.id)}"]`)?.focus(), 50);
     } else {
       const n = cat.notionById.get(r.id);
