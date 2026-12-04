@@ -6,7 +6,29 @@ import { applyTemplate } from './moves.js';
 import { uid } from './util.js';
 
 export function buildDemoDoc(cat, today) {
-  const doc = defaultDoc(cat, today, 'titulaire');
+  const doc = defaultDoc(cat, '2026-09-01', 'titulaire');
+  doc.year.terms = [
+    { id: 'e1', debut: '2026-08-27', fin: '2026-10-30' },
+    { id: 'e2', debut: '2026-11-02', fin: '2027-02-12' },
+    { id: 'e3', debut: '2027-02-15', fin: '2027-06-22' },
+  ];
+  doc.calendarExceptions = [
+    ...[
+      ['2026-09-07', 'Fête du Travail'],
+      ['2026-10-12', 'Action de grâce'],
+      ['2027-03-26', 'Vendredi saint'],
+      ['2027-03-29', 'Lundi de Pâques'],
+      ['2027-05-24', 'Journée nationale des patriotes'],
+    ].map(([date, titre]) => ({ date, type: 'conge', titre })),
+    ...['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25',
+      '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']
+      .map((date) => ({ date, type: 'conge', titre: 'Congé des Fêtes' })),
+    ...['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-05']
+      .map((date) => ({ date, type: 'conge', titre: 'Semaine de relâche' })),
+    ...['2026-09-25', '2026-10-05', '2026-11-04', '2026-11-20', '2026-12-04',
+      '2027-01-04', '2027-01-21', '2027-02-05', '2027-02-26', '2027-04-22', '2027-05-11']
+      .map((date) => ({ date, type: 'pedago', titre: 'Journée pédagogique' })),
+  ];
   doc.profile.niveauIds = ['3'];
   doc.groups = [{ id: 'g1', nom: '3e année — groupe 301', niveauIds: ['3'] }];
   doc.substitutionBlock = 'Accueil : causerie de 10 minutes au tapis.\nRetour au calme : lecture silencieuse.\nEn cas de besoin : enseignante de la classe 302 (voisine).\nLe plan de classe et la liste des allergies sont sur le bureau.';
@@ -31,8 +53,6 @@ export function buildDemoDoc(cat, today) {
 
   const anchor = inYear(doc, today) ? today : doc.year.debut;
   const monday = mondayOf(anchor);
-  const pedago = addDays(monday, 18);
-  if (inYear(doc, pedago)) doc.calendarExceptions.push({ date: pedago, type: 'pedago', titre: 'Journée pédagogique' });
   doc.weekMemos[monday] = 'Photocopies d’évaluation math prêtes pour jeudi. Penser aux feuilles d’autorisation pour la sortie au parc.';
   if (isSchoolDay(doc, anchor)) doc.dayNotes[anchor] = 'Récréation : surveillance cour arrière (10 h – 10 h 20).';
   applyTemplate(doc, addDays(monday, -7), addDays(monday, 11));
@@ -48,7 +68,7 @@ export function buildDemoDoc(cat, today) {
   for (let d = 0; d < 12; d++) {
     const date = addDays(addDays(monday, -7), d);
     if (!isSchoolDay(doc, date)) continue;
-    const past = date < today;
+    const past = date < anchor;
     const fr = nf[d % nf.length];
     const ma = nm[d % nm.length];
     const first = plan[weekday(date)][0] === 'francais' ? 'p1' : 'p2';

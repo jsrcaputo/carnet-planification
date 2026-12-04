@@ -61,7 +61,7 @@ export function renderDay(ctx, el) {
         </div></details>
       </div>
     </div>
-    ${ctx.ui.groupId ? '<p class="group-filter-hint">Les autres groupes restent visibles en atténué. La feuille de suppléance utilise le groupe sélectionné et les séances sans groupe.</p>' : ''}
+    ${ctx.ui.groupId ? '<p class="group-filter-hint">Autres groupes atténués ; suppléance du groupe actif et des séances sans groupe.</p>' : ''}
     ${!school
       ? `<div class="notice">${ex ? `${ex.type === 'conge' ? 'Congé' : 'Journée pédagogique'}${ex.titre ? ` : ${esc(ex.titre)}` : ''}` : inYear(doc, date) ? 'Fin de semaine — aucune classe.' : "Cette date est hors de l'année scolaire."}</div>`
       : `<div class="day-note-box">

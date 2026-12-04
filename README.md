@@ -11,6 +11,10 @@ Aucune installation, aucun serveur applicatif, **aucune donnée d’élève**.
 
 Premier lancement : la **page d’accueil** permet d’ouvrir sa planification, d’importer une sauvegarde ou d’essayer la démo (rien n’est enregistré). La case « Ouvrir directement mon carnet la prochaine fois » masque l’accueil ; cliquer sur « Ma planif » pour y revenir. Les **Paramètres** permettent de configurer l’année, le profil et l’horaire.
 
+Le thème est clair par défaut. Le thème sombre est activé dans le menu et conservé avec les préférences du carnet.
+
+La démo utilise l’année 2026-2027 et les congés et journées pédagogiques confirmés du [calendrier de l’école de l’Orée-du-Parc](https://oreeduparc.ecolelasalle.com/calendrier-scolaire/) et de sa [liste de journées pédagogiques](https://oreeduparc.ecolelasalle.com/journees-pedagogiques/). Les journées de tempête conditionnelles ne sont pas bloquées ; les demi-journées d’accueil des 27 et 28 août ne sont pas représentées comme congés complets. Ces dates ne sont pas ajoutées aux carnets personnels.
+
 ## Données
 
 - Tout est enregistré dans le `localStorage` du navigateur (clé `maplanif.v1`).
@@ -29,7 +33,7 @@ Entrée = valider · Échap = fermer · Ctrl+Z = annuler · `/` ou Ctrl+K = rech
 - `index.html`, `css/app.css` (écran), `css/landing.css` (page d’accueil), `css/print.css` (impression), `base.css` (base visuelle).
 - `js/` : domaine pur (`calendar`, `catalog`, `storage`, `moves`, `coverage`, `store`, `search`, `print`, `demo`), `js/ui/` (accueil, modales, panneau, paramètres), `js/views/` (annuelle, mensuelle, hebdo, quotidienne).
 - `pda.json` : catalogue pédagogique PFEQ (profils, matières dont l’éducation physique, compétences, notions). Chaque notion porte une `categorie` (ex. « Lecture — stratégies », « Géométrie ») qui regroupe l’affichage dans la vue annuelle et le sélecteur de notions ; dans la vue annuelle, compétences et catégories se replient et chaque notion ouvre sa fiche (repères, séances liées).
-- Les familles de documents pédagogiques déclarées sont indiquées dans `pda.json` et dans « À propos et sources pédagogiques ». Les documents originaux et leurs liens précis ne sont pas inclus ; leur correspondance avec le catalogue reste à vérifier.
+- Les familles de documents pédagogiques déclarées sont indiquées dans `pda.json` et dans « Sources pédagogiques ». Les documents originaux et leurs liens précis ne sont pas inclus ; leur correspondance avec le catalogue reste à vérifier.
 
 ## Tests
 

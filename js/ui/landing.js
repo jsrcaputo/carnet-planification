@@ -8,11 +8,16 @@ const root = document.documentElement;
 
 export function openAbout() {
   return formDialog({
-    title: 'À propos et sources pédagogiques',
-    body: `<h3>À propos de Ma planif</h3>
-      <p>Ma planif est un outil indépendant de planification scolaire. Vos données restent dans ce navigateur ; exportez une sauvegarde pour les conserver. Évitez d’y inscrire des renseignements personnels sur les élèves.</p>
-      <h3>Sources pédagogiques</h3>
-      <p>Le catalogue indique s’appuyer sur le PFEQ, les progressions des apprentissages, le programme-cycle du préscolaire, le CCQ, les cadres d’évaluation et les apprentissages à prioriser du MEQ.</p>
+    title: 'À propos',
+    body: `<p>Ma planif est un outil indépendant de planification scolaire. Vos données restent dans ce navigateur ; exportez une sauvegarde pour les conserver. Évitez d’y inscrire des renseignements personnels sur les élèves.</p>`,
+    actions: [{ label: 'Fermer', value: 'ok', primary: true }],
+  });
+}
+
+export function openSources() {
+  return formDialog({
+    title: 'Sources pédagogiques',
+    body: `<p>Le catalogue indique s’appuyer sur le PFEQ, les progressions des apprentissages, le programme-cycle du préscolaire, le CCQ, les cadres d’évaluation et les apprentissages à prioriser du MEQ.</p>
       <p>Ces références figurent dans le <a href="pda.json" target="_blank" rel="noopener">catalogue pédagogique (JSON)</a>. Les documents originaux et leurs liens précis ne sont pas inclus ; la correspondance avec les sources officielles reste à vérifier.</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
@@ -72,6 +77,7 @@ export function initLanding() {
   }
   document.getElementById('btnEnter')?.addEventListener('click', () => enterApp());
   document.getElementById('btnLandingAbout')?.addEventListener('click', openAbout);
+  document.getElementById('btnLandingSources')?.addEventListener('click', openSources);
   document.getElementById('btnHome')?.addEventListener('click', showLanding);
   document.addEventListener('keydown', (e) => {
     if (!isLandingOpen() || document.querySelector('dialog[open]') || e.key !== 'Enter' || e.target.closest?.('input, button, a, summary, select, textarea')) return;

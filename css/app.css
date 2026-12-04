@@ -186,7 +186,7 @@ html.theme-dark .btn-primary:hover:not(:disabled) { background: #6366f1; border-
 }
 .topbar-row { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; max-width: var(--content-max); margin-inline: auto; }
 .brand-wrap { display: flex; align-items: center; gap: .45rem; }
-.brand { font-size: 1.22rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.brand { font-size: 1.5rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
 .year-pill {
   font-size: .72rem; font-weight: 700; color: var(--brand-deep); background: var(--brand-soft);
   border: 1px solid color-mix(in srgb, var(--brand-fg) 22%, var(--line));

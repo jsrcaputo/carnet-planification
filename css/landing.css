@@ -14,12 +14,14 @@ html.landing-on body { overflow: hidden; }
 @keyframes landing-in { from { opacity: 0; } to { opacity: 1; } }
 .landing-header {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: 1.65rem 2rem;
+  padding: 1.65rem 1in;
 }
-.landing-brand { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
-.landing-brand .brand-title { font-size: 1.55rem; font-weight: 850; }
+.landing-brand { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; }
+.landing-brand-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.landing-brand .brand-title { font-size: 1.9rem; font-weight: 850; }
 .landing-edition { color: var(--muted); font-size: .75rem; font-style: italic; }
-.landing-about { color: var(--muted); font-size: .8rem; font-weight: 600; background: none; border: 0; cursor: pointer; }
+.landing-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem 1.25rem; }
+.landing-about { color: var(--muted); font-size: .9rem; font-weight: 600; background: none; border: 0; cursor: pointer; }
 .landing-about:hover { color: var(--brand-fg); text-decoration: underline; }
 .landing-content { width: min(792px, calc(100% - 2rem)); margin: auto; padding: 3rem 0; }
 .landing-content h1 { font-size: 1.55rem; font-weight: 850; }
@@ -60,7 +62,7 @@ html.landing-leaving .landing { opacity: 0; visibility: hidden; transition: opac
 
 @media (max-width: 700px) {
   .landing-header { padding: 1.1rem; align-items: flex-start; }
-  .landing-brand .brand-title { font-size: 1.25rem; }
+  .landing-brand .brand-title { font-size: 1.55rem; }
   .landing-content { padding: 2rem 0; }
   .landing-cards { grid-template-columns: 1fr; }
   .landing-card { min-height: 0; }
