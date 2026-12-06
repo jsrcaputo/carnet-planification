@@ -3,11 +3,21 @@ import { normalizeText } from './util.js';
 
 const asArray = (v) => (Array.isArray(v) ? v : []);
 
+export function cycleOfNiveau(nv) {
+  if (nv === '1' || nv === '2') return 'c1';
+  if (nv === '3' || nv === '4') return 'c2';
+  if (nv === '5' || nv === '6') return 'c3';
+  if (nv === 'presco4' || nv === 'presco5') return 'presco';
+  return '';
+}
+
 export function buildCatalog(pda) {
   const meta = pda.meta || {};
   const cat = {
     version: meta.version || '0',
     legend: meta.progressionLegende || {},
+    ponderationEtapes: meta.ponderationEtapes || {},
+    grilleMatieresIndicative: meta.grilleMatieresIndicative || {},
     statuts: asArray(meta.statutsPlanif).length ? meta.statutsPlanif : ['a_voir', 'planifie', 'vu', 'reinvesti'],
     roles: asArray(pda.roles),
     niveaux: asArray(pda.niveaux),
@@ -16,6 +26,7 @@ export function buildCatalog(pda) {
     subjectById: new Map(),
     blockById: new Map(),
     competenceById: new Map(),
+    competenceAlias: new Map(),
     notionById: new Map(),
   };
   for (const raw of asArray(pda.matieres)) {
@@ -25,9 +36,11 @@ export function buildCatalog(pda) {
         ...n,
         niveaux: asArray(n.niveaux),
         progression: n.progression && typeof n.progression === 'object' ? n.progression : {},
+        portee: n.portee && typeof n.portee === 'object' ? n.portee : null,
         competenceId: c.id,
         matiereId: subject.id,
         _norm: normalizeText(n.titre),
+        _searchNorm: normalizeText([n.titre, n.categorie, c.nom, subject.nom].filter(Boolean).join(' ')),
       }));
       const niv = new Set(notions.flatMap((n) => n.niveaux));
       const competence = {
@@ -38,6 +51,9 @@ export function buildCatalog(pda) {
       };
       subject.competences.push(competence);
       cat.competenceById.set(competence.id, competence);
+      for (const alias of asArray(c.aliasCompetenceIds)) {
+        cat.competenceAlias.set(alias, competence.id);
+      }
       for (const n of notions) cat.notionById.set(n.id, n);
     }
     cat.subjects.push(subject);
@@ -45,6 +61,19 @@ export function buildCatalog(pda) {
   }
   for (const b of cat.blocks) cat.blockById.set(b.id, b);
   return cat;
+}
+
+/** Resolves legacy competence aliases (e.g. mat_c2_arith → mat_c2). */
+export function resolveCompetenceId(cat, id) {
+  return cat.competenceAlias?.get(id) || id;
+}
+
+/** Resolves the report-card competence ID (follows aliases AND rattachBulletinId, e.g. fra_langue → fra_ecrire). */
+export function bulletinCompetenceId(cat, id) {
+  const canonical = resolveCompetenceId(cat, id);
+  const comp = cat.competenceById.get(canonical);
+  if (comp?.rattachBulletinId) return resolveCompetenceId(cat, comp.rattachBulletinId);
+  return canonical;
 }
 
 export function niveauName(cat, id) {
@@ -58,6 +87,34 @@ export function shortNiveau(id) {
 
 export function roleOf(cat, doc) {
   return cat.roles.find((r) => r.id === doc.profile.roleId) || cat.roles[0];
+}
+
+export function isPrescolaire(cat, doc) {
+  if (roleOf(cat, doc)?.modeSuivi === 'prescolaire') return true;
+  return doc.profile.niveauIds.length > 0 && doc.profile.niveauIds.every((nv) => nv.startsWith('presco'));
+}
+
+export function isBulletinEvaluable(cat, competence, niveauId = '') {
+  if (!competence) return false;
+  if (competence.estVoletConnaissances || competence.bulletin?.evaluable === false) return false;
+  const subj = cat.subjectById.get(competence.matiereId);
+  if (niveauId && subj?.bulletin?.nonEvalueNiveaux?.includes(niveauId)) return false;
+  if (niveauId && niveauId.startsWith('presco') && subj?.bulletin?.prescoEveil) return false;
+  return true;
+}
+
+export function competenceWeightLabel(cat, competence, niveauId = '') {
+  if (!competence || !niveauId || niveauId.startsWith('presco')) return '';
+  if (!isBulletinEvaluable(cat, competence, niveauId)) return '';
+  const cyc = cycleOfNiveau(niveauId);
+  const pct = competence.bulletin?.ponderation?.[cyc];
+  if (pct) return `${pct} %`;
+  if (competence.bulletin?.resultatUnique) return 'Note unique';
+  return '';
+}
+
+export function hasEpreuveMEQ(competence, niveauId = '') {
+  return Boolean(niveauId && competence?.bulletin?.epreuveMEQ?.includes(niveauId));
 }
 
 /** Subject, PDA block or custom block, with user color override. */
@@ -78,18 +135,23 @@ export function colorOf(cat, doc, id) {
 const DAY_ONLY = (b) => b.journeeEntiere || b.separateur;
 
 /** Options for the subject/block picker, grouped. */
-export function selectableEntries(cat, doc) {
+export function selectableEntries(cat, doc, { onlySubjects = false } = {}) {
   const role = roleOf(cat, doc);
   const allowed = new Set(doc.profile.niveauIds.length ? doc.profile.niveauIds : role?.niveauxDisponibles || []);
   const defaults = new Set(role?.matieresParDefaut || []);
   const profile = cat.subjects.filter((s) => defaults.has(s.id));
   const others = cat.subjects.filter((s) => !defaults.has(s.id) && s.niveaux.some((n) => allowed.has(n)));
-  return [
+  const groups = [
     { label: 'Matières du profil', items: profile.map((s) => entryOf(cat, doc, s.id)) },
     { label: 'Autres matières', items: others.map((s) => entryOf(cat, doc, s.id)) },
-    { label: 'Blocs', items: cat.blocks.filter((b) => !DAY_ONLY(b)).map((b) => entryOf(cat, doc, b.id)) },
-    { label: 'Blocs perso', items: doc.customBlocks.map((b) => entryOf(cat, doc, b.id)) },
-  ].filter((g) => g.items.length);
+  ];
+  if (!onlySubjects) {
+    groups.push(
+      { label: 'Blocs', items: cat.blocks.filter((b) => !DAY_ONLY(b)).map((b) => entryOf(cat, doc, b.id)) },
+      { label: 'Blocs perso', items: doc.customBlocks.map((b) => entryOf(cat, doc, b.id)) },
+    );
+  }
+  return groups.filter((g) => g.items.length);
 }
 
 /** Subjects relevant for coverage: profile defaults + any subject used in planning (plus optional extraId). */
@@ -108,9 +170,42 @@ export function competencesFor(cat, subjectId, niveauIds = []) {
   if (!s) return [];
   const want = new Set(niveauIds);
   const match = (list) => !want.size || list.some((n) => want.has(n));
+  const singleCycle = niveauIds.length === 1 ? cycleOfNiveau(niveauIds[0]) : '';
   return s.competences
     .filter((c) => match(c.niveaux))
-    .map((c) => ({ ...c, notions: c.notions.filter((n) => match(n.niveaux)) }));
+    .map((c) => ({
+      ...c,
+      nom: (singleCycle && c.nomParCycle?.[singleCycle]) || c.nom,
+      notions: c.notions.filter((n) => match(n.niveaux)),
+    }));
+}
+
+/** Indicative starter bulletin competence selection per term for primary grades 1-6 (never Prescolaire). */
+export function suggestedBulletinCompetences(cat, doc, niveauId) {
+  if (!niveauId || niveauId.startsWith('presco')) return [[], [], []];
+  const subjects = trackedSubjects(cat, doc);
+  const perTerm = [[], [], []];
+  for (const s of subjects) {
+    const comps = competencesFor(cat, s.id, [niveauId]).filter((c) => isBulletinEvaluable(cat, c, niveauId));
+    for (const c of comps) {
+      if (c.id === 'mat_c1') {
+        // C1 Math is typically evaluated in terms 2 and 3 in Quebec primary schools.
+        perTerm[1].push(c.id);
+        perTerm[2].push(c.id);
+      } else if (c.id === 'fra_oral') {
+        perTerm[0].push(c.id);
+        perTerm[2].push(c.id);
+      } else if (c.bulletin?.resultatUnique && !['us_c1', 'sci_demarche', 'ccq_c1', 'ap_c1', 'mus_c2', 'ad_c2', 'dan_c2', 'als_c1_cycle1'].includes(c.id)) {
+        // For single-grade subjects with multiple competences (e.g. US C2/C3, Arts C2/C3), avoid duplicating all 3 on every term.
+        perTerm[2].push(c.id);
+      } else {
+        perTerm[0].push(c.id);
+        perTerm[1].push(c.id);
+        perTerm[2].push(c.id);
+      }
+    }
+  }
+  return perTerm;
 }
 
 /** Notions grouped by logical category (first-appearance order); uncategorized notions share an empty label. */

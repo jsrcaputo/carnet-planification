@@ -12,22 +12,33 @@ export function isMenuOpen() {
   return Boolean(openMenuEl && openMenuEl.isConnected);
 }
 
-// Échap ferme la modale du dessus uniquement si aucun menu flottant n'est ouvert par-dessus.
+// Progressive Escape:
+// 1. If a floating menu is open, let the menu's Escape handler close it.
+// 2. If focus is inside a non-empty search input inside a dialog (e.g. PDA filter), clear the search first.
+// 3. Otherwise request-close the topmost open dialog (respecting any isDirty guard).
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.isComposing) return;
   if (isMenuOpen()) return;
   const top = $$('dialog[open]').pop();
   if (!top) return;
+  const active = document.activeElement;
+  if (active && top.contains(active) && active.matches?.('input[type="search"]') && active.value) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    active.value = '';
+    active.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
   e.preventDefault();
   e.stopImmediatePropagation();
-  top.close();
+  if (typeof top._requestClose === 'function') top._requestClose();
+  else top.close();
 }, true);
 
 function mountToastHost() {
   const host = document.getElementById('toasts');
   if (!host) return null;
   if (typeof host.showPopover === 'function') {
-    // Re-promote popover above any active <dialog open> in the Top Layer.
     try {
       if (host.matches(':popover-open')) host.hidePopover();
       host.showPopover();
@@ -71,9 +82,14 @@ export function toast(message, { action, onAction, kind = 'info', timeout = 4500
 
 /**
  * Generic modal form. Resolves with { action, form } or null when closed (Échap / Annuler).
- * Entrée validates (except in textareas), Ctrl+Entrée validates anywhere, Échap closes.
+ * Supports optional `isDirty(form)` guard and `skipAutoFocus` (e.g. mobile consultation).
  */
-export function formDialog({ title, headerHtml = '', footHint = '', body, actions = [{ label: 'OK', value: 'ok', primary: true }], wide = false, className = '', onMount, onSubmit }) {
+export function formDialog({
+  title, headerHtml = '', footHint = '', body,
+  actions = [{ label: 'OK', value: 'ok', primary: true }],
+  wide = false, className = '', isDirty = null, skipAutoFocus = false,
+  onMount, onSubmit,
+}) {
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
     const titleId = uid('dlg_t');
@@ -90,7 +106,10 @@ export function formDialog({ title, headerHtml = '', footHint = '', body, action
       <div class="dialog-body">${body}</div>
       <p class="form-error" role="alert" hidden></p>
       <footer class="dialog-foot">
-        ${actions.filter((a) => a.left).map((a) => `<button type="button" value="${esc(a.value)}" class="btn ${a.danger ? (a.ghost ? 'btn-danger-ghost' : 'btn-danger') : 'btn-ghost'} push-left" data-action="${esc(a.value)}">${a.icon || ''}${esc(a.label)}</button>`).join('')}
+        ${(() => {
+          const left = actions.filter((a) => a.left);
+          return left.map((a, idx) => `<button type="button" value="${esc(a.value)}" class="btn ${a.danger ? (a.ghost ? 'btn-danger-ghost' : 'btn-danger') : 'btn-ghost'}${idx === left.length - 1 ? ' push-left' : ''}" data-action="${esc(a.value)}">${a.icon || ''}${esc(a.label)}</button>`).join('');
+        })()}
         ${footHint ? `<span class="foot-hint">${esc(footHint)}</span>` : ''}
         ${actions.filter((a) => !a.left).map((a) => `<button type="${a.primary ? 'submit' : 'button'}" value="${esc(a.value)}" class="btn ${a.primary ? 'btn-primary' : a.danger ? (a.ghost ? 'btn-danger-ghost' : 'btn-danger') : 'btn-ghost'}" data-action="${esc(a.value)}">${a.icon || ''}${esc(a.label)}</button>`).join('')}
       </footer></form>`;
@@ -98,7 +117,26 @@ export function formDialog({ title, headerHtml = '', footHint = '', body, action
     const form = dlg.querySelector('form');
     const errorEl = dlg.querySelector('.form-error');
     let result = null;
+    let confirmingClose = false;
+
     const showError = (msg) => { errorEl.textContent = msg || ''; errorEl.hidden = !msg; };
+    const requestClose = async () => {
+      if (confirmingClose) return;
+      if (typeof isDirty === 'function' && isDirty(form)) {
+        confirmingClose = true;
+        const ok = await confirmDialog('Quitter sans enregistrer ? Vos modifications seront perdues.', {
+          title: 'Modifications non enregistrées',
+          ok: 'Ignorer les modifications',
+          cancelLabel: 'Continuer l’édition',
+          danger: true,
+        });
+        confirmingClose = false;
+        if (!ok) return;
+      }
+      dlg.close();
+    };
+    dlg._requestClose = requestClose;
+
     const finish = async (action) => {
       if (onSubmit) {
         const r = await onSubmit(action, form, dlg);
@@ -113,12 +151,17 @@ export function formDialog({ title, headerHtml = '', footHint = '', body, action
       finish(e.submitter?.value || actions.find((a) => a.primary)?.value || 'ok');
     });
     dlg.querySelectorAll('button[data-action]:not([type=submit])').forEach((b) => b.addEventListener('click', () => {
-      if (b.dataset.action === 'cancel') dlg.close();
+      if (b.dataset.action === 'cancel') requestClose();
       else finish(b.dataset.action);
     }));
-    dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close());
+    dlg.querySelector('[data-close]').addEventListener('click', () => requestClose());
     form.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.isComposing) return;
+      if (e.altKey && actions.some((a) => a.value === 'save_next')) {
+        e.preventDefault();
+        finish('save_next');
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
         form.requestSubmit();
@@ -137,16 +180,20 @@ export function formDialog({ title, headerHtml = '', footHint = '', body, action
     });
     onMount?.(form, dlg, showError);
     dlg.showModal();
-    const first = dlg.querySelector('[autofocus]') || dlg.querySelector('.dialog-body input:not([type=hidden]), .dialog-body select, .dialog-body textarea') || dlg.querySelector('.dialog-foot button[type=submit]');
-    first?.focus();
+    if (!skipAutoFocus) {
+      const first = dlg.querySelector('[autofocus]') || dlg.querySelector('.dialog-body input:not([type=hidden]), .dialog-body select, .dialog-body textarea') || dlg.querySelector('.dialog-foot button[type=submit]');
+      first?.focus();
+    } else {
+      dlg.querySelector('[data-close]')?.focus({ preventScroll: true });
+    }
   });
 }
 
-export async function confirmDialog(message, { title = 'Confirmer', ok = 'Confirmer', danger = false, details = '' } = {}) {
+export async function confirmDialog(message, { title = 'Confirmer', ok = 'Confirmer', cancelLabel = 'Annuler', danger = false, details = '' } = {}) {
   const r = await formDialog({
     title,
     body: `<p>${esc(message)}</p>${details}`,
-    actions: [{ label: 'Annuler', value: 'cancel' }, { label: ok, value: 'ok', primary: true, danger }],
+    actions: [{ label: cancelLabel, value: 'cancel' }, { label: ok, value: 'ok', primary: true, danger }],
   });
   return r?.action === 'ok';
 }

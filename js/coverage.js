@@ -1,6 +1,7 @@
 // Coverage is always derived from lessons and annual targets; it is never stored.
 import { EVAL_TAG } from './storage.js';
 import { isSchoolDay } from './calendar.js';
+import { bulletinCompetenceId, resolveCompetenceId } from './catalog.js';
 
 const RANK = { a_voir: 0, planifie: 1, vu: 2, reinvesti: 3 };
 
@@ -37,14 +38,16 @@ export function targetNotionSet(doc, ctx = {}) {
   return out;
 }
 
-/** Set of competence IDs marked as evaluated on the report card (★) in scope. */
-export function targetEvalSet(doc, ctx = {}) {
+/** Set of competence IDs marked as evaluated on the report card in scope. */
+export function targetEvalSet(doc, ctx = {}, cat = null) {
   const out = new Set();
-  for (const t of targetsFor(doc, ctx)) for (const c of t.evalCompetenceIds) out.add(c);
+  for (const t of targetsFor(doc, ctx)) {
+    for (const c of t.evalCompetenceIds) out.add(cat ? bulletinCompetenceId(cat, c) : c);
+  }
   return out;
 }
 
-/** Map notionId → a_voir | planifie | vu | reinvesti derived strictly from actual lessons (decoupled from ◉ objectives). */
+/** Map notionId → a_voir | planifie | vu | reinvesti derived strictly from actual lessons (decoupled from objectives). */
 export function notionStatuses(doc, ctx = {}) {
   const map = new Map();
   const bump = (id, s) => {
@@ -68,16 +71,18 @@ export function lessonsForNotion(doc, notionId, ctx = {}) {
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
-function lessonCompetences(cat, l) {
-  const ids = new Set(l.competenceIds);
+/** Resolves all report-card competence IDs touched by a lesson (resolving aliases & rattachBulletinId such as fra_langue → fra_ecrire). */
+export function lessonCompetences(cat, l) {
+  const ids = new Set();
+  for (const c of l.competenceIds) ids.add(bulletinCompetenceId(cat, c));
   for (const n of l.notionIds) {
     const notion = cat.notionById.get(n);
-    if (notion) ids.add(notion.competenceId);
+    if (notion) ids.add(bulletinCompetenceId(cat, notion.competenceId));
   }
   return ids;
 }
 
-/** Map competenceId → { done, planned } strictly from actual evaluation lessons (decoupled from ★ report-card flag). */
+/** Map competenceId → { done, planned } strictly from actual evaluation lessons (decoupled from report-card flag). */
 export function evaluations(doc, cat, ctx = {}) {
   const map = new Map();
   const get = (id) => map.get(id) || map.set(id, { done: 0, planned: 0 }).get(id);
@@ -89,6 +94,33 @@ export function evaluations(doc, cat, ctx = {}) {
     }
   }
   return map;
+}
+
+/** Evaluation lessons covering a given report-card competence in scope. */
+export function lessonsForCompetenceEval(doc, cat, compId, ctx = {}) {
+  const want = bulletinCompetenceId(cat, compId);
+  return doc.lessons
+    .filter((l) => l.tagIds.includes(EVAL_TAG) && lessonMatches(doc, l, ctx) && lessonCompetences(cat, l).has(want))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/**
+ * For multi-group specialists viewing "Tous les groupes", counts how many groups of `niveauId`
+ * have seen (`vu` or `reinvesti`) a given notion in the date scope.
+ */
+export function groupCoverageCounts(doc, notionId, { niveauId = '', from = '', to = '' } = {}) {
+  const groups = doc.groups.filter((g) => !niveauId || !g.niveauIds.length || g.niveauIds.includes(niveauId));
+  if (groups.length <= 1) return null;
+  let seen = 0;
+  for (const g of groups) {
+    const covered = doc.lessons.some(
+      (l) => l.statut === 'faite'
+        && l.notionIds.includes(notionId)
+        && lessonMatches(doc, l, { groupId: g.id, niveauId, from, to }),
+    );
+    if (covered) seen++;
+  }
+  return { seen, total: groups.length };
 }
 
 /** Notions of tracked subjects visible at a level. */
@@ -119,10 +151,11 @@ export function termSummary(doc, cat, subjects, term, { groupId = '', niveauId =
     evalDone += v.done;
     evalPlanned += v.planned;
   }
-  const evalTargets = targetEvalSet(doc, ctx);
+  const evalTargets = targetEvalSet(doc, ctx, cat);
   let missingEvalTargets = 0;
   for (const cid of evalTargets) {
-    const v = eMap.get(cid);
+    const resolved = resolveCompetenceId(cat, cid);
+    const v = eMap.get(resolved);
     if (!v || v.done + v.planned === 0) missingEvalTargets++;
   }
   return {

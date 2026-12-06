@@ -103,6 +103,26 @@ export function quebecHolidays(debut, fin) {
   return list.filter((x) => x.date >= debut && x.date <= fin && weekday(x.date) <= 5);
 }
 
+/** Indicative Quebec school break ranges (Winter holiday & March break) inside [debut, fin]. */
+export function holidayRanges(debut, fin) {
+  if (!isValidISO(debut) || !isValidISO(fin)) return { fetes: null, relache: null };
+  const yStart = Number(debut.slice(0, 4));
+  const yEnd = Number(fin.slice(0, 4));
+  const fetesStart = mondayOf(`${yStart}-12-22`);
+  const fetesEnd = addDays(mondayOf(`${yEnd}-01-01`), 4);
+  const fetes = fetesStart >= debut && fetesEnd <= fin
+    ? { from: fetesStart, to: fetesEnd, titre: 'Congé des Fêtes' }
+    : null;
+  const mar1 = `${yEnd}-03-01`;
+  const w = weekday(mar1);
+  const relacheStart = w === 1 ? mar1 : addDays(mar1, 8 - w);
+  const relacheEnd = addDays(relacheStart, 4);
+  const relache = relacheStart >= debut && relacheEnd <= fin
+    ? { from: relacheStart, to: relacheEnd, titre: 'Semaine de relâche' }
+    : null;
+  return { fetes, relache };
+}
+
 const fmtCache = new Map();
 export function formatDate(iso, options = { weekday: 'long', day: 'numeric', month: 'long' }) {
   if (!isValidISO(iso)) return '';
@@ -131,6 +151,9 @@ export function schoolDays(doc, from = doc.year.debut, to = doc.year.fin) {
     d = addDays(d, 1);
   }
   return out;
+}
+export function schoolDayCount(doc) {
+  return schoolDays(doc).length;
 }
 
 export function termOf(doc, iso) {

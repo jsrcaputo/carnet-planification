@@ -3,6 +3,7 @@ import {
   addDays, inYear, weekday, exceptionOn, cellBlocked, nextAdjacentPeriodId, lessonAt,
   lessonCells, teachingPeriods, schoolDays, compareCells, templateCell, lessonIndex,
 } from './calendar.js';
+import { cycleOfNiveau, roleOf } from './catalog.js';
 import { normalizeLesson, routineModel } from './storage.js';
 import { uid } from './util.js';
 
@@ -39,10 +40,34 @@ export function placementError(doc, lesson, date, slotId, ignoreIds = new Set())
   return null;
 }
 
-export function moveLesson(doc, id, date, slotId, { copy = false } = {}) {
+/** Exchanges two unlocked single-period lessons in one atomic operation. */
+export function swapLessons(doc, idA, idB) {
+  const a = doc.lessons.find((l) => l.id === idA);
+  const b = doc.lessons.find((l) => l.id === idB);
+  if (!a || !b || a.id === b.id) return { ok: false, error: 'Séances introuvables.' };
+  if (a.locked || b.locked) return { ok: false, error: 'Impossible d’échanger une séance verrouillée.' };
+  if (a.span === 2 || b.span === 2) return { ok: false, error: 'L’échange direct fonctionne entre deux séances d’une période.' };
+  if (cellBlocked(doc, a.date, a.slotId) || cellBlocked(doc, b.date, b.slotId)) {
+    return { ok: false, error: 'Une des deux cases est verrouillée ou non scolaire.' };
+  }
+  const tmp = { date: a.date, slotId: a.slotId };
+  a.date = b.date;
+  a.slotId = b.slotId;
+  b.date = tmp.date;
+  b.slotId = tmp.slotId;
+  return { ok: true, swapped: true, lesson: a, other: b };
+}
+
+export function moveLesson(doc, id, date, slotId, { copy = false, swap = false } = {}) {
   const lesson = doc.lessons.find((l) => l.id === id);
   if (!lesson) return { ok: false, error: 'Séance introuvable.' };
   if (!copy && lesson.locked) return { ok: false, error: 'Cette séance est verrouillée.' };
+  if (!copy && swap && lesson.span === 1) {
+    const other = lessonAt(doc, date, slotId);
+    if (other && other.id !== id && other.span === 1 && !other.locked && !cellBlocked(doc, date, slotId) && !cellBlocked(doc, lesson.date, lesson.slotId)) {
+      return swapLessons(doc, id, other.id);
+    }
+  }
   const error = placementError(doc, lesson, date, slotId, copy ? new Set() : new Set([id]));
   if (error) return { ok: false, error };
   if (copy) {
@@ -90,12 +115,93 @@ export function nextFreeCell(doc, lesson, date = lesson.date, slotId = lesson.sl
   return fallback;
 }
 
+/** Finds the next empty or untouched blank cell after (date, slotId) for rapid burst planning. */
+export function nextPlannableCell(doc, date, slotId, { maxDate = '' } = {}) {
+  const { byCell } = lessonIndex(doc);
+  const cells = teachingCellsFrom(doc, date, slotId);
+  for (const c of cells) {
+    if (c.date === date && c.slotId === slotId) continue;
+    if (maxDate && c.date > maxDate) break;
+    if (cellBlocked(doc, c.date, c.slotId)) continue;
+    const occ = byCell.get(`${c.date}|${c.slotId}`);
+    if (!occ) return { date: c.date, slotId: c.slotId, existingId: null };
+    if (occ.slotId === c.slotId && isBlankLesson(occ)) return { date: c.date, slotId: c.slotId, existingId: occ.id };
+  }
+  return null;
+}
+
+/** Finds the most recent non-cancelled, non-blank lesson of the same subject before (date, slotId). */
+export function lastLessonBefore(doc, date, slotId, catalogId, groupId = '') {
+  if (!catalogId) return null;
+  const ref = { date, slotId };
+  let best = null;
+  for (const l of doc.lessons) {
+    if (l.statut === 'annulee' || isBlankLesson(l)) continue;
+    if (l.catalogId !== catalogId) continue;
+    if (groupId && l.groupId && l.groupId !== groupId) continue;
+    if (compareCells(doc, l, ref) >= 0) continue;
+    if (!best || compareCells(doc, l, best) > 0) best = l;
+  }
+  return best;
+}
+
+/** Marks a lesson done and creates a follow-up ("Suite — …") in the next free slot of the same subject. */
+export function createFollowUpLesson(doc, lessonId, { markDone = true } = {}) {
+  const l = doc.lessons.find((x) => x.id === lessonId);
+  if (!l) return { ok: false, error: 'Séance introuvable.' };
+  const baseTitle = l.titre.trim();
+  const nextTitle = baseTitle ? (/^suite\b/i.test(baseTitle) ? baseTitle : `Suite — ${baseTitle}`) : '';
+  const follow = normalizeLesson({
+    ...structuredClone(l),
+    id: uid('s'),
+    titre: nextTitle,
+    statut: 'planifiee',
+    coverageAction: 'reinvesti',
+    routineId: '',
+    locked: false,
+    span: 1,
+  });
+  const target = nextFreeCell(doc, follow, l.date, l.slotId, { preferSameSubject: true });
+  if (!target) return { ok: false, error: "Aucune période libre disponible avant la fin de l'année scolaire." };
+  follow.date = target.date;
+  follow.slotId = target.slotId;
+  if (markDone) l.statut = 'faite';
+  doc.lessons.push(follow);
+  return { ok: true, lesson: follow, cell: target };
+}
+
+/** Moves (or copies) a planned lesson into the Bac à idées. */
+export function lessonToIdea(doc, lessonId, { keepLesson = false } = {}) {
+  const l = doc.lessons.find((x) => x.id === lessonId);
+  if (!l) return { ok: false, error: 'Séance introuvable.' };
+  if (!keepLesson && l.locked) return { ok: false, error: 'Déverrouillez cette séance avant de la déplacer dans le bac à idées.' };
+  const idea = {
+    id: uid('idee'),
+    titre: l.titre.trim(),
+    catalogId: l.catalogId || '',
+    notes: l.notes || '',
+  };
+  doc.ideas.unshift(idea);
+  if (!keepLesson) doc.lessons = doc.lessons.filter((x) => x.id !== lessonId);
+  return { ok: true, idea };
+}
+
+/** Marks all non-blank planned lessons of a given school day as done in one undoable step. */
+export function markDayDone(doc, date, groupId = '') {
+  let count = 0;
+  for (const l of doc.lessons) {
+    if (l.date !== date || l.statut !== 'planifiee' || isBlankLesson(l)) continue;
+    if (groupId && l.groupId && l.groupId !== groupId) continue;
+    l.statut = 'faite';
+    count++;
+  }
+  return { ok: true, count };
+}
+
 /**
  * Décaler: pushes the lesson at (date, slotId) to the next available cell and cascades
  * through following lessons until a free cell absorbs the shift. Locked lessons,
  * locked blocks and non-school days are skipped. All-or-nothing.
- * When `sameSubject: true`, only lessons of the same subject (and group if set) are
- * shifted, respecting `tpl.groupId` on empty slots.
  */
 export function shiftFrom(doc, date, slotId, { sameSubject = false } = {}) {
   const start = lessonAt(doc, date, slotId);
@@ -165,16 +271,21 @@ export function shiftFrom(doc, date, slotId, { sameSubject = false } = {}) {
 
 /**
  * Atomic storm/holiday/pedago day action (single undo step).
- * Marks `date` as an exception and either shifts unlocked non-cancelled lessons of that day
- * forward onto subsequent school days (cascading cleanly) or marks them cancelled.
+ * Marks `date` as an exception and either shifts non-cancelled lessons of that day
+ * forward onto subsequent school days (absorbing untouched blank template placeholders)
+ * or marks them cancelled. Optionally includes locked lessons when `includeLocked: true`.
  */
-export function shiftDay(doc, date, { type = 'conge', titre = '', action = 'shift' } = {}) {
+export function shiftDay(doc, date, { type = 'conge', titre = '', action = 'shift', includeLocked = false, absorbBlanks = true } = {}) {
   if (!inYear(doc, date)) return { ok: false, error: "Cette date est hors de l'année scolaire." };
   if (weekday(date) > 5) return { ok: false, error: 'Choisissez un jour de semaine (lundi à vendredi).' };
   const periodOrder = new Map(doc.timetable.periods.map((p, i) => [p.id, i]));
-  const dayLessons = doc.lessons
-    .filter((l) => l.date === date && !l.locked && l.statut !== 'annulee')
+  const allActive = doc.lessons
+    .filter((l) => l.date === date && l.statut !== 'annulee')
     .sort((a, b) => (periodOrder.get(a.slotId) ?? 99) - (periodOrder.get(b.slotId) ?? 99));
+  const lockedKept = includeLocked ? 0 : allActive.filter((l) => l.locked).length;
+  const eligible = allActive.filter((l) => includeLocked || !l.locked);
+  const blanksOnDay = absorbBlanks ? eligible.filter(isBlankLesson) : [];
+  const dayLessons = absorbBlanks ? eligible.filter((l) => !isBlankLesson(l)) : eligible;
 
   const nextEx = { date, type: type === 'pedago' ? 'pedago' : 'conge', titre: titre || (type === 'pedago' ? 'Journée pédagogique' : 'Congé') };
   const prevExceptions = doc.calendarExceptions;
@@ -182,11 +293,18 @@ export function shiftDay(doc, date, { type = 'conge', titre = '', action = 'shif
   if (action === 'cancel' || !dayLessons.length) {
     doc.calendarExceptions = doc.calendarExceptions.filter((x) => x.date !== date);
     doc.calendarExceptions.push(nextEx);
-    if (action === 'cancel') for (const l of dayLessons) l.statut = 'annulee';
-    return { ok: true, action, moves: [], cancelled: action === 'cancel' ? dayLessons.length : 0 };
+    const blankIds = new Set(blanksOnDay.map((b) => b.id));
+    if (action === 'cancel') {
+      for (const l of eligible) {
+        if (includeLocked && l.locked) l.locked = false;
+        l.statut = 'annulee';
+      }
+      return { ok: true, action, moves: [], cancelled: eligible.length, absorbedBlanks: 0, lockedKept };
+    }
+    if (blankIds.size) doc.lessons = doc.lessons.filter((l) => !blankIds.has(l.id));
+    return { ok: true, action, moves: [], cancelled: 0, absorbedBlanks: blankIds.size, lockedKept };
   }
 
-  // Tentatively apply the exception so teachingCellsFrom skips `date` automatically.
   doc.calendarExceptions = [...prevExceptions.filter((x) => x.date !== date), nextEx];
   const futureDays = schoolDays(doc, addDays(date, 1));
   const ids = teachingPeriods(doc).map((p) => p.id);
@@ -195,7 +313,11 @@ export function shiftDay(doc, date, { type = 'conge', titre = '', action = 'shif
 
   const key = (c) => `${c.date}|${c.slotId}`;
   const occ = new Map();
-  for (const l of doc.lessons) for (const c of lessonCells(doc, l)) occ.set(`${l.date}|${c}`, l);
+  const absorbedIds = new Set(blanksOnDay.map((b) => b.id));
+  for (const l of doc.lessons) {
+    if (absorbedIds.has(l.id)) continue;
+    for (const c of lessonCells(doc, l)) occ.set(`${l.date}|${c}`, l);
+  }
   const blocked = (c) => cellBlocked(doc, c.date, c.slotId) || occ.get(key(c))?.locked;
   const fits = (k, span) => {
     if (k >= cells.length || blocked(cells[k])) return false;
@@ -227,7 +349,10 @@ export function shiftDay(doc, date, { type = 'conge', titre = '', action = 'shif
       if (other && other !== l && !displaced.includes(other)) displaced.push(other);
     }
     displaced.forEach(release);
-    queue.push(...displaced);
+    for (const other of displaced) {
+      if (absorbBlanks && isBlankLesson(other)) absorbedIds.add(other.id);
+      else queue.push(other);
+    }
     const from = { date: l.date, slotId: l.slotId };
     plan.set(l.id, { lesson: l, from, to: target[0] });
     const placed = { ...l, date: target[0].date, slotId: target[0].slotId };
@@ -236,10 +361,19 @@ export function shiftDay(doc, date, { type = 'conge', titre = '', action = 'shif
   }
 
   for (const { lesson, to } of plan.values()) {
+    if (includeLocked && lesson.locked) lesson.locked = false;
     lesson.date = to.date;
     lesson.slotId = to.slotId;
   }
-  return { ok: true, action: 'shift', moves: [...plan.values()].map(({ lesson, from, to }) => ({ id: lesson.id, titre: lesson.titre, from, to })), cancelled: 0 };
+  if (absorbedIds.size) doc.lessons = doc.lessons.filter((l) => !absorbedIds.has(l.id));
+  return {
+    ok: true,
+    action: 'shift',
+    moves: [...plan.values()].map(({ lesson, from, to }) => ({ id: lesson.id, titre: lesson.titre, from, to })),
+    cancelled: 0,
+    absorbedBlanks: absorbedIds.size,
+    lockedKept,
+  };
 }
 
 export function setSpan(doc, id, span) {
@@ -290,6 +424,59 @@ export function applyTemplate(doc, fromDate = doc.year.debut, toDate = doc.year.
     }
   }
   return { ok: true, created };
+}
+
+/** Generates a balanced starter Mon–Fri timetable template (no ÉPS) adapted to the active role & cycle. */
+export function suggestedTemplate(cat, doc) {
+  const role = roleOf(cat, doc);
+  const periods = teachingPeriods(doc);
+  const gId = doc.groups.length === 1 ? doc.groups[0].id : '';
+  const nv = doc.profile.niveauIds[0] || '';
+  const cyc = cycleOfNiveau(nv);
+  let plan;
+  if (role?.id === 'prescolaire' || cyc === 'presco') {
+    plan = {
+      1: ['routine', 'jeu_libre', 'presco_langagier', 'detente_pre', 'presco_physique'],
+      2: ['routine', 'jeu_libre', 'presco_cognitif', 'detente_pre', 'presco_affectif'],
+      3: ['routine', 'jeu_libre', 'presco_langagier', 'detente_pre', 'presco_social'],
+      4: ['routine', 'jeu_libre', 'presco_cognitif', 'detente_pre', 'presco_physique'],
+      5: ['routine', 'jeu_libre', 'presco_langagier', 'presco_social', 'jeu_libre'],
+    };
+  } else if (role?.id?.startsWith('specialiste')) {
+    const sub = role.matieresParDefaut?.[0] || 'als';
+    plan = { 1: [sub, sub, sub, sub, 'periode_libre_prof'], 2: [sub, sub, sub, sub, sub], 3: [sub, sub, 'periode_libre_prof', sub, sub], 4: [sub, sub, sub, sub, sub], 5: [sub, sub, sub, 'tampon', 'periode_libre_prof'] };
+  } else if (cyc === 'c1') {
+    plan = {
+      1: ['francais', 'mathematique', 'francais', 'lecture_quotidienne', 'arts_plastiques'],
+      2: ['francais', 'mathematique', 'francais', 'science', 'als'],
+      3: ['francais', 'mathematique', 'biblio_info', 'francais', 'ccq'],
+      4: ['francais', 'mathematique', 'francais', 'plan_travail', 'musique'],
+      5: ['francais', 'mathematique', 'plan_travail', 'arts_plastiques', 'temps_libre_eleves'],
+    };
+  } else {
+    plan = {
+      1: ['francais', 'mathematique', 'francais', 'science', 'arts_plastiques'],
+      2: ['mathematique', 'francais', 'univers_social', 'ccq', 'als'],
+      3: ['francais', 'mathematique', 'biblio_info', 'science', 'plan_travail'],
+      4: ['mathematique', 'francais', 'francais', 'univers_social', 'musique'],
+      5: ['francais', 'mathematique', 'plan_travail', 'als', 'tampon'],
+    };
+  }
+  const tpl = {};
+  for (let j = 1; j <= 5; j++) {
+    periods.forEach((p, idx) => {
+      const cid = plan[j][idx];
+      if (!cid) return;
+      const isSpec = !role?.id?.startsWith('specialiste') && ['als', 'musique', 'biblio_info'].includes(cid);
+      tpl[`${j}-${p.id}`] = {
+        catalogId: cid,
+        locked: isSpec,
+        groupId: gId,
+        ...(isSpec ? { note: cid === 'biblio_info' ? 'Bibliothèque' : 'Spécialiste' } : {}),
+      };
+    });
+  }
+  return tpl;
 }
 
 /** Weekly routine built from an existing lesson; generates occurrences on free cells. */

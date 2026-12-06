@@ -31,19 +31,30 @@ export function renderMonth(ctx, el) {
     const exColor = ex ? entryOf(cat, doc, ex.type)?.couleur : '';
     const lessons = (byDate.get(date) || []).filter((l) => !ctx.ui.groupId || !l.groupId || l.groupId === ctx.ui.groupId);
     const evals = lessons.filter((l) => l.tagIds.includes(EVAL_TAG) && l.statut !== 'annulee');
+    const evalTooltip = evals.map((l) => {
+      const e = entryOf(cat, doc, l.catalogId);
+      return `${e?.nom ? `${e.nom} : ` : ''}${lessonTitle(cat, doc, l)}`;
+    }).join(' · ');
+    const evalColors = [...new Set(evals.map((l) => entryOf(cat, doc, l.catalogId)?.couleur).filter(Boolean))].slice(0, 3);
+    const dayNote = doc.dayNotes?.[date] || '';
     const tm = termMarks.get(date);
+    const isEmptyDay = !lessons.length && !ex && !tm;
     const max = 4;
-    return `<div class="month-day ${out ? 'is-out' : ''} ${date === today ? 'is-today' : ''} ${ex ? `off-${ex.type}` : ''} ${inYear(doc, date) ? '' : 'is-outside'}" ${exColor ? `style="--ex-c:${esc(exColor)}"` : ''}>
+    return `<div class="month-day ${out ? 'is-out' : ''} ${date === today ? 'is-today' : ''} ${ex ? `off-${ex.type}` : ''} ${inYear(doc, date) ? '' : 'is-outside'} ${isEmptyDay ? 'is-empty-day' : ''}" ${exColor ? `style="--ex-c:${esc(exColor)}"` : ''}>
       <div class="month-day-head">
         <button type="button" class="day-num-btn" data-day="${date}" aria-label="Ouvrir ${esc(formatDate(date))}"><span class="month-grid-date">${parseISO(date).getUTCDate()}</span><span class="month-agenda-date">${esc(formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></button>
+        ${dayNote ? `<span class="day-head-note" title="${esc(dayNote)}" aria-label="Note du jour">${icon('note', 'ico ico-xs')}</span>` : ''}
         ${tm ? `<span class="term-mark" title="${esc(tm.full)}"><span class="term-mark-full">${esc(tm.full)}</span><span class="term-mark-short">${esc(tm.short)}</span></span>` : ''}
         <button type="button" class="icon-btn btn-sm" data-daymenu="${date}" aria-label="Options du ${esc(formatDate(date))}">${icon('more', 'ico ico-sm')}</button>
       </div>
       ${ex ? `<div class="exception-chip">${ex.type === 'conge' ? 'Congé' : 'Pédago'}${ex.titre ? ` · ${esc(ex.titre)}` : ''}</div>` : ''}
-      ${evals.length ? `<div class="eval-chip">${icon('starFilled', 'ico ico-xs')}${evals.length} évaluation${evals.length > 1 ? 's' : ''}</div>` : ''}
+      ${evals.length ? `<div class="eval-chip" title="${esc(evalTooltip)}">${icon('bulletinFilled', 'ico ico-xs')}<span>${evals.length} éval.</span>${evalColors.length ? `<span class="eval-chip-dots">${evalColors.map((c) => `<i style="--c:${esc(c)}"></i>`).join('')}</span>` : ''}</div>` : ''}
       <ul class="month-items">${lessons.slice(0, max).map((l) => {
         const e = entryOf(cat, doc, l.catalogId);
-        return `<li style="--c:${esc(e?.couleur || '#94a3b8')}" class="${l.statut === 'faite' ? 'is-done' : ''} ${l.statut === 'annulee' ? 'is-cancelled' : ''}"><button type="button" data-lesson="${esc(l.id)}">${esc(lessonTitle(cat, doc, l))}</button></li>`;
+        const linked = l.linkedCatalogIds.map((id) => entryOf(cat, doc, id)).filter(Boolean);
+        const titleTxt = lessonTitle(cat, doc, l);
+        const tip = linked.length ? `${titleTxt} (+ ${linked.map((x) => x.nom).join(', ')})` : titleTxt;
+        return `<li style="--c:${esc(e?.couleur || '#94a3b8')}" class="${l.statut === 'faite' ? 'is-done' : ''} ${l.statut === 'annulee' ? 'is-cancelled' : ''}"><button type="button" data-lesson="${esc(l.id)}" title="${esc(tip)}">${linked.length ? `<span class="month-linked-dot" style="--c2:${esc(linked[0].couleur)}" aria-hidden="true"></span>` : ''}${esc(titleTxt)}</button></li>`;
       }).join('')}${lessons.length > max ? `<li class="more"><button type="button" data-day="${date}">Voir ${lessons.length - max} autre${lessons.length - max > 1 ? 's' : ''} séance${lessons.length - max > 1 ? 's' : ''}</button></li>` : ''}</ul>
     </div>`;
   };

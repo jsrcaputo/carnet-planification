@@ -2,13 +2,13 @@ import { esc } from '../util.js';
 import { entryOf } from '../catalog.js';
 import {
   mondayOf, weekDates, formatDate, isSchoolDay, exceptionOn, inYear, templateCell, weekday,
-  lessonIndex, cellBlocked, todayISO, lessonCells,
+  lessonIndex, cellBlocked, todayISO, lessonCells, lessonsOn,
 } from '../calendar.js';
-import { moveLesson, ideaToLesson, newLesson, isBlankLesson } from '../moves.js';
+import { moveLesson, ideaToLesson, newLesson, isBlankLesson, markDayDone } from '../moves.js';
 import { cardHtml, lessonTitle } from '../ui/render.js';
-import { lessonMenu, toggleDone, duplicateWeekDialog, applyTemplateDialog, dayExceptionDialog, moveDialog } from '../ui/actions.js';
+import { lessonMenu, toggleDone, followUpLesson, duplicateWeekDialog, applyTemplateDialog, dayExceptionDialog, moveDialog } from '../ui/actions.js';
 import { openLessonDialog } from '../ui/lesson-dialog.js';
-import { formDialog } from '../ui/dom.js';
+import { formDialog, openMenu } from '../ui/dom.js';
 import { projectWeek, weekHtml, printHtml } from '../print.js';
 import { icon } from '../ui/icons.js';
 
@@ -28,30 +28,37 @@ async function openPendingLessonsDialog(ctx, list) {
   const res = await formDialog({
     title: `Séances passées non cochées (${list.length})`,
     wide: true,
-    body: `<p class="hint" style="margin:0">Cochez ce qui a été fait ou reportez ce qui reste à voir. Rien n’est modifié automatiquement.</p>
+    body: `<p class="hint" style="margin:0">Cochez ce qui a été fait, créez une suite ou reportez ce qui reste à voir. Rien n’est modifié automatiquement.</p>
       <ul class="edit-list" style="max-height:48vh;overflow:auto">
         ${list.map((l) => {
           const e = entryOf(cat, doc, l.catalogId);
-          return `<li style="padding:.35rem .5rem;border:1px solid var(--line);border-left:3.5px solid ${esc(e?.couleur || '#64748b')};border-radius:var(--radius-sm);background:var(--surface-2)">
-            <span style="min-width:96px;font-size:.78rem;color:var(--muted)" class="num">${esc(formatDate(l.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>
-            <strong style="flex:1 1 180px;font-size:.86rem">${esc(lessonTitle(cat, doc, l))}</strong>
+          return `<li class="lesson-row-item" style="--c:${esc(e?.couleur || '#64748b')}">
+            <span class="lesson-row-date num">${esc(formatDate(l.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>
+            <strong class="lesson-row-title">${esc(lessonTitle(cat, doc, l))}</strong>
             <button type="button" class="btn btn-sm btn-ghost" data-p-done="${esc(l.id)}">${icon('check', 'ico ico-xs')}Faite</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-p-followup="${esc(l.id)}" title="Marquer faite et planifier la suite à la prochaine période libre">${icon('arrowRight', 'ico ico-xs')}Suite…</button>
             <button type="button" class="btn btn-sm btn-ghost" data-p-report="${esc(l.id)}" ${l.locked ? 'disabled' : ''}>${icon('forward', 'ico ico-xs')}Reporter</button>
             <button type="button" class="btn btn-sm btn-ghost" data-p-open="${esc(l.id)}">Ouvrir</button>
           </li>`;
         }).join('')}
       </ul>`,
     actions: [
-      { label: 'Tout marquer fait', value: 'all_done', left: true, icon: icon('check', 'ico ico-sm') },
+      { label: 'Tout marquer fait', value: 'all_done', left: true, icon: icon('checkAll', 'ico ico-sm') },
       { label: 'Fermer', value: 'cancel', primary: true },
     ],
     onMount(form, dlg) {
       form.addEventListener('click', (e) => {
         const dBtn = e.target.closest('[data-p-done]');
         if (dBtn) {
-          const id = dBtn.dataset.pDone;
-          toggleDone(ctx, id);
+          toggleDone(ctx, dBtn.dataset.pDone);
           dBtn.closest('li')?.remove();
+          if (!form.querySelector('li')) dlg.close('cancel');
+          return;
+        }
+        const fBtn = e.target.closest('[data-p-followup]');
+        if (fBtn) {
+          followUpLesson(ctx, fBtn.dataset.pFollowup);
+          fBtn.closest('li')?.remove();
           if (!form.querySelector('li')) dlg.close('cancel');
           return;
         }
@@ -85,6 +92,29 @@ async function openPendingLessonsDialog(ctx, list) {
     openLessonDialog(ctx, jumpLesson.id);
   }
   return res;
+}
+
+function weekDayMenu(ctx, anchor, date) {
+  const doc = ctx.doc();
+  const school = isSchoolDay(doc, date);
+  const plannedCount = school
+    ? lessonsOn(doc, date).filter((l) => l.statut === 'planifiee' && !isBlankLesson(l) && (!ctx.ui.groupId || !l.groupId || l.groupId === ctx.ui.groupId)).length
+    : 0;
+  const ex = exceptionOn(doc, date);
+  openMenu(anchor, [
+    { label: 'Voir la journée', icon: icon('calendar', 'ico ico-sm'), run: () => ctx.setUI({ view: 'day', date }) },
+    {
+      label: plannedCount ? `Journée faite (${plannedCount})` : 'Journée faite',
+      icon: icon('checkAll', 'ico ico-sm'),
+      disabled: !plannedCount,
+      run: () => {
+        const r = ctx.run((d) => markDayDone(d, date, ctx.ui.groupId), { undoLabel: 'journée marquée faite', silent: true });
+        if (r.ok && r.count) ctx.toast(`${r.count} séance(s) marquée(s) faite(s).`, { undo: true });
+      },
+    },
+    '-',
+    { label: ex ? 'Modifier congé / pédago…' : 'Tempête / Congé / Pédago…', icon: icon('flag', 'ico ico-sm'), run: () => dayExceptionDialog(ctx, date) },
+  ]);
 }
 
 export function renderWeek(ctx, el) {
@@ -143,6 +173,7 @@ export function renderWeek(ctx, el) {
   });
 
   const pending = pastPendingLessons(doc, ctx.ui.groupId, today);
+  const mobileDate = days.includes(ctx.ui.date) ? ctx.ui.date : days[0];
 
   el.innerHTML = `<div class="view-toolbar">
       ${ctx.viewHeaderNavHtml(`Semaine du ${formatDate(monday, { day: 'numeric', month: 'long' })}`)}
@@ -158,23 +189,38 @@ export function renderWeek(ctx, el) {
     ${pending.length ? `<div class="week-pending-strip">${icon('clock', 'ico ico-xs')}<span><strong>${pending.length}</strong> séance${pending.length > 1 ? 's' : ''} passée${pending.length > 1 ? 's' : ''} non cochée${pending.length > 1 ? 's' : ''}</span><button type="button" class="link-btn" data-act="pending">Vérifier…</button></div>` : ''}
     <div class="week-mobile">
       <div class="week-mobile-days" role="group" aria-label="Jour de la semaine">
-        ${days.map((date) => `<button type="button" class="btn btn-sm ${date === (days.includes(ctx.ui.date) ? ctx.ui.date : days[0]) ? 'btn-primary' : 'btn-ghost'}" data-mobile-week-day="${date}" aria-pressed="${date === (days.includes(ctx.ui.date) ? ctx.ui.date : days[0])}">${esc(formatDate(date, { weekday: 'short', day: 'numeric' }))}</button>`).join('')}
+        ${days.map((date) => {
+          const active = date === mobileDate;
+          const off = !isSchoolDay(doc, date);
+          return `<button type="button" class="btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'} ${date === today ? 'is-today' : ''} ${off ? 'is-off' : ''}" data-mobile-week-day="${date}" aria-pressed="${active}">${esc(formatDate(date, { weekday: 'short', day: 'numeric' }))}</button>`;
+        }).join('')}
       </div>
-      ${mobileDayHtml(ctx, days.includes(ctx.ui.date) ? ctx.ui.date : days[0], byCell)}
+      <div class="week-mobile-bar">
+        <strong>${esc(formatDate(mobileDate, { weekday: 'long', day: 'numeric', month: 'long' }))}</strong>
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-day="${mobileDate}">${icon('calendar', 'ico ico-xs')}Vue jour</button>
+          ${inYear(doc, mobileDate) ? `<button type="button" class="btn btn-ghost btn-sm" data-day-ex="${mobileDate}">${icon('flag', 'ico ico-xs')}Congé / Imprévu</button>` : ''}
+        </div>
+      </div>
+      ${mobileDayHtml(ctx, mobileDate, byCell)}
     </div>
     <div class="grid-scroll week-desktop"><div class="week-grid" style="grid-template-rows:${rowTemplate}">
       <div class="corner" style="grid-row:1;grid-column:1"></div>
-      ${days.map((d, c) => `<div class="day-head ${d === today ? 'is-today' : ''}" style="grid-row:1;grid-column:${c + 2}">
-        <button type="button" class="link-btn" data-day="${d}">${esc(formatDate(d, { weekday: 'short' }))} <strong>${esc(formatDate(d, { day: 'numeric', month: 'short' }))}</strong></button>
-        ${inYear(doc, d) ? `<button type="button" class="icon-btn btn-sm day-head-menu" data-day-ex="${d}" aria-label="Tempête, congé ou pédagogique du ${esc(formatDate(d))}" title="Tempête, congé ou pédagogique">${icon('more', 'ico ico-xs')}</button>` : ''}
-      </div>`).join('')}
+      ${days.map((d, c) => {
+        const note = doc.dayNotes?.[d];
+        return `<div class="day-head ${d === today ? 'is-today' : ''}" style="grid-row:1;grid-column:${c + 2}">
+          <button type="button" class="link-btn" data-day="${d}">${esc(formatDate(d, { weekday: 'short' }))} <strong>${esc(formatDate(d, { day: 'numeric', month: 'short' }))}</strong></button>
+          ${note ? `<button type="button" class="day-head-note" data-day="${d}" title="${esc(note)}" aria-label="Note du jour : ${esc(note)}">${icon('note', 'ico ico-xs')}</button>` : ''}
+          ${inYear(doc, d) ? `<button type="button" class="icon-btn btn-sm day-head-menu" data-day-menu="${d}" aria-label="Actions du ${esc(formatDate(d))}" title="Actions de la journée">${icon('more', 'ico ico-xs')}</button>` : ''}
+        </div>`;
+      }).join('')}
       ${cells.join('')}
     </div></div>`;
 
   ctx.bindViewHeaderNav(el);
   el.querySelector('[data-act=template]').onclick = () => applyTemplateDialog(ctx, monday);
   el.querySelector('[data-act=duplicate]').onclick = () => duplicateWeekDialog(ctx, monday);
-  el.querySelector('[data-act=print]').onclick = () => printHtml('week', weekHtml(doc, cat, projectWeek(doc, cat, monday, ctx.ui.groupId), `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`, doc.weekMemos?.[monday] || ''));
+  el.querySelector('[data-act=print]').onclick = () => printHtml('week', weekHtml(doc, cat, projectWeek(doc, cat, monday, ctx.ui.groupId), `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`, doc.weekMemos?.[monday] || '', { groupId: ctx.ui.groupId }));
   const pendingBtn = el.querySelector('[data-act=pending]');
   if (pendingBtn) pendingBtn.onclick = () => openPendingLessonsDialog(ctx, pending);
   bindGrid(ctx, el);
@@ -195,8 +241,9 @@ function mobileDayHtml(ctx, date, byCell) {
     const lastPeriod = lesson?.span === 2 ? doc.timetable.periods.find((period) => period.id === lessonCells(doc, lesson).at(-1)) : p;
     const time = `<span class="time num"><strong>P${number}${lesson?.span === 2 ? `–${number + 1}` : ''}</strong><span>${esc(p.debut)}–${esc(lastPeriod?.fin || p.fin)}</span></span>`;
     if (lesson) {
+      const e = entryOf(ctx.cat, doc, lesson.catalogId);
       const other = ctx.ui.groupId && lesson.groupId && lesson.groupId !== ctx.ui.groupId;
-      return `<li class="day-row ${other ? 'is-other' : ''}">${time}<div class="cell has-card" data-date="${date}" data-slot="${esc(p.id)}">${cardHtml(ctx.cat, doc, lesson)}</div></li>`;
+      return `<li class="day-row has-lesson ${lesson.statut === 'faite' ? 'is-done' : ''} ${other ? 'is-other' : ''}" style="--c:${esc(e?.couleur || '#64748b')}">${time}<div class="cell has-card" data-date="${date}" data-slot="${esc(p.id)}">${cardHtml(ctx.cat, doc, lesson, { showDetails: true })}</div></li>`;
     }
     const template = templateCell(doc, weekday(date), p.id);
     const entry = template?.catalogId ? entryOf(ctx.cat, doc, template.catalogId) : null;
@@ -208,9 +255,11 @@ function mobileDayHtml(ctx, date, byCell) {
 
 export function bindGrid(ctx, el) {
   el.onclick = (e) => {
-    if (e.target.closest('a.card-meta-link')) return;
+    if (e.target.closest('a.card-meta-link') || e.target.closest('.day-prep-pill')) return;
     const mobileDay = e.target.closest('[data-mobile-week-day]');
     if (mobileDay) { ctx.setUI({ date: mobileDay.dataset.mobileWeekDay }); return; }
+    const dayMenuBtn = e.target.closest('[data-day-menu]');
+    if (dayMenuBtn) { weekDayMenu(ctx, dayMenuBtn, dayMenuBtn.dataset.dayMenu); return; }
     const dayEx = e.target.closest('[data-day-ex]');
     if (dayEx) { dayExceptionDialog(ctx, dayEx.dataset.dayEx); return; }
     const quickDone = e.target.closest('[data-quick-done]');
@@ -265,7 +314,9 @@ export function bindGrid(ctx, el) {
       const copy = e.ctrlKey || e.altKey;
       const l = ctx.doc().lessons.find((x) => x.id === id);
       if (!l || (!copy && l.date === date && l.slotId === slot)) return;
-      ctx.run((d) => moveLesson(d, id, date, slot, { copy }), { undoLabel: copy ? 'copie' : 'glisser-déposer', success: copy ? 'Séance copiée.' : 'Séance déplacée.', undoToast: true });
+      const r = ctx.run((d) => moveLesson(d, id, date, slot, { copy, swap: !copy }), { undoLabel: copy ? 'copie' : 'glisser-déposer', silent: true });
+      if (!r.ok) ctx.toast(r.error || 'Déplacement impossible.', { kind: 'error' });
+      else ctx.toast(copy ? 'Séance copiée.' : r.swapped ? 'Séances échangées.' : 'Séance déplacée.', { undo: true });
     } else if (data.startsWith('idea:')) {
       const keepIdea = e.ctrlKey || e.altKey;
       ctx.run((d) => ideaToLesson(d, data.slice(5), date, slot, ctx.ui.groupId, { keepIdea }), { undoLabel: 'idée planifiée', success: keepIdea ? 'Idée copiée dans la grille.' : 'Idée ajoutée à la grille.', undoToast: true });

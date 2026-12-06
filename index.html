@@ -11,7 +11,15 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/print.css">
   <link rel="stylesheet" href="css/landing.css">
-  <script>try { if (localStorage.getItem('maplanif.accueil') !== 'skip') document.documentElement.classList.add('landing-on'); } catch (e) { document.documentElement.classList.add('landing-on'); }</script>
+  <script>try {
+    if (localStorage.getItem('maplanif.accueil') !== 'skip') document.documentElement.classList.add('landing-on');
+    var t = localStorage.getItem('maplanif.theme');
+    if (!t) {
+      var raw = localStorage.getItem('maplanif.v1');
+      if (raw && raw.indexOf('"theme":"dark"') !== -1) t = 'dark';
+    }
+    if (t === 'dark') document.documentElement.classList.add('theme-dark');
+  } catch (e) { document.documentElement.classList.add('landing-on'); }</script>
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -25,25 +33,24 @@
     </header>
     <div class="landing-content">
       <h1 id="landingTitle">Planifiez votre année scolaire</h1>
-      <p class="landing-intro">Votre planification au primaire, sans compte et conservée dans votre navigateur.</p>
       <div class="landing-cards">
         <article class="landing-card landing-card-primary">
           <span class="landing-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg></span>
           <h2>Ma planification</h2>
-          <p>Retrouvez votre horaire ou configurez votre année.</p>
-          <button type="button" class="landing-button landing-button-primary" id="btnEnter">Ouvrir ma planification <span aria-hidden="true">→</span></button>
+          <p id="landingPrimaryDesc">Retrouvez votre horaire ou configurez votre année.</p>
+          <button type="button" class="landing-button landing-button-primary" id="btnEnter"><span id="btnEnterLabel">Ouvrir ma planification</span> <span class="landing-arrow" aria-hidden="true">→</span></button>
         </article>
         <article class="landing-card landing-card-import">
           <span class="landing-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2"/><path d="M3 19l3-9h16l-3 9Z"/></svg></span>
           <h2>Importer une sauvegarde</h2>
-          <p>Importez une sauvegarde de Ma planif.</p>
-          <button type="button" class="landing-button" id="btnLandingImport" disabled>Ouvrir un fichier <span aria-hidden="true">→</span></button>
+          <p>Reprenez un fichier .json exporté d’un autre appareil.</p>
+          <button type="button" class="landing-button" id="btnLandingImport" disabled>Ouvrir un fichier <span class="landing-arrow" aria-hidden="true">→</span></button>
         </article>
         <article class="landing-card">
           <span class="landing-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m10 8 6 4-6 4Z"/></svg></span>
           <h2>Explorer la démonstration</h2>
-          <p>Essayez des données fictives, sans les enregistrer.</p>
-          <button type="button" class="landing-button" id="btnLandingDemo" disabled>Essayer la démo <span aria-hidden="true">→</span></button>
+          <p>Essayez des données fictives, sans rien enregistrer.</p>
+          <button type="button" class="landing-button" id="btnLandingDemo" disabled>Essayer la démo <span class="landing-arrow" aria-hidden="true">→</span></button>
         </article>
       </div>
       <p id="landingInfo" class="landing-info" aria-live="polite"></p>
@@ -54,24 +61,32 @@
   <a class="skip-link" href="#view">Aller au contenu</a>
   <header class="topbar no-print" id="topbar">
     <div class="topbar-row">
-      <div class="brand-wrap">
-        <h1 class="brand brand-title"><button type="button" class="brand-home" id="btnHome" title="Revenir à la page d’accueil">Ma planif</button></h1>
-        <span id="yearPill" class="year-pill num"></span>
+      <div class="nav-rail" id="navRail">
+        <div class="brand-wrap">
+          <h1 class="brand brand-title"><button type="button" class="brand-home" id="btnHome" title="Revenir à la page d’accueil">Ma planif</button></h1>
+          <span id="yearPill" class="year-pill num"></span>
+        </div>
+        <nav class="view-tabs" aria-label="Vues">
+          <button type="button" data-view="year"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Annuelle</button>
+          <button type="button" data-view="month"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg> Mensuelle</button>
+          <button type="button" data-view="week"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg> Hebdo</button>
+          <button type="button" data-view="day"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Quotidienne</button>
+        </nav>
+        <div class="sidebar-foot">
+          <button type="button" class="sidebar-foot-btn" id="btnSidebarSettings" title="Paramètres de l’année et de l’horaire"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg><span>Paramètres</span></button>
+          <button type="button" class="sidebar-foot-btn" id="btnSidebarTheme" title="Changer le thème clair / sombre"></button>
+          <div class="sidebar-local-note" id="sidebarLocalNote"></div>
+        </div>
       </div>
-      <nav class="view-tabs" aria-label="Vues">
-        <button type="button" data-view="year"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Annuelle</button>
-        <button type="button" data-view="month"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg> Mensuelle</button>
-        <button type="button" data-view="week"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg> Hebdo</button>
-        <button type="button" data-view="day"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Quotidienne</button>
-      </nav>
       <div class="search" id="searchWrap">
         <svg class="search-ico ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="search" type="search" role="combobox" aria-autocomplete="list" placeholder="Rechercher… ( / )" aria-label="Recherche globale" autocomplete="off" aria-controls="searchResults" aria-expanded="false">
         <ul id="searchResults" class="search-results" role="listbox" hidden></ul>
       </div>
-      <div class="group-switcher">
-        <label for="activeGroup">Groupe</label>
+      <div class="group-switcher" id="groupSwitcher">
+        <label for="activeGroup" id="activeGroupLabel">Groupe</label>
         <select id="activeGroup" aria-label="Groupe actif"></select>
+        <button type="button" class="btn btn-ghost btn-sm single-group-btn" id="singleGroupBtn" hidden title="Profil et groupes"></button>
         <button type="button" class="icon-btn" id="btnGroups" aria-label="Gérer les groupes" title="Gérer les groupes"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5M16 14c3 0 5 2 5 5"/></svg></button>
       </div>
       <div class="topbar-actions">
@@ -81,7 +96,7 @@
         <button type="button" class="icon-btn" id="btnUndo" title="Annuler (Ctrl+Z)" aria-label="Annuler la dernière action" disabled>
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
         </button>
-        <button type="button" class="icon-btn" id="btnPanel" title="Panneau Outils (mémo, idées, matériel)" aria-label="Afficher le panneau d'outils" aria-expanded="false"></button>
+        <button type="button" class="icon-btn panel-toggle-btn" id="btnPanel" title="Panneau Outils (mémo, idées, matériel)" aria-label="Afficher le panneau d'outils" aria-expanded="false"></button>
         <span class="topbar-sep" aria-hidden="true"></span>
         <button type="button" class="btn btn-ghost btn-menu" id="btnMenu" aria-haspopup="menu" aria-expanded="false">
           <span>Menu</span>

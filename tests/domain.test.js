@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildCatalog, competencesFor, trackedSubjects } from '../js/catalog.js';
+import { buildCatalog, competencesFor, trackedSubjects, isPrescolaire, isBulletinEvaluable, bulletinCompetenceId } from '../js/catalog.js';
 import { defaultDoc, normalizeDoc, cloneForNewYear, normalizeLesson, saveDoc, EVAL_TAG } from '../js/storage.js';
 import {
-  shiftFrom, shiftDay, moveLesson, duplicateWeek, applyTemplate, createRoutine, updateRoutineSeries,
-  setSpan, ideaToLesson, isBlankLesson, clearBlankLessons,
+  shiftFrom, shiftDay, moveLesson, swapLessons, duplicateWeek, applyTemplate, createRoutine, updateRoutineSeries,
+  setSpan, ideaToLesson, isBlankLesson, clearBlankLessons, createFollowUpLesson, lessonToIdea, markDayDone,
+  nextPlannableCell, lastLessonBefore, suggestedTemplate,
 } from '../js/moves.js';
-import { notionStatuses, evaluations, targetNotionSet, targetEvalSet, termSummary, lessonsForNotion } from '../js/coverage.js';
-import { termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, isSchoolDay } from '../js/calendar.js';
+import { notionStatuses, evaluations, targetNotionSet, targetEvalSet, termSummary, lessonsForNotion, lessonsForCompetenceEval, groupCoverageCounts } from '../js/coverage.js';
+import { termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, holidayRanges, schoolDayCount, isSchoolDay } from '../js/calendar.js';
 import { projectSubstitution, substitutionHtml, substitutionText, multiSubstitutionHtml } from '../js/print.js';
 import { createStore } from '../js/store.js';
 import { buildDemoDoc } from '../js/demo.js';
@@ -100,25 +101,28 @@ test('shiftDay handles storm/holiday atomically (shift, cancel, and rollback)', 
   // Rollback when shifting past end of year
   const doc3 = baseDoc();
   const last = doc3.year.fin;
-  doc3.lessons = [L(last, 'p1', { id: 'z' })];
+  doc3.lessons = [L(last, 'p1', { id: 'z', titre: 'Dernière séance' })];
   const before = JSON.stringify({ lessons: doc3.lessons, ex: doc3.calendarExceptions });
   const fail = shiftDay(doc3, last, { type: 'conge', titre: 'Tempête', action: 'shift' });
   assert.equal(fail.ok, false);
   assert.equal(JSON.stringify({ lessons: doc3.lessons, ex: doc3.calendarExceptions }), before);
 });
 
-test('double blocks need adjacent periods and move as a unit', () => {
+test('double blocks need adjacent periods (respecting morning & afternoon recesses) and move as a unit', () => {
   const doc = baseDoc();
   doc.lessons = [L(MON, 'p2', { id: 'd' })];
   assert.equal(setSpan(doc, 'd', 2).ok, false);
   doc.lessons = [L(MON, 'p4', { id: 'd' })];
+  assert.equal(setSpan(doc, 'd', 2).ok, false); // afternoon recess r2 sits between p4 and p5
+  doc.lessons = [L(MON, 'p1', { id: 'd' })];
   assert.ok(setSpan(doc, 'd', 2).ok);
-  assert.equal(lessonAt(doc, MON, 'p5').id, 'd');
-  doc.lessons.push(L(MON, 'p1', { id: 'x' }));
-  assert.equal(moveLesson(doc, 'x', MON, 'p5').ok, false);
-  const s = shiftFrom(doc, MON, 'p4');
+  assert.equal(lessonAt(doc, MON, 'p2').id, 'd');
+  doc.lessons.push(L(MON, 'p3', { id: 'x' }));
+  assert.equal(moveLesson(doc, 'x', MON, 'p2').ok, false);
+  const s = shiftFrom(doc, MON, 'p1');
   assert.ok(s.ok);
   assert.equal(doc.lessons.find((l) => l.id === 'd').date, '2026-12-01');
+  assert.equal(doc.lessons.find((l) => l.id === 'd').slotId, 'p1');
 });
 
 test('move/copy respect locks, occupancy and inherit target template groupId on copy', () => {
@@ -352,4 +356,166 @@ test('multiSubstitutionHtml outputs one section per school day without private n
   assert.ok(html.includes('Jour 1') && html.includes('Jour 2'));
   assert.ok(!html.includes('PRIVE1') && !html.includes('PRIVE2'));
   assert.equal((html.match(/class="print-sub"/g) || []).length, 2);
+});
+
+test('pda.json v1.3: zero ÉPS, bulletin roll-up (fra_langue → fra_ecrire), Math C2 alias, CCQ 2024 + ÉS and Préscolaire', () => {
+  assert.equal(cat.subjectById.has('eps'), false);
+  assert.equal(cat.roles.some((r) => r.id === 'specialiste_eps'), false);
+
+  // fra_langue is a knowledge wing rolling up to fra_ecrire on report card
+  const fraLangue = cat.competenceById.get('fra_langue');
+  assert.equal(isBulletinEvaluable(cat, fraLangue, '4'), false);
+  assert.equal(bulletinCompetenceId(cat, 'fra_langue'), 'fra_ecrire');
+
+  // Legacy Math C2 split aliases normalize cleanly to mat_c2 without warnings
+  const legacy = baseDoc();
+  legacy.lessons = [L(MON, 'p1', { catalogId: 'mathematique', competenceIds: ['mat_c2_arith'], tagIds: [EVAL_TAG] })];
+  legacy.annualTargets = [{ id: 't1', termId: 'e1', groupId: 'g1', niveauId: '3', notionIds: [], evalCompetenceIds: ['mat_c2_geo'] }];
+  const norm = normalizeDoc(JSON.parse(JSON.stringify(legacy)), cat);
+  assert.deepEqual(norm.errors, []);
+  assert.deepEqual(norm.warnings, []);
+  assert.deepEqual(norm.doc.lessons[0].competenceIds, ['mat_c2']);
+  assert.deepEqual(norm.doc.annualTargets[0].evalCompetenceIds, ['mat_c2']);
+
+  // Evaluation tagged on a fra_langue notion counts under fra_ecrire
+  const doc = baseDoc();
+  const langNotion = fraLangue.notions.find((n) => n.niveaux.includes('3'));
+  doc.lessons = [L(MON, 'p1', { catalogId: 'francais', notionIds: [langNotion.id], tagIds: [EVAL_TAG], statut: 'faite' })];
+  const ev = evaluations(doc, cat, { niveauId: '3' });
+  assert.equal(ev.get('fra_ecrire')?.done, 1);
+  assert.equal(lessonsForCompetenceEval(doc, cat, 'fra_ecrire', { niveauId: '3' }).length, 1);
+
+  // CCQ 2024 cycle-specific competence names & mandatory ÉS notions
+  const ccq1 = competencesFor(cat, 'ccq', ['1']);
+  const ccq5 = competencesFor(cat, 'ccq', ['5']);
+  assert.notEqual(ccq1[0].nom, ccq5[0].nom);
+  assert.ok(ccq1.flatMap((c) => c.notions).some((n) => n.obligatoireES));
+  assert.ok(ccq5.flatMap((c) => c.notions).some((n) => n.obligatoireES));
+
+  // Préscolaire detection
+  const pre = defaultDoc(cat, '2026-12-01');
+  pre.profile.roleId = 'prescolaire';
+  pre.profile.niveauIds = ['presco5'];
+  assert.equal(isPrescolaire(cat, pre), true);
+});
+
+test('store supports redo stack and clears redo after a new commit', () => {
+  const store = createStore(baseDoc(), memStorage());
+  store.update((d) => { d.lessons.push(L(MON, 'p1', { id: 'a', titre: 'A' })); }, { undoLabel: 'ajout A' });
+  assert.equal(store.canUndo(), true);
+  assert.equal(store.canRedo(), false);
+  assert.equal(store.undo(), 'ajout A');
+  assert.equal(store.get().lessons.length, 0);
+  assert.equal(store.canRedo(), true);
+  assert.equal(store.redo(), 'ajout A');
+  assert.equal(store.get().lessons.length, 1);
+  assert.equal(store.canRedo(), false);
+  // Undo then commit new edit clears future
+  store.undo();
+  store.update((d) => { d.lessons.push(L(MON, 'p2', { id: 'b', titre: 'B' })); }, { undoLabel: 'ajout B' });
+  assert.equal(store.canRedo(), false);
+});
+
+test('swapLessons, shiftDay blank absorption & includeLocked, follow-up, lessonToIdea, markDayDone', () => {
+  const doc = baseDoc();
+  doc.lessons = [
+    L(MON, 'p1', { id: 'a', titre: 'Français', catalogId: 'francais', materiel: ['Livre'] }),
+    L(MON, 'p2', { id: 'b', titre: 'Math', catalogId: 'mathematique' }),
+    L(MON, 'p3', { id: 'lk', titre: 'Fixe', locked: true }),
+  ];
+  const sw = moveLesson(doc, 'a', MON, 'p2', { swap: true });
+  assert.ok(sw.ok && sw.swapped);
+  assert.equal(doc.lessons.find((x) => x.id === 'a').slotId, 'p2');
+  assert.equal(doc.lessons.find((x) => x.id === 'b').slotId, 'p1');
+  assert.equal(swapLessons(doc, 'a', 'lk').ok, false);
+
+  // Follow-up marks original done & schedules "Suite — …"
+  const fu = createFollowUpLesson(doc, 'a', { markDone: true });
+  assert.ok(fu.ok);
+  assert.equal(doc.lessons.find((x) => x.id === 'a').statut, 'faite');
+  assert.equal(fu.lesson.titre, 'Suite — Français');
+  assert.equal(fu.lesson.coverageAction, 'reinvesti');
+
+  // markDayDone marks remaining planned non-blank lessons done (b, lk, and follow-up placed on MON)
+  const md = markDayDone(doc, MON);
+  assert.equal(md.count, 3);
+
+  // lessonToIdea refuses locked, moves unlocked to ideas
+  assert.equal(lessonToIdea(doc, 'lk').ok, false);
+  assert.ok(lessonToIdea(doc, 'b').ok);
+  assert.equal(doc.ideas[0].titre, 'Math');
+
+  // shiftDay absorbs untouched blank placeholders and supports includeLocked
+  const d2 = baseDoc();
+  d2.lessons = [
+    L(MON, 'p1', { id: 'prep', titre: 'Atelier' }),
+    L(MON, 'p2', { id: 'blank1', catalogId: 'francais' }),
+    L(MON, 'p3', { id: 'locked1', titre: 'Spécialiste', locked: true }),
+    L('2026-12-01', 'p1', { id: 'blank2', catalogId: 'mathematique' }),
+  ];
+  const r = shiftDay(d2, MON, { type: 'conge', titre: 'Tempête', action: 'shift', includeLocked: true, absorbBlanks: true });
+  assert.ok(r.ok);
+  assert.equal(r.absorbedBlanks, 2);
+  assert.equal(d2.lessons.some((x) => x.id === 'blank1' || x.id === 'blank2'), false);
+  assert.equal(d2.lessons.find((x) => x.id === 'prep').date, '2026-12-01');
+  assert.equal(d2.lessons.find((x) => x.id === 'locked1').locked, false);
+
+  // Rapid burst helpers & starter template
+  assert.ok(nextPlannableCell(d2, MON, 'p1'));
+  assert.equal(lastLessonBefore(d2, '2026-12-02', 'p1', 'francais'), null);
+  const tpl = suggestedTemplate(cat, baseDoc());
+  assert.ok(Object.keys(tpl).length >= 20);
+  assert.ok(!Object.values(tpl).some((c) => c.catalogId === 'eps'));
+});
+
+test('holidayRanges, schoolDayCount, groupCoverageCounts, omniscient search & enriched substitution', () => {
+  const doc = baseDoc();
+  doc.groups.push({ id: 'g2', nom: '302', niveauIds: ['3'] });
+  const { fetes, relache } = holidayRanges(doc.year.debut, doc.year.fin);
+  assert.ok(fetes && relache);
+  assert.ok(schoolDayCount(doc) > 180);
+
+  const fraN = competencesFor(cat, 'francais', ['3'])[0].notions[0];
+  doc.weekMemos[MON] = 'Mots de dictée semaine 12';
+  doc.weekMemoInSub[MON] = true;
+  doc.dayNotes[MON] = 'Répétition chorale 13 h';
+  doc.lessons = [
+    L(MON, 'p1', {
+      titre: 'Projet historique',
+      catalogId: 'francais',
+      linkedCatalogIds: ['univers_social'],
+      notionIds: [fraN.id],
+      materiel: ['Cahier bleu', 'Cartes'],
+      tagIds: [EVAL_TAG],
+      statut: 'faite',
+      groupId: 'g1',
+      privateNotes: 'NE-PAS-MONTRER',
+    }),
+    L(MON, 'p2', { titre: 'Test secret', includeSubstitution: false, groupId: 'g1' }),
+  ];
+
+  // Multi-group coverage counts
+  const gc = groupCoverageCounts(doc, fraN.id, { niveauId: '3' });
+  assert.deepEqual(gc, { seen: 1, total: 2 });
+
+  // Omniscient search finds memos, dayNotes, linked subjects (both positional & options-object signatures)
+  assert.ok(search(doc, cat, 'dictee').some((r) => r.kind === 'memo'));
+  assert.ok(search(doc, cat, 'chorale').some((r) => r.kind === 'dayNote'));
+  assert.ok(search(doc, cat, 'univers social').some((r) => r.kind === 'lesson'));
+  assert.ok(search(doc, cat, 'decodage', { groupId: 'g1', niveauId: '3' }).some((r) => r.kind === 'notion'));
+
+  // Enriched substitution includes linked subject, tags, material summary, weekMemo & Plan B without leaking private notes or excluded title
+  const proj = projectSubstitution(doc, cat, MON, { groupId: 'g1' });
+  const html = substitutionHtml(proj);
+  const txt = substitutionText(proj);
+  for (const out of [html, txt]) {
+    assert.ok(out.includes('Univers social'));
+    assert.ok(out.includes('Mots de dictée semaine 12'));
+    assert.ok(out.includes('Cahier bleu'));
+    assert.ok(out.includes('Évaluation'));
+    assert.ok(out.includes('Plan B'));
+    assert.ok(!out.includes('NE-PAS-MONTRER'));
+    assert.ok(!out.includes('Test secret'));
+  }
+  assert.ok(html.includes('Retour de la personne suppléante'));
 });

@@ -1,9 +1,12 @@
 import { esc, uid } from '../util.js';
-import { roleOf, shortNiveau, entryOf } from '../catalog.js';
-import { DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours, quebecHolidays, periodById } from '../calendar.js';
-import { normalizeDoc, MAX_PERIODS, MIN_PERIODS, SUBSTITUTION_TEMPLATE } from '../storage.js';
-import { generateRoutine, stopRoutine } from '../moves.js';
-import { formDialog, $ } from './dom.js';
+import { roleOf, shortNiveau, entryOf, isPrescolaire, cycleOfNiveau } from '../catalog.js';
+import {
+  DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours,
+  quebecHolidays, holidayRanges, schoolDayCount, periodById,
+} from '../calendar.js';
+import { normalizeDoc, MAX_PERIODS, MIN_PERIODS, substitutionTemplateFor } from '../storage.js';
+import { generateRoutine, stopRoutine, suggestedTemplate } from '../moves.js';
+import { formDialog, confirmDialog, $ } from './dom.js';
 import { subjectOptions } from './render.js';
 import { icon } from './icons.js';
 
@@ -16,6 +19,8 @@ const TABS = [
   ['supp', 'Suppléance', 'print'],
 ];
 
+const ONBOARD_FLOW = ['profil', 'conges', 'horaire'];
+
 function setPath(obj, path, value) {
   const keys = path.split('.');
   let o = obj;
@@ -23,8 +28,40 @@ function setPath(obj, path, value) {
   o[keys.at(-1)] = value;
 }
 
+function addExceptionRange(w, from, to, type, titre) {
+  let d = from;
+  let added = 0;
+  while (d <= to) {
+    if (weekday(d) <= 5) {
+      w.calendarExceptions = w.calendarExceptions.filter((x) => x.date !== d);
+      w.calendarExceptions.push({ date: d, type, titre });
+      added++;
+    }
+    d = addDays(d, 1);
+  }
+  return added;
+}
+
+function meqHintHtml(cat, w) {
+  if (isPrescolaire(cat, w)) return '';
+  const nv = w.profile.niveauIds[0] || '';
+  const cyc = cycleOfNiveau(nv) || 'c2';
+  const grid = cat.grilleMatieresIndicative?.[cyc];
+  if (!grid) return '';
+  const cycleLabel = cyc === 'c1' ? '1er cycle (1re–2e)' : cyc === 'c2' ? '2e cycle (3e–4e)' : '3e cycle (5e–6e)';
+  const parts = Object.entries(grid).map(([sid, hrs]) => {
+    const e = entryOf(cat, w, sid);
+    return `${e?.nom || sid} ~${hrs} h`;
+  });
+  return `<details class="meq-hint-details">
+    <summary>${icon('info', 'ico ico-xs')}Repères indicatifs MEQ (${esc(cycleLabel)})</summary>
+    <p>Grille-matières indicative du Régime pédagogique (hors spécialités non suivies ici) : ${esc(parts.join(' · '))}. À titre informatif uniquement — chaque école ajuste sa grille locale.</p>
+  </details>`;
+}
+
 function templateHoursHtml(cat, w) {
   const totals = new Map();
+  const groupTotals = new Map();
   let plannedMins = 0;
   let fixedMins = 0;
   for (const p of w.timetable.periods) {
@@ -36,18 +73,31 @@ function templateHoursHtml(cat, w) {
       if (t.locked) { fixedMins += mins; continue; }
       plannedMins += mins;
       totals.set(t.catalogId, (totals.get(t.catalogId) || 0) + mins);
+      if (w.groups.length > 1 && t.groupId) {
+        groupTotals.set(t.groupId, (groupTotals.get(t.groupId) || 0) + mins);
+      }
     }
   }
   const totalAll = plannedMins + fixedMins;
-  if (!totalAll) return '';
+  if (!totalAll) return meqHintHtml(cat, w);
   const items = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+  const groupLine = groupTotals.size
+    ? `<div style="width:100%;display:flex;flex-wrap:wrap;gap:.3rem;padding-top:.25rem;border-top:1px solid var(--line)">
+        <span class="hint" style="margin:0;align-self:center">Par groupe :</span>
+        ${[...groupTotals.entries()].map(([gid, m]) => {
+          const g = w.groups.find((x) => x.id === gid);
+          return `<span class="tt-hour-pill">${esc(g?.nom || 'Groupe')} · ${esc(formatHours(m))}</span>`;
+        }).join('')}
+      </div>`
+    : '';
   return `<div class="tt-hours" aria-label="Temps hebdomadaire par matière">
     <span class="hint" style="margin:0;align-self:center"><strong>${esc(formatHours(plannedMins))} planifiées${fixedMins ? ` + ${esc(formatHours(fixedMins))} fixes = ${esc(formatHours(totalAll))}/sem.` : '/sem.'}</strong></span>
     ${items.map(([id, m]) => {
       const e = entryOf(cat, w, id);
       return `<span class="tt-hour-pill"><span class="chip-dot" style="--c:${esc(e.couleur)}"></span>${esc(e.nom)} · ${esc(formatHours(m))}</span>`;
     }).join('')}
-  </div>`;
+    ${groupLine}
+  </div>${meqHintHtml(cat, w)}`;
 }
 
 function syncProfileGroups(w) {
@@ -109,14 +159,23 @@ function tabHtml(ctx, w, tab) {
   if (tab === 'horaire') {
     const count = w.timetable.periods.filter((p) => p.type === 'periode').length;
     const multiGroup = w.groups.length > 1;
+    const hasTpl = Object.values(w.timetable.template).some((t) => t?.catalogId);
+    const usedPeriods = new Set([...w.lessons.map((l) => l.slotId), ...w.routines.map((r) => r.slotId)]);
     let n = 0;
-    return `<p class="hint" style="margin:0">${count} période(s) — de ${MIN_PERIODS} à ${MAX_PERIODS}. Définissez l'horaire-type (lundi à vendredi) ; cliquez le cadenas pour verrouiller un bloc fixe et y inscrire une consigne de suppléance (ex. local spécialiste).</p>
-      ${templateHoursHtml(cat, w)}
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+        <p class="hint" style="margin:0">${count} période(s) — de ${MIN_PERIODS} à ${MAX_PERIODS}. Cliquez le cadenas pour verrouiller un bloc fixe (ex. spécialiste).</p>
+        <div class="toolbar-actions">
+          <button type="button" class="btn ${hasTpl ? 'btn-ghost' : 'btn-primary'} btn-sm" data-op="tpl-suggest">${icon('sparkles', 'ico ico-sm')}Suggérer un horaire-type</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-op="tpl-copy-mon" title="Copie les matières du lundi vers mardi–vendredi">${icon('copy', 'ico ico-sm')}Lundi → mar–ven</button>
+        </div>
+      </div>
+      <div data-tt-hours-wrap>${templateHoursHtml(cat, w)}</div>
       <div class="table-scroll"><table class="tt-table">
         <colgroup><col class="tt-col-label"><col class="tt-col-time"><col><col><col><col><col><col class="tt-col-del"></colgroup>
         <thead><tr><th>Ligne</th><th>Horaire</th>${DAY_NAMES.map((d) => `<th>${d}</th>`).join('')}<th></th></tr></thead><tbody>
       ${w.timetable.periods.map((p, i) => {
         const label = p.type === 'periode' ? `P${++n}` : p.type === 'diner' ? 'Dîner' : 'Récré';
+        const used = p.type === 'periode' && usedPeriods.has(p.id);
         return `<tr class="${p.type !== 'periode' ? 'pause' : ''}">
           <td><strong>${label}</strong></td>
           <td><div class="tt-time-stack">
@@ -126,7 +185,9 @@ function tabHtml(ctx, w, tab) {
           ${p.type === 'periode' ? [1, 2, 3, 4, 5].map((j) => {
             const k = `${j}-${p.id}`;
             const t = w.timetable.template[k] || {};
-            return `<td><div class="tt-cell-stack">
+            const e = t.catalogId ? entryOf(cat, w, t.catalogId) : null;
+            const tdCls = [e && 'has-subj', t.locked && 'is-locked'].filter(Boolean).join(' ');
+            return `<td class="${tdCls}" ${e ? `style="--c:${esc(e.couleur)}"` : ''}><div class="tt-cell-stack">
               <div class="tt-cell-top">
                 <select data-tpl="${k}" data-field="catalogId" aria-label="${DAY_NAMES[j - 1]} ${label}">${subjectOptions(cat, w, t.catalogId || '', { empty: '—' })}</select>
                 <button type="button" class="tt-lock ${t.locked ? 'is-locked' : ''}" data-op="tpl-lock" data-v="${k}" aria-pressed="${!!t.locked}" title="${t.locked ? 'Bloc fixe verrouillé — cliquer pour déverrouiller' : 'Verrouiller cette case (bloc fixe)'}">${icon(t.locked ? 'lock' : 'unlock', 'ico ico-xs')}</button>
@@ -135,7 +196,7 @@ function tabHtml(ctx, w, tab) {
               ${multiGroup && !t.locked ? `<select class="tt-group-sel" data-tpl="${k}" data-field="groupId" aria-label="Groupe ${DAY_NAMES[j - 1]} ${label}"><option value="">Tous groupes</option>${w.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === t.groupId ? 'selected' : ''}>${esc(g.nom || 'Groupe')}</option>`).join('')}</select>` : ''}
             </div></td>`;
           }).join('') : `<td colspan="5" class="hint" style="margin:0">Pause (toujours bloquée à la planification)</td>`}
-          <td><button type="button" class="icon-btn btn-sm is-danger" data-op="period-del" data-i="${i}" aria-label="Supprimer la ligne">${icon('trash', 'ico ico-sm')}</button></td></tr>`;
+          <td><button type="button" class="icon-btn btn-sm is-danger" data-op="period-del" data-i="${i}" title="${used ? 'Période utilisée par des séances ou routines' : 'Supprimer la ligne'}" aria-label="Supprimer la ligne">${icon('trash', 'ico ico-sm')}</button></td></tr>`;
       }).join('')}</tbody></table></div>
       <div class="toolbar-actions">
         <button type="button" class="btn btn-ghost btn-sm" data-op="period-add" data-v="periode" ${count >= MAX_PERIODS ? 'disabled' : ''}>${icon('plus', 'ico ico-sm')}Période</button>
@@ -158,6 +219,8 @@ function tabHtml(ctx, w, tab) {
   }
   if (tab === 'conges') {
     const list = [...w.calendarExceptions].map((e, i) => ({ e, i })).sort((a, b) => a.e.date.localeCompare(b.e.date));
+    const daysCount = schoolDayCount(w);
+    const { fetes, relache } = holidayRanges(w.year.debut, w.year.fin);
     return `<div class="section-card">
         <div class="ld-card-title">${icon('calendar', 'ico ico-sm')}Ajouter une plage (Fêtes, relâche…) ou les fériés</div>
         <div class="range-box" data-no-enter>
@@ -169,11 +232,16 @@ function tabHtml(ctx, w, tab) {
         </div>
         <div class="toolbar-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-op="ex-add">${icon('plus', 'ico ico-sm')}Ajouter 1 journée</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-op="ex-qc">${icon('calendar', 'ico ico-sm')}Pré-remplir les fériés québécois</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-op="ex-qc">${icon('calendar', 'ico ico-sm')}Fériés québécois</button>
+          ${fetes ? `<button type="button" class="btn btn-ghost btn-sm" data-op="ex-fetes">${icon('plus', 'ico ico-sm')}Congé des Fêtes</button>` : ''}
+          ${relache ? `<button type="button" class="btn btn-ghost btn-sm" data-op="ex-relache">${icon('plus', 'ico ico-sm')}Semaine de relâche</button>` : ''}
         </div>
       </div>
       <div class="section-card">
-        <div class="ld-card-title">${icon('flag', 'ico ico-sm')}Journées inscrites (${list.length})</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
+          <div class="ld-card-title">${icon('flag', 'ico ico-sm')}Journées inscrites (${list.length})</div>
+          <span class="school-days-pill num">${daysCount} jours de classe · repère 180 j.</span>
+        </div>
         <ul class="edit-list">${list.map(({ e, i }) => `<li>
           <input type="date" data-bind="calendarExceptions.${i}.date" value="${esc(e.date)}" aria-label="Date">
           <select data-bind="calendarExceptions.${i}.type" aria-label="Type"><option value="pedago" ${e.type === 'pedago' ? 'selected' : ''}>Pédagogique</option><option value="conge" ${e.type === 'conge' ? 'selected' : ''}>Congé</option></select>
@@ -212,15 +280,19 @@ function tabHtml(ctx, w, tab) {
       <button type="button" class="btn btn-ghost btn-sm" data-op="sub-tpl">${icon('note', 'ico ico-sm')}Insérer un canevas type</button>
     </div>
     <label class="field">Texte imprimé en tête de chaque feuille de suppléance
-      <textarea data-bind="substitutionBlock" rows="9" placeholder="Local, routines, surveillances, plan B…">${esc(w.substitutionBlock)}</textarea>
+      <textarea data-bind="substitutionBlock" rows="10" placeholder="Local, routines, départs / SDG, gestion de classe, plan B…">${esc(w.substitutionBlock)}</textarea>
     </label>
     <p class="hint" style="margin:0">Aucune donnée nominative d'élève. Les notes privées des séances ne sont jamais imprimées ni copiées.</p>
   </div>`;
 }
 
-export async function openSettings(ctx, startTab = 'annee') {
+export async function openSettings(ctx, startTab = 'annee', { onboarding = false } = {}) {
   const w = structuredClone(ctx.doc());
+  const initialJson = JSON.stringify(w);
   let tab = startTab;
+  const flowIdx = ONBOARD_FLOW.indexOf(startTab);
+  const nextOnboardTab = onboarding && flowIdx >= 0 && flowIdx < ONBOARD_FLOW.length - 1 ? ONBOARD_FLOW[flowIdx + 1] : null;
+
   const render = (form) => {
     const body = $('.settings-body', form);
     const scroll = body.scrollTop;
@@ -228,24 +300,28 @@ export async function openSettings(ctx, startTab = 'annee') {
     body.innerHTML = tabHtml(ctx, w, tab);
     body.scrollTop = scroll;
   };
-  await formDialog({
+
+  const res = await formDialog({
     title: 'Paramètres',
     wide: true,
     className: 'settings-dialog',
     body: '<div class="tabs" role="tablist"></div><div class="settings-body"></div>',
-    actions: [{ label: 'Annuler', value: 'cancel' }, { label: 'Enregistrer', value: 'ok', primary: true, icon: icon('check', 'ico ico-sm') }],
+    isDirty: () => JSON.stringify(w) !== initialJson,
+    actions: [
+      { label: 'Annuler', value: 'cancel' },
+      ...(nextOnboardTab
+        ? [
+          { label: 'Enregistrer', value: 'ok', icon: icon('check', 'ico ico-sm') },
+          { label: 'Enregistrer et suivant', value: 'next', primary: true, icon: icon('arrowRight', 'ico ico-sm') },
+        ]
+        : [{ label: 'Enregistrer', value: 'ok', primary: true, icon: icon('check', 'ico ico-sm') }]),
+    ],
     onMount(form, _, showError) {
       render(form);
       const refreshHours = () => {
         if (tab !== 'horaire') return;
-        const hrs = $('.tt-hours', form);
-        const html = templateHoursHtml(ctx.cat, w);
-        if (hrs) {
-          if (html) hrs.outerHTML = html;
-          else hrs.remove();
-        } else if (html) {
-          $('.settings-body .hint', form)?.insertAdjacentHTML('afterend', html);
-        }
+        const wrap = $('[data-tt-hours-wrap]', form);
+        if (wrap) wrap.innerHTML = templateHoursHtml(ctx.cat, w);
       };
       form.addEventListener('input', (e) => {
         const t = e.target;
@@ -278,6 +354,15 @@ export async function openSettings(ctx, startTab = 'annee') {
           const cell = w.timetable.template[t.dataset.tpl] || { catalogId: '', locked: false, groupId: '' };
           cell[t.dataset.field] = t.type === 'checkbox' ? t.checked : t.value;
           w.timetable.template[t.dataset.tpl] = cell;
+          if (t.dataset.field === 'catalogId') {
+            const td = t.closest('td');
+            const eSub = cell.catalogId ? entryOf(ctx.cat, w, cell.catalogId) : null;
+            if (td) {
+              td.classList.toggle('has-subj', Boolean(eSub));
+              if (eSub) td.style.setProperty('--c', eSub.couleur);
+              else td.style.removeProperty('--c');
+            }
+          }
           refreshHours();
         }
       });
@@ -290,7 +375,7 @@ export async function openSettings(ctx, startTab = 'annee') {
           render(form);
         }
       });
-      form.addEventListener('click', (e) => {
+      form.addEventListener('click', async (e) => {
         const tb = e.target.closest('[data-tab]');
         if (tb) { tab = tb.dataset.tab; showError(''); render(form); $('.settings-body', form).scrollTop = 0; return; }
         const b = e.target.closest('[data-op]');
@@ -305,7 +390,12 @@ export async function openSettings(ctx, startTab = 'annee') {
             syncProfileGroups(w);
             break;
           case 'group-niveau': w.groups[i].niveauIds = tog(w.groups[i].niveauIds, v); break;
-          case 'group-add': w.groups.push({ id: uid('g'), nom: '', niveauIds: w.profile.niveauIds.length === 1 ? [...w.profile.niveauIds] : [] }); break;
+          case 'group-add': {
+            w.groups.push({ id: uid('g'), nom: '', niveauIds: w.profile.niveauIds.length === 1 ? [...w.profile.niveauIds] : [] });
+            render(form);
+            form.querySelector(`[data-bind="groups.${w.groups.length - 1}.nom"]`)?.focus();
+            return;
+          }
           case 'group-del': {
             const gid = w.groups[i]?.id;
             if (gid && w.lessons.some((l) => l.groupId === gid)) {
@@ -325,6 +415,45 @@ export async function openSettings(ctx, startTab = 'annee') {
             w.timetable.template[v] = cell;
             break;
           }
+          case 'tpl-suggest': {
+            const hasExisting = Object.values(w.timetable.template).some((t) => t?.catalogId);
+            if (hasExisting) {
+              const ok = await confirmDialog('Remplacer votre horaire-type actuel par un horaire de départ adapté à votre profil ?', {
+                title: 'Suggérer un horaire-type', ok: 'Remplacer l’horaire-type',
+                details: '<p class="hint">Vos séances déjà placées dans le calendrier ne sont pas touchées.</p>',
+              });
+              if (!ok) return;
+            }
+            w.timetable.template = suggestedTemplate(ctx.cat, w);
+            ctx.toast('Horaire-type suggéré — ajustez-le selon votre école.');
+            break;
+          }
+          case 'tpl-copy-mon': {
+            const monEntries = w.timetable.periods
+              .filter((p) => p.type === 'periode')
+              .map((p) => ({ pid: p.id, cell: w.timetable.template[`1-${p.id}`] }))
+              .filter((x) => x.cell?.catalogId);
+            if (!monEntries.length) {
+              showError('Remplissez d’abord au moins une case du lundi pour la copier.');
+              return;
+            }
+            const overwrite = w.timetable.periods
+              .filter((p) => p.type === 'periode')
+              .some((p) => [2, 3, 4, 5].some((j) => w.timetable.template[`${j}-${p.id}`]?.catalogId));
+            if (overwrite) {
+              const ok = await confirmDialog('Écraser les cases déjà remplies du mardi au vendredi avec celles du lundi ?', {
+                title: 'Copier lundi → mar–ven', ok: 'Copier sur mar–ven',
+              });
+              if (!ok) return;
+            }
+            for (const { pid, cell } of monEntries) {
+              for (let j = 2; j <= 5; j++) {
+                w.timetable.template[`${j}-${pid}`] = structuredClone(cell);
+              }
+            }
+            ctx.toast('Lundi copié vers mardi à vendredi.');
+            break;
+          }
           case 'period-add': {
             const last = w.timetable.periods.at(-1);
             const debut = last?.fin || '08:00';
@@ -333,7 +462,19 @@ export async function openSettings(ctx, startTab = 'annee') {
             w.timetable.periods.push({ id: uid('p'), type: v, debut, fin: `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`, locked: v !== 'periode' });
             break;
           }
-          case 'period-del': w.timetable.periods.splice(i, 1); break;
+          case 'period-del': {
+            const p = w.timetable.periods[i];
+            if (p && p.type === 'periode') {
+              const lCount = w.lessons.filter((l) => l.slotId === p.id).length;
+              const rCount = w.routines.filter((r) => r.slotId === p.id).length;
+              if (lCount || rCount) {
+                showError(`Impossible de supprimer cette période : elle est utilisée par ${lCount ? `${lCount} séance(s)` : ''}${lCount && rCount ? ' et ' : ''}${rCount ? `${rCount} routine(s)` : ''}.`);
+                return;
+              }
+            }
+            w.timetable.periods.splice(i, 1);
+            break;
+          }
           case 'rt-gen': {
             const rt = w.routines.find((x) => x.id === v);
             if (rt) {
@@ -356,16 +497,7 @@ export async function openSettings(ctx, startTab = 'annee') {
               showError('Choisissez une date de début et de fin valide pour la plage.');
               return;
             }
-            let d = from;
-            let added = 0;
-            while (d <= to) {
-              if (weekday(d) <= 5) {
-                w.calendarExceptions = w.calendarExceptions.filter((x) => x.date !== d);
-                w.calendarExceptions.push({ date: d, type, titre });
-                added++;
-              }
-              d = addDays(d, 1);
-            }
+            const added = addExceptionRange(w, from, to, type, titre);
             ctx.toast(`${added} journée(s) ajoutée(s) (hors fins de semaine).`);
             break;
           }
@@ -381,15 +513,33 @@ export async function openSettings(ctx, startTab = 'annee') {
             ctx.toast(added ? `${added} jour(s) férié(s) québécois ajouté(s).` : 'Les fériés québécois sont déjà inscrits.');
             break;
           }
+          case 'ex-fetes': {
+            const { fetes } = holidayRanges(w.year.debut, w.year.fin);
+            if (fetes) {
+              const added = addExceptionRange(w, fetes.from, fetes.to, 'conge', fetes.titre);
+              ctx.toast(`Congé des Fêtes ajouté (${added} jours de semaine).`);
+            }
+            break;
+          }
+          case 'ex-relache': {
+            const { relache } = holidayRanges(w.year.debut, w.year.fin);
+            if (relache) {
+              const added = addExceptionRange(w, relache.from, relache.to, 'conge', relache.titre);
+              ctx.toast(`Semaine de relâche ajoutée (${added} jours).`);
+            }
+            break;
+          }
           case 'ex-del': w.calendarExceptions.splice(i, 1); break;
           case 'colors-reset': w.colors = {}; break;
           case 'block-add': w.customBlocks.push({ id: uid('perso'), nom: '', couleur: '#64748b', verrouillable: true }); break;
           case 'block-del': w.customBlocks.splice(i, 1); break;
           case 'tag-add': w.tagDefs.push({ id: uid('tag'), label: '', couleur: '#64748b' }); break;
           case 'tag-del': w.tagDefs.splice(i, 1); break;
-          case 'sub-tpl':
-            w.substitutionBlock = w.substitutionBlock.trim() ? `${w.substitutionBlock.trim()}\n\n${SUBSTITUTION_TEMPLATE}` : SUBSTITUTION_TEMPLATE;
+          case 'sub-tpl': {
+            const tpl = substitutionTemplateFor(w.profile.roleId);
+            w.substitutionBlock = w.substitutionBlock.trim() ? `${w.substitutionBlock.trim()}\n\n${tpl}` : tpl;
             break;
+          }
           default: return;
         }
         render(form);
@@ -421,4 +571,8 @@ export async function openSettings(ctx, startTab = 'annee') {
       return r.ok || r.error;
     },
   });
+
+  if (res?.action === 'next' && nextOnboardTab) {
+    await openSettings(ctx, nextOnboardTab, { onboarding: true });
+  }
 }
