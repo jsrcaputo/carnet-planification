@@ -61,6 +61,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     span: l.span === 2 ? 2 : 1,
     pdaQuery: '',
     pdaQuickFilter: 'all',
+    pdaQuickUserTouched: false,
     pdaSubjectTab: '',
     collapsedComps: new Set(),
     continuedFrom: '',
@@ -522,6 +523,9 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     const allScopedNotions = activeSubjectIds.flatMap((sid) => competencesFor(cat, sid, niv).flatMap((c) => c.notions));
     const objCount = termInfo ? allScopedNotions.filter((n) => cachedTermTargets?.has(n.id)).length : 0;
     const aVoirCount = allScopedNotions.filter((n) => statusOf(coverage, n.id) === 'a_voir').length;
+    if (!st.pdaQuickUserTouched && st.notions.size === 0 && !st.pdaQuery && objCount > 0) {
+      st.pdaQuickFilter = 'obj';
+    }
     if (st.pdaQuickFilter === 'obj' && !objCount) st.pdaQuickFilter = 'all';
 
     const qfEl = $('[data-pda-qfilters]', form);
@@ -921,6 +925,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
           renderPda(form, { preserveFocusKey: `[data-pda-tab="${CSS.escape(st.pdaSubjectTab)}"]` });
         } else if (b.dataset.pdaQf) {
           st.pdaQuickFilter = b.dataset.pdaQf;
+          st.pdaQuickUserTouched = true;
           renderPda(form, { preserveFocusKey: `[data-pda-qf="${CSS.escape(st.pdaQuickFilter)}"]` });
         } else if (b.dataset.clearPda != null) {
           st.pdaQuery = '';

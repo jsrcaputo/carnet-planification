@@ -101,6 +101,7 @@ export function defaultDoc(cat, today, roleId = 'titulaire') {
     routines: [],
     calendarExceptions: [],
     annualTargets: [],
+    annualThemes: [],
     ideas: [],
     prepDone: [],
     prepCustom: {},
@@ -247,7 +248,21 @@ export function normalizeDoc(raw, cat) {
           niveauId: str(t.niveauId),
           notionIds: strArr(t.notionIds),
           evalCompetenceIds: resolveCompList(t.evalCompetenceIds),
+          ...(str(t.note).trim() ? { note: str(t.note).trim() } : {}),
         }))
+      : [],
+    annualThemes: Array.isArray(raw.annualThemes)
+      ? raw.annualThemes.filter(isObj).map((th) => ({
+          id: str(th.id) || uid('thm'),
+          termId: str(th.termId) || 'e1',
+          groupId: str(th.groupId),
+          niveauId: str(th.niveauId),
+          titre: str(th.titre).trim(),
+          periode: str(th.periode).trim(),
+          note: str(th.note).trim(),
+          couleur: str(th.couleur, '#4338ca'),
+          notionIds: [...new Set(strArr(th.notionIds))],
+        })).filter((th) => th.titre || th.notionIds.length)
       : [],
     ideas: Array.isArray(raw.ideas)
       ? raw.ideas.filter(isObj).map((i) => ({ id: str(i.id) || uid('idee'), titre: str(i.titre), catalogId: str(i.catalogId), notes: str(i.notes) }))
@@ -345,8 +360,8 @@ export function validatePeriods(periods) {
   return errors;
 }
 
-/** New school year: keeps structure and preferences, drops sessions, coverage and dated items. */
-export function cloneForNewYear(doc) {
+/** New school year: keeps structure and preferences; optionally preserves annual planner targets & themes. */
+export function cloneForNewYear(doc, { keepAnnualTargets = false } = {}) {
   const year = {
     id: `annee_${uid('y').slice(2, 8)}`,
     libelle: nextLabel(doc.year.libelle, doc.year.debut),
@@ -360,7 +375,8 @@ export function cloneForNewYear(doc) {
     year,
     routines: doc.routines.map((r) => ({ ...structuredClone(r), debut: year.debut })),
     calendarExceptions: [],
-    annualTargets: [],
+    annualTargets: keepAnnualTargets ? structuredClone(doc.annualTargets || []) : [],
+    annualThemes: keepAnnualTargets ? structuredClone(doc.annualThemes || []) : [],
     prepDone: [],
     prepCustom: {},
     weekMemos: {},
@@ -378,7 +394,7 @@ function nextLabel(label, debut) {
 }
 
 export function hasUserData(doc) {
-  return doc.lessons.length > 0 || doc.ideas.length > 0 || doc.annualTargets.length > 0;
+  return doc.lessons.length > 0 || doc.ideas.length > 0 || doc.annualTargets.length > 0 || (doc.annualThemes?.length || 0) > 0;
 }
 
 export function exportFilename(doc, today) {

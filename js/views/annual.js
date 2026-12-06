@@ -9,6 +9,10 @@ import {
   notionStatuses, statusOf, evaluations, termSummary, scopeNotions, targetNotionSet, targetEvalSet,
   targetsFor, lessonsForNotion, lessonsForCompetenceEval, groupCoverageCounts,
 } from '../coverage.js';
+import {
+  renderAnnualPlannerHtml, bindAnnualPlanner, setNotionInTerm, moveNotionBetweenTerms,
+  shiftThemeToTerm, bulkAssignNotions, openThemeDialog, openTermEvalsPicker, printAnnualOverviewHtml,
+} from './annual-planner.js';
 import { nextFreeCell, newLesson } from '../moves.js';
 import { EVAL_TAG } from '../storage.js';
 import { formDialog } from '../ui/dom.js';
@@ -225,10 +229,16 @@ function toggleTarget(ctx, termIndex, key, id) {
   }, { undoLabel: 'objectif annuel' });
 }
 
-function planLessonFromAnnual(ctx, { catalogId, notionIds = [], competenceIds = [], tagIds = [], fromDate = '' }) {
+function planLessonFromAnnual(ctx, { catalogId, notionIds = [], competenceIds = [], tagIds = [], fromDate = '', termIndex = -1 }) {
   const doc = ctx.doc();
   const firstSlot = teachingPeriods(doc)[0]?.id || 'p1';
-  const refDate = fromDate && fromDate >= doc.year.debut && fromDate <= doc.year.fin ? fromDate : ctx.ui.date;
+  let refDate = fromDate;
+  if (!refDate && termIndex >= 0 && doc.year.terms[termIndex]) {
+    const t = doc.year.terms[termIndex];
+    const td = todayISO();
+    refDate = td >= t.debut && td <= t.fin ? td : t.debut;
+  }
+  refDate = refDate && refDate >= doc.year.debut && refDate <= doc.year.fin ? refDate : ctx.ui.date;
   const dummy = { id: '__plan__', date: refDate, slotId: firstSlot, span: 1, catalogId, groupId: ctx.ui.groupId };
   const target = nextFreeCell(doc, dummy, refDate, firstSlot, { preferSameSubject: true });
   if (!target) {
@@ -301,7 +311,7 @@ async function openCompetenceEvalsDialog(ctx, compId, termIndex) {
   }
 }
 
-export async function openNotionLessonsDialog(ctx, notionId) {
+export async function openNotionLessonsDialog(ctx, notionId, termIndex = -1) {
   const doc = ctx.doc();
   const { cat } = ctx;
   const notion = cat.notionById.get(notionId);
@@ -368,7 +378,7 @@ export async function openNotionLessonsDialog(ctx, notionId) {
     ctx.setUI({ view: 'week', date: chosen.date });
     openLessonDialog(ctx, chosen.id);
   } else if (res?.action === 'plan') {
-    planLessonFromAnnual(ctx, { catalogId: notion.matiereId, notionIds: [notion.id] });
+    planLessonFromAnnual(ctx, { catalogId: notion.matiereId, notionIds: [notion.id], termIndex });
   } else if (res?.action === 'idea') {
     ctx.run((d) => {
       d.ideas.unshift({ id: uid('idee'), titre: notion.titre, catalogId: notion.matiereId, notes: '' });
@@ -380,11 +390,14 @@ export function renderAnnual(ctx, el) {
   const doc = ctx.doc();
   const { cat } = ctx;
   const presco = isPrescolaire(cat, doc);
+  const mode = ctx.ui.annualMode === 'tracking' ? 'tracking' : 'planner';
   const sel = ctx.ui.annualSubject || '';
   const filter = presco && ctx.ui.annualFilter === 'essentiel' ? 'all' : (ctx.ui.annualFilter || 'all');
   const nv = ctx.ui.niveauId;
   const niveaux = ctx.niveaux();
   const data = computeAnnualData(ctx, sel);
+  ctx.ui.trackedSubjectIds = data.subjects.map((s) => s.id);
+
   const hl = cat.notionById.get(ctx.ui.highlightNotionId);
   if (hl) {
     const set = collapsedSet(ctx);
@@ -403,52 +416,129 @@ export function renderAnnual(ctx, el) {
     ? `<label class="inline-field">Niveau <select data-ctx-niveau>${niveaux.map((id) => `<option value="${esc(id)}" ${id === nv ? 'selected' : ''}>${esc(niveauName(cat, id))}</option>`).join('')}</select></label>`
     : (nv ? `<span class="term-badge">${esc(niveauName(cat, nv))}</span>` : '');
 
+  const modeSwitcher = `<div class="seg-control" role="tablist" aria-label="Mode de la vue annuelle">
+    <button type="button" role="tab" data-annual-mode="planner" aria-pressed="${mode === 'planner'}" aria-selected="${mode === 'planner'}">${icon('columns', 'ico ico-xs')}Planificateur</button>
+    <button type="button" role="tab" data-annual-mode="tracking" aria-pressed="${mode === 'tracking'}" aria-selected="${mode === 'tracking'}">${icon('table', 'ico ico-xs')}Suivi PDA</button>
+  </div>`;
+
+  const trackingControls = `<div class="seg-control" role="group" aria-label="Filtrer les notions">
+      <button type="button" data-filter="all" aria-pressed="${filter === 'all'}">Toutes</button>
+      ${!presco ? `<button type="button" data-filter="essentiel" aria-pressed="${filter === 'essentiel'}">À prioriser</button>` : ''}
+      <button type="button" data-filter="objectifs" aria-pressed="${filter === 'objectifs'}">Objectifs</button>
+      <button type="button" data-filter="a_voir" aria-pressed="${filter === 'a_voir'}">À voir</button>
+    </div>
+    <label class="inline-field">Matière <select data-subject><option value="">Toutes</option>${data.subjects.map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}</select></label>
+    ${visibleCompIds.length ? `<button type="button" class="btn btn-ghost btn-sm" data-act="toggle-all">${allCollapsed ? 'Déplier tout' : 'Replier tout'}</button>` : ''}
+    ${!presco && nv && totalEvalTargets === 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-act="seed-evals" title="Pré-coche une base indicative des compétences évaluées aux 3 étapes (modifiable)">${icon('bulletinFilled', 'ico ico-xs')}Pré-cocher le bulletin</button>` : ''}`;
+
+  const bodyHtml = !nv
+    ? '<div class="notice">Choisissez un niveau dans Paramètres › Profil pour afficher la planification annuelle.</div>'
+    : mode === 'planner'
+      ? renderAnnualPlannerHtml(ctx, data)
+      : `<div class="term-cards">${termCardsHtml(ctx, { data })}</div>
+        <details class="annual-legend">
+          <summary class="annual-legend-summary">
+            <span><strong>Couverture :</strong></span>
+            <span class="status is-readonly st-a_voir">À voir</span>
+            <span class="status is-readonly st-planifie">Planifié</span>
+            <span class="status is-readonly st-vu">Vu</span>
+            <span class="status is-readonly st-reinvesti">Réinvesti</span>
+            <span class="legend-item">${icon('target', 'ico ico-xs')} Objectif d’étape (enseigné)</span>
+            <span class="legend-item">${icon('bulletinFilled', 'ico ico-xs')} ${presco ? 'Portrait (observé)' : 'Bulletin (évalué)'}</span>
+            <span style="margin-left:auto;color:var(--brand-fg);font-weight:600">Repères MEQ ▾</span>
+          </summary>
+          <div class="annual-legend-extra">
+            <span><strong>Repères MEQ :</strong> ${Object.entries(cat.legend).map(([k, g]) => `<span class="prog-${esc(k)}">${esc(g.symbole)}</span> ${esc(g.label)}`).join(' · ')}</span>
+            ${!presco ? '<span class="legend-item"><span class="essential" style="margin:0"></span> Apprentissage à prioriser</span>' : ''}
+          </div>
+        </details>
+        ${annualTablesHtml(ctx, { subjectId: sel, filter, data })}`;
+
   el.innerHTML = `<div class="view-toolbar">
       <div class="view-nav-cluster">
         <h2 class="view-title">Année ${esc(doc.year.libelle)}</h2>
         ${niveauHtml}
+        ${modeSwitcher}
       </div>
       <div class="toolbar-actions">
-        <div class="seg-control" role="group" aria-label="Filtrer les notions">
-          <button type="button" data-filter="all" aria-pressed="${filter === 'all'}">Toutes</button>
-          ${!presco ? `<button type="button" data-filter="essentiel" aria-pressed="${filter === 'essentiel'}">À prioriser</button>` : ''}
-          <button type="button" data-filter="objectifs" aria-pressed="${filter === 'objectifs'}">Objectifs</button>
-          <button type="button" data-filter="a_voir" aria-pressed="${filter === 'a_voir'}">À voir</button>
-        </div>
-        <label class="inline-field">Matière <select data-subject><option value="">Toutes</option>${data.subjects.map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}</select></label>
-        ${visibleCompIds.length ? `<button type="button" class="btn btn-ghost btn-sm" data-act="toggle-all">${allCollapsed ? 'Déplier tout' : 'Replier tout'}</button>` : ''}
-        ${!presco && nv && totalEvalTargets === 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-act="seed-evals" title="Pré-coche une base indicative des compétences évaluées aux 3 étapes (modifiable)">${icon('bulletinFilled', 'ico ico-xs')}Pré-cocher le bulletin</button>` : ''}
-        <button type="button" class="btn btn-ghost btn-sm" data-act="print">${icon('print', 'ico ico-sm')}Imprimer</button>
+        ${mode === 'tracking' ? trackingControls : ''}
+        <button type="button" class="btn btn-ghost btn-sm" data-act="print" title="${mode === 'planner' ? 'Imprimer la planification globale (1–2 pages paysage)' : 'Imprimer le suivi PDA détaillé'}">${icon('print', 'ico ico-sm')}${mode === 'planner' ? 'Imprimer le plan' : 'Imprimer'}</button>
       </div>
     </div>
-    <div class="term-cards">${termCardsHtml(ctx, { data })}</div>
-    <details class="annual-legend">
-      <summary class="annual-legend-summary">
-        <span><strong>Couverture :</strong></span>
-        <span class="status is-readonly st-a_voir">À voir</span>
-        <span class="status is-readonly st-planifie">Planifié</span>
-        <span class="status is-readonly st-vu">Vu</span>
-        <span class="status is-readonly st-reinvesti">Réinvesti</span>
-        <span class="legend-item">${icon('target', 'ico ico-xs')} Objectif d’étape (enseigné)</span>
-        <span class="legend-item">${icon('bulletinFilled', 'ico ico-xs')} ${presco ? 'Portrait (observé)' : 'Bulletin (évalué)'}</span>
-        <span style="margin-left:auto;color:var(--brand-fg);font-weight:600">Repères MEQ ▾</span>
-      </summary>
-      <div class="annual-legend-extra">
-        <span><strong>Repères MEQ :</strong> ${Object.entries(cat.legend).map(([k, g]) => `<span class="prog-${esc(k)}">${esc(g.symbole)}</span> ${esc(g.label)}`).join(' · ')}</span>
-        ${!presco ? '<span class="legend-item"><span class="essential" style="margin:0"></span> Apprentissage à prioriser</span>' : ''}
-      </div>
-    </details>
-    ${nv ? annualTablesHtml(ctx, { subjectId: sel, filter, data }) : '<div class="notice">Choisissez un niveau dans Paramètres › Profil pour afficher les notions.</div>'}`;
+    ${bodyHtml}`;
+
+  if (mode === 'planner' && nv) bindAnnualPlanner(ctx, el, data);
 
   el.onchange = (e) => {
     if (e.target.matches('[data-subject]')) ctx.setUI({ annualSubject: e.target.value });
     if (e.target.matches('[data-ctx-niveau]')) ctx.setUI({ niveauId: e.target.value });
   };
   el.onclick = (e) => {
+    const mBtn = e.target.closest('[data-annual-mode]');
+    if (mBtn) { ctx.setUI({ annualMode: mBtn.dataset.annualMode }); return; }
+    const ps = e.target.closest('[data-plan-subj]');
+    if (ps) { ctx.setUI({ annualSubject: ps.dataset.planSubj }); return; }
+    const mob = e.target.closest('[data-mobile-term]');
+    if (mob) { ctx.setUI({ annualMobileTerm: Number(mob.dataset.mobileTerm) }); return; }
+    if (e.target.closest('[data-toggle-picker]')) {
+      const allN = scopeNotions(data.subjects, nv);
+      const curOpen = ctx.ui.annualPickerOpen ?? (allN.filter((n) => data.allTargets.has(n.id)).length === 0);
+      ctx.setUI({ annualPickerOpen: !curOpen });
+      return;
+    }
+    if (e.target.closest('[data-picker-prio]')) {
+      ctx.setUI({ annualPickerOpen: true, annualPickerFilter: 'prio', annualSubject: '' });
+      return;
+    }
+    if (e.target.closest('[data-toggle-hide-seen]')) {
+      ctx.setUI({ annualHideSeen: !ctx.ui.annualHideSeen });
+      return;
+    }
+    const pf = e.target.closest('[data-picker-filter]');
+    if (pf) { ctx.setUI({ annualPickerFilter: pf.dataset.pickerFilter }); return; }
+    const pt = e.target.closest('[data-plan-toggle]');
+    if (pt) {
+      const nid = pt.dataset.planToggle;
+      const ti = Number(pt.dataset.term);
+      const on = data.targetSets[ti].has(nid);
+      setNotionInTerm(ctx, ti, nid, !on);
+      return;
+    }
+    const mn = e.target.closest('[data-move-next]');
+    if (mn) {
+      const from = Number(mn.dataset.fromTerm);
+      if (from < 2) moveNotionBetweenTerms(ctx, mn.dataset.moveNext, from, from + 1);
+      return;
+    }
+    const pn = e.target.closest('[data-plan-notion]');
+    if (pn) {
+      const n = cat.notionById.get(pn.dataset.planNotion);
+      if (n) planLessonFromAnnual(ctx, { catalogId: n.matiereId, notionIds: [n.id], termIndex: Number(pn.dataset.fromTerm) });
+      return;
+    }
+    const bc = e.target.closest('[data-bulk-cat]');
+    if (bc) {
+      const ids = bc.dataset.bulkCat.split(' ').filter(Boolean);
+      bulkAssignNotions(ctx, ids, Number(bc.dataset.term));
+      return;
+    }
+    const at = e.target.closest('[data-add-theme]');
+    if (at) { openThemeDialog(ctx, { termIndex: Number(at.dataset.addTheme) }); return; }
+    const et = e.target.closest('[data-edit-theme]');
+    if (et) { openThemeDialog(ctx, { themeId: et.dataset.editTheme }); return; }
+    const st = e.target.closest('[data-shift-theme]');
+    if (st) { shiftThemeToTerm(ctx, st.dataset.shiftTheme, Number(st.dataset.toTerm)); return; }
+    const ete = e.target.closest('[data-edit-term-evals]');
+    if (ete) { openTermEvalsPicker(ctx, Number(ete.dataset.editTermEvals)); return; }
+
     const f = e.target.closest('[data-filter]');
     if (f) { ctx.setUI({ annualFilter: f.dataset.filter }); return; }
     const nl = e.target.closest('[data-notion-lessons]');
-    if (nl) { openNotionLessonsDialog(ctx, nl.dataset.notionLessons); return; }
+    if (nl) {
+      const ti = nl.dataset.fromTerm != null ? Number(nl.dataset.fromTerm) : -1;
+      openNotionLessonsDialog(ctx, nl.dataset.notionLessons, ti);
+      return;
+    }
     const ce = e.target.closest('[data-comp-evals]');
     if (ce) { openCompetenceEvalsDialog(ctx, ce.dataset.compEvals, Number(ce.dataset.term)); return; }
     const tc = e.target.closest('[data-toggle-collapse]');
@@ -493,16 +583,27 @@ export function renderAnnual(ctx, el) {
   };
 }
 
-export function printAnnual(ctx) {
+export function annualPrintPayload(ctx) {
   const doc = ctx.doc();
   const nv = ctx.ui.niveauId;
   const sel = ctx.ui.annualSubject || '';
   const data = computeAnnualData(ctx, sel);
+  if (ctx.ui.annualMode !== 'tracking' && nv) {
+    return { mode: 'week', html: printAnnualOverviewHtml(ctx, data) };
+  }
   const group = doc.groups.find((g) => g.id === ctx.ui.groupId);
-  printHtml('annual', `<section class="print-annual"><h1>Planification annuelle ${esc(doc.year.libelle)}</h1>
+  return {
+    mode: 'annual',
+    html: `<section class="print-annual"><h1>Planification annuelle ${esc(doc.year.libelle)}</h1>
     <p class="print-date">${esc([group?.nom, nv && niveauName(ctx.cat, nv)].filter(Boolean).join(' · '))}</p>
     <div class="term-cards">${termCardsHtml(ctx, { print: true, data })}</div>
-    ${nv ? annualTablesHtml(ctx, { print: true, subjectId: sel, filter: ctx.ui.annualFilter || 'all', data }) : ''}</section>`);
+    ${nv ? annualTablesHtml(ctx, { print: true, subjectId: sel, filter: ctx.ui.annualFilter || 'all', data }) : ''}</section>`,
+  };
+}
+
+export function printAnnual(ctx) {
+  const { mode, html } = annualPrintPayload(ctx);
+  printHtml(mode, html);
 }
 
 export async function openTermReport(ctx, termIndex) {

@@ -282,31 +282,49 @@ export function bindGrid(ctx, el) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLessonDialog(ctx, card.dataset.lesson); }
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); lessonMenu(ctx, card.querySelector('[data-menu]'), card.dataset.lesson); }
   };
+  let draggedLessonId = '';
+  const clearDropMarks = () => {
+    el.querySelectorAll('.drop-over, .drop-swap').forEach((c) => c.classList.remove('drop-over', 'drop-swap'));
+  };
   el.ondragstart = (e) => {
     const card = e.target.closest('[data-lesson]');
     if (!card) return;
-    e.dataTransfer.setData('text/plain', `lesson:${card.dataset.lesson}`);
+    draggedLessonId = card.dataset.lesson;
+    e.dataTransfer.setData('text/plain', `lesson:${draggedLessonId}`);
     e.dataTransfer.effectAllowed = 'copyMove';
     requestAnimationFrame(() => card.classList.add('dragging'));
   };
-  el.ondragend = (e) => e.target.closest?.('[data-lesson]')?.classList.remove('dragging');
+  el.ondragend = (e) => {
+    draggedLessonId = '';
+    e.target.closest?.('[data-lesson]')?.classList.remove('dragging');
+    clearDropMarks();
+  };
   el.ondragover = (e) => {
     const cell = e.target.closest('.cell[data-date]');
     if (!cell || cellBlocked(ctx.doc(), cell.dataset.date, cell.dataset.slot)) return;
+    const hoveredCard = cell.querySelector('[data-lesson]');
+    const isSelf = hoveredCard && hoveredCard.dataset.lesson === draggedLessonId;
+    const isCopy = e.ctrlKey || e.altKey;
+    if (isSelf && !isCopy) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = e.ctrlKey || e.altKey ? 'copy' : 'move';
-    el.querySelectorAll('.drop-over').forEach((c) => c !== cell && c.classList.remove('drop-over'));
+    e.dataTransfer.dropEffect = isCopy ? 'copy' : 'move';
+    el.querySelectorAll('.drop-over, .drop-swap').forEach((c) => {
+      if (c !== cell) c.classList.remove('drop-over', 'drop-swap');
+    });
     cell.classList.add('drop-over');
+    const canSwap = Boolean(draggedLessonId && hoveredCard && !isSelf && !isCopy && !hoveredCard.classList.contains('is-locked'));
+    cell.classList.toggle('drop-swap', canSwap);
   };
   el.ondragleave = (e) => {
     const cell = e.target.closest('.cell');
-    if (cell && !cell.contains(e.relatedTarget)) cell.classList.remove('drop-over');
+    if (cell && !cell.contains(e.relatedTarget)) cell.classList.remove('drop-over', 'drop-swap');
   };
   el.ondrop = (e) => {
     const cell = e.target.closest('.cell[data-date]');
     if (!cell) return;
     e.preventDefault();
-    cell.classList.remove('drop-over');
+    clearDropMarks();
+    draggedLessonId = '';
     const data = e.dataTransfer.getData('text/plain');
     const { date, slot } = cell.dataset;
     if (data.startsWith('lesson:')) {
