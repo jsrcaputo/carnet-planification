@@ -1,4 +1,5 @@
 import { isValidISO, isValidTime, addYears, lessonCells, weekday } from './calendar.js';
+import { resolveCompetenceId } from './catalog.js';
 import { uid } from './util.js';
 
 export const STORAGE_KEY = 'maplanif.v1';
@@ -8,21 +9,51 @@ export const MIN_PERIODS = 2;
 export const MAX_PERIODS = 8;
 
 export const DEFAULT_TAGS = [
-  { id: 'evaluation', label: 'Évaluation', couleur: '#dc2626' },
-  { id: 'magistral', label: 'Magistral', couleur: '#2563eb' },
-  { id: 'sous_groupes', label: 'Sous-groupes', couleur: '#d97706' },
-  { id: 'ateliers', label: 'Ateliers', couleur: '#059669' },
+  { id: 'evaluation', label: 'Évaluation (bulletin)', couleur: '#dc2626' },
+  { id: 'formatif', label: 'Observation / Formatif', couleur: '#0284c7' },
+  { id: 'magistral', label: 'Enseignement explicite', couleur: '#2563eb' },
+  { id: 'sae', label: 'SAÉ / Projet', couleur: '#7c3aed' },
+  { id: 'sous_groupes', label: 'Sous-groupes / Différenciation', couleur: '#d97706' },
+  { id: 'ateliers', label: 'Ateliers / Centres', couleur: '#059669' },
 ];
 export const EVAL_TAG = 'evaluation';
 
-export const SUBSTITUTION_TEMPLATE = [
-  'Local : [n° du local] · Collègue-ressource : [local voisin]',
-  'Accueil & routines : [ex. lecture silencieuse 10 min, prise des présences au secrétariat]',
-  'Surveillances : [ex. récréation du mardi matin, corridor dîner — voir horaire affiché]',
-  'Documents sur le bureau : plan de classe, liste des allergies et procédures d’urgence.',
-  'Déplacements / spécialistes : [ex. conduire le groupe en musique / arts au local indiqué]',
-  'Plan B (si une activité se termine tôt) : [ex. lecture autonome, bac de défis math, dessin libre]',
-].join('\n');
+const SUB_TEMPLATES = {
+  titulaire: [
+    'Local : [n° du local] · Collègue-ressource : [local voisin]',
+    'Accueil & routines : [ex. lecture silencieuse 10 min, prise des présences au secrétariat]',
+    'Gestion de classe : [ex. signal de retour au calme, système d’émulation de groupe]',
+    'Surveillances : [ex. récréation du mardi matin, corridor dîner — voir horaire affiché]',
+    'Documents sur le bureau : plan de classe, liste des allergies et procédures d’urgence.',
+    'Déplacements / spécialistes : [ex. conduire le groupe en anglais / musique au local indiqué]',
+    'Départs / Transport / SDG : [emplacement de la liste papier autobus / marcheurs / service de garde — aucune donnée nominative ici]',
+    'Plan B (si une activité se termine tôt) : [ex. lecture autonome, plan de travail, bac de défis math]',
+  ].join('\n'),
+  prescolaire: [
+    'Local : [n° du local] · Collègue / TES-intervenante : [local voisin / horaire]',
+    'Accueil, vestiaire & habillage : [routines d’arrivée, casiers, bottes/manteaux]',
+    'Routines de jeu libre & rangement : [signal sonore de rangement, règles des coins de jeu]',
+    'Collation, hygiène & détente : [heures de collation, lavage des mains, coin détente/albums]',
+    'Documents sur le bureau : plan de classe, liste des allergies et procédures d’urgence.',
+    'Départs / Transport / Service de garde (SDG) : [emplacement de la liste papier et point de rencontre de sortie]',
+    'Plan B : [albums jeunesse sur le bureau, comptines, pâte à modeler / dessin libre]',
+  ].join('\n'),
+  specialiste: [
+    'Local spécialisé / Chariot : [n° du local ou emplacement du chariot et des clés]',
+    'Transition entre les groupes : [où récupérer et reconduire les groupes, signal de début/fin]',
+    'Gestion de classe & rangement : [signal de retour au calme, consignes de rangement du matériel]',
+    'Documents disponibles : horaires des groupes, listes d’allergies et procédures d’urgence (au bureau).',
+    'Plan B (si une activité se termine tôt) : [activité courte réutilisable avec tous les groupes]',
+  ].join('\n'),
+};
+
+export function substitutionTemplateFor(roleId = 'titulaire') {
+  if (roleId === 'prescolaire') return SUB_TEMPLATES.prescolaire;
+  if (roleId && roleId.startsWith('specialiste')) return SUB_TEMPLATES.specialiste;
+  return SUB_TEMPLATES.titulaire;
+}
+
+export const SUBSTITUTION_TEMPLATE = SUB_TEMPLATES.titulaire;
 
 export function defaultPeriods() {
   return [
@@ -32,7 +63,8 @@ export function defaultPeriods() {
     { id: 'p3', type: 'periode', debut: '10:20', fin: '11:20', locked: false },
     { id: 'd1', type: 'diner', debut: '11:20', fin: '12:40', locked: true },
     { id: 'p4', type: 'periode', debut: '12:40', fin: '13:40', locked: false },
-    { id: 'p5', type: 'periode', debut: '13:40', fin: '14:40', locked: false },
+    { id: 'r2', type: 'recreation', debut: '13:40', fin: '14:00', locked: true },
+    { id: 'p5', type: 'periode', debut: '14:00', fin: '15:00', locked: false },
   ];
 }
 
@@ -73,6 +105,7 @@ export function defaultDoc(cat, today, roleId = 'titulaire') {
     prepDone: [],
     prepCustom: {},
     weekMemos: {},
+    weekMemoInSub: {},
     dayNotes: {},
     substitutionBlock: '',
     lessons: [],
@@ -83,6 +116,7 @@ const str = (v, d = '') => (typeof v === 'string' ? v : v == null ? d : String(v
 const strArr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const strMap = (v) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, val]) => isValidISO(k) && typeof val === 'string' && val.trim()).map(([k, val]) => [k, val])) : {});
+const boolMap = (v) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, val]) => isValidISO(k) && val === true).map(([k]) => [k, true])) : {});
 
 export function normalizeLesson(raw = {}) {
   return {
@@ -150,6 +184,8 @@ export function normalizeDoc(raw, cat) {
     if (clean.length) prepCustom[wk] = clean;
   }
 
+  const resolveCompList = (arr) => [...new Set(strArr(arr).map((id) => resolveCompetenceId(cat, id)))];
+
   const doc = {
     schemaVersion: SCHEMA_VERSION,
     catalogVersion: cat.version,
@@ -210,7 +246,7 @@ export function normalizeDoc(raw, cat) {
           groupId: str(t.groupId),
           niveauId: str(t.niveauId),
           notionIds: strArr(t.notionIds),
-          evalCompetenceIds: strArr(t.evalCompetenceIds),
+          evalCompetenceIds: resolveCompList(t.evalCompetenceIds),
         }))
       : [],
     ideas: Array.isArray(raw.ideas)
@@ -219,9 +255,16 @@ export function normalizeDoc(raw, cat) {
     prepDone: [...new Set(strArr(raw.prepDone))],
     prepCustom,
     weekMemos: strMap(raw.weekMemos),
+    weekMemoInSub: boolMap(raw.weekMemoInSub),
     dayNotes: strMap(raw.dayNotes),
     substitutionBlock: str(raw.substitutionBlock),
-    lessons: Array.isArray(raw.lessons) ? raw.lessons.filter(isObj).map(normalizeLesson) : [],
+    lessons: Array.isArray(raw.lessons)
+      ? raw.lessons.filter(isObj).map((l) => {
+          const nl = normalizeLesson(l);
+          nl.competenceIds = resolveCompList(nl.competenceIds);
+          return nl;
+        })
+      : [],
   };
 
   errors.push(...validateYear(doc.year));
@@ -321,6 +364,7 @@ export function cloneForNewYear(doc) {
     prepDone: [],
     prepCustom: {},
     weekMemos: {},
+    weekMemoInSub: {},
     dayNotes: {},
     lessons: [],
   };

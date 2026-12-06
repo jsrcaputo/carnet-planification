@@ -1,6 +1,6 @@
 {
   "meta": {
-    "version": "1.2.0",
+    "version": "1.3.0",
     "source": "PFEQ, Progressions des apprentissages (PDA), Programme-cycle de l'éducation préscolaire, CCQ, Cadres d'évaluation et Apprentissages à prioriser (MEQ)",
     "description": "Banque pédagogique globale filtrable par rôle, cycle et niveau, incluant les repères de progression officiels du MEQ (en développement, attendu en fin d'année, réinvesti).",
     "statutsPlanif": [
@@ -25,6 +25,38 @@
         "label": "Réinvesti",
         "couleur": "#64748b"
       }
+    },
+    "ponderationEtapes": {
+      "e1": 20,
+      "e2": 20,
+      "e3": 60
+    },
+    "grilleMatieresIndicative": {
+      "c1": {
+        "francais": 9,
+        "mathematique": 7,
+        "als": 1,
+        "arts_plastiques": 2,
+        "ccq": 1
+      },
+      "c2": {
+        "francais": 7,
+        "mathematique": 5,
+        "als": 2,
+        "science": 1.5,
+        "univers_social": 1.5,
+        "arts_plastiques": 2,
+        "ccq": 1
+      },
+      "c3": {
+        "francais": 7,
+        "mathematique": 5,
+        "als": 2,
+        "science": 1.5,
+        "univers_social": 1.5,
+        "arts_plastiques": 2,
+        "ccq": 1
+      }
     }
   },
   "roles": [
@@ -41,7 +73,8 @@
         "presco_social",
         "presco_langagier",
         "presco_cognitif"
-      ]
+      ],
+      "modeSuivi": "prescolaire"
     },
     {
       "id": "titulaire",
@@ -173,24 +206,6 @@
       "matieresParDefaut": [
         "danse"
       ]
-    },
-    {
-      "id": "specialiste_eps",
-      "nom": "Spécialiste — Éducation physique et à la santé",
-      "niveauxDisponibles": [
-        "presco4",
-        "presco5",
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "6"
-      ],
-      "multiGroupes": true,
-      "matieresParDefaut": [
-        "eps"
-      ]
     }
   ],
   "niveaux": [
@@ -238,7 +253,7 @@
   "blocsHorsMatieres": [
     {
       "id": "periode_libre_prof",
-      "nom": "Période libre / Planification (spécialiste)",
+      "nom": "Spécialiste (classe absente) / Planification",
       "couleur": "#64748b",
       "verrouillable": true
     },
@@ -276,7 +291,7 @@
     },
     {
       "id": "recuperation",
-      "nom": "Récupération / Sous-groupes / Ortho / TES",
+      "nom": "Récupération / Sous-groupes de besoin",
       "couleur": "#f59e0b",
       "verrouillable": false
     },
@@ -302,6 +317,36 @@
       "id": "biblio_info",
       "nom": "Bibliothèque / Informatique / Tablettes",
       "couleur": "#0ea5e9",
+      "verrouillable": false
+    },
+    {
+      "id": "detente_pre",
+      "nom": "Détente / Retour au calme",
+      "couleur": "#0284c7",
+      "verrouillable": false
+    },
+    {
+      "id": "collation_transition",
+      "nom": "Collation / Vestiaire / Transition",
+      "couleur": "#64748b",
+      "verrouillable": true
+    },
+    {
+      "id": "jeu_libre",
+      "nom": "Jeu libre / Ateliers d’exploration (préscolaire)",
+      "couleur": "#7c3aed",
+      "verrouillable": false
+    },
+    {
+      "id": "lecture_quotidienne",
+      "nom": "Lecture quotidienne / 5 au quotidien",
+      "couleur": "#2563eb",
+      "verrouillable": false
+    },
+    {
+      "id": "plan_travail",
+      "nom": "Plan de travail / Étude / Autonomie",
+      "couleur": "#0d9488",
       "verrouillable": false
     },
     {
@@ -364,7 +409,7 @@
             {
               "id": "pre_phy_3",
               "titre": "Schéma corporel et latéralité",
-              "categorie": "Corps, espace et temps",
+              "categorie": "Motricité",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -378,7 +423,7 @@
             {
               "id": "pre_phy_4",
               "titre": "Organisation spatiale et temporelle",
-              "categorie": "Corps, espace et temps",
+              "categorie": "Motricité",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -392,7 +437,7 @@
             {
               "id": "pre_phy_5",
               "titre": "Saines habitudes de vie (alimentation, hygiène, détente, sécurité)",
-              "categorie": "Santé et vie active",
+              "categorie": "Saines habitudes de vie",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -401,12 +446,12 @@
                 "presco4": "dev",
                 "presco5": "acquis"
               },
-              "essentiel": false
+              "essentiel": true
             },
             {
               "id": "pre_phy_6",
               "titre": "Jeu actif, activités physiques extérieures et plaisir de bouger",
-              "categorie": "Santé et vie active",
+              "categorie": "Saines habitudes de vie",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -451,7 +496,7 @@
             {
               "id": "pre_aff_4",
               "titre": "Développer sa confiance en soi et réagir avec assurance",
-              "categorie": "Connaissance de soi",
+              "categorie": "Sentiment de confiance en soi",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -460,12 +505,12 @@
                 "presco4": "dev",
                 "presco5": "acquis"
               },
-              "essentiel": false
+              "essentiel": true
             },
             {
               "id": "pre_aff_2",
               "titre": "Exprimer et réguler ses émotions",
-              "categorie": "Émotions",
+              "categorie": "Connaissance de soi",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -479,7 +524,7 @@
             {
               "id": "pre_aff_3",
               "titre": "Expérimenter son autonomie au quotidien",
-              "categorie": "Autonomie",
+              "categorie": "Sentiment de confiance en soi",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -510,7 +555,7 @@
             {
               "id": "pre_soc_1",
               "titre": "Participer à la vie de groupe et collaborer",
-              "categorie": "Vie de groupe",
+              "categorie": "Appartenance au groupe",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -524,7 +569,7 @@
             {
               "id": "pre_soc_2",
               "titre": "Intégrer les règles de vie et réguler son comportement",
-              "categorie": "Vie de groupe",
+              "categorie": "Appartenance au groupe",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -538,7 +583,7 @@
             {
               "id": "pre_soc_3",
               "titre": "Créer des liens et démontrer de l'ouverture aux autres",
-              "categorie": "Relations et conflits",
+              "categorie": "Habiletés sociales",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -547,12 +592,12 @@
                 "presco4": "dev",
                 "presco5": "acquis"
               },
-              "essentiel": false
+              "essentiel": true
             },
             {
               "id": "pre_soc_4",
               "titre": "Résoudre des différends pacifiquement",
-              "categorie": "Relations et conflits",
+              "categorie": "Habiletés sociales",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -595,9 +640,23 @@
               "essentiel": true
             },
             {
+              "id": "pre_lan_6",
+              "titre": "Lecture interactive et compréhension d’histoires (albums jeunesse)",
+              "categorie": "Langage écrit",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "essentiel": true,
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              }
+            },
+            {
               "id": "pre_lan_2",
               "titre": "Conscience phonologique (rimes, syllabes, sons)",
-              "categorie": "Sons et lettres",
+              "categorie": "Langage écrit",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -611,7 +670,7 @@
             {
               "id": "pre_lan_4",
               "titre": "Connaissance du nom et du son de la plupart des lettres",
-              "categorie": "Sons et lettres",
+              "categorie": "Langage écrit",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -625,7 +684,7 @@
             {
               "id": "pre_lan_3",
               "titre": "Éveil à l'écrit et conventions de la lecture",
-              "categorie": "Éveil à l’écrit",
+              "categorie": "Langage écrit",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -639,7 +698,7 @@
             {
               "id": "pre_lan_5",
               "titre": "Écriture émergente (prénom, tentatives d'écriture)",
-              "categorie": "Éveil à l’écrit",
+              "categorie": "Langage écrit",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -669,8 +728,8 @@
           "notions": [
             {
               "id": "pre_cog_1",
-              "titre": "Éveil aux mathématiques (dénombrement, formes, suites, mesure)",
-              "categorie": "Mathématiques et sciences",
+              "titre": "Sens du nombre et dénombrement",
+              "categorie": "Pensée — mathématique",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -682,9 +741,23 @@
               "essentiel": true
             },
             {
+              "id": "pre_cog_5",
+              "titre": "Espace, formes, suites logiques et mesure",
+              "categorie": "Pensée — mathématique",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "essentiel": true,
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              }
+            },
+            {
               "id": "pre_cog_2",
               "titre": "Éveil aux sciences et à l'univers social (observer, questionner)",
-              "categorie": "Mathématiques et sciences",
+              "categorie": "Pensée — sciences, univers social et arts",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -693,12 +766,12 @@
                 "presco4": "dev",
                 "presco5": "acquis"
               },
-              "essentiel": false
+              "essentiel": true
             },
             {
               "id": "pre_cog_3",
               "titre": "Éveil aux arts et imagination",
-              "categorie": "Arts et imaginaire",
+              "categorie": "Jeu symbolique et imagination",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -707,12 +780,26 @@
                 "presco4": "dev",
                 "presco5": "acquis"
               },
-              "essentiel": false
+              "essentiel": true
+            },
+            {
+              "id": "pre_cog_6",
+              "titre": "Jeu symbolique, exploration libre et créativité",
+              "categorie": "Jeu symbolique et imagination",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "essentiel": true,
+              "progression": {
+                "presco4": "dev",
+                "presco5": "acquis"
+              }
             },
             {
               "id": "pre_cog_4",
               "titre": "Stratégies et fonctions exécutives (planifier, expérimenter, raconter)",
-              "categorie": "Stratégies",
+              "categorie": "Stratégies et fonctions exécutives",
               "niveaux": [
                 "presco4",
                 "presco5"
@@ -753,8 +840,8 @@
                 "2"
               ],
               "progression": {
-                "1": "acquis",
-                "2": "reinvesti"
+                "1": "dev",
+                "2": "acquis"
               },
               "essentiel": true
             },
@@ -772,7 +859,12 @@
                 "2": "acquis",
                 "3": "reinvesti"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Syllabes simples et mots fréquents",
+                "2": "Graphèmes complexes, lecture fluide",
+                "3": "Fluidité et expression sur textes variés"
+              }
             },
             {
               "id": "fra_l_3",
@@ -836,7 +928,14 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "2": "Indices explicites proches",
+                "3": "Inférences causales simples",
+                "4": "Sentiments, intentions, implicite",
+                "5": "Implicite complexe et repères culturels",
+                "6": "Interprétation nuancée et justification"
+              }
             },
             {
               "id": "fra_l_6",
@@ -888,7 +987,7 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             },
             {
               "id": "fra_l_9",
@@ -910,9 +1009,21 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c1": 50,
+              "c2": 40,
+              "c3": 40
+            },
+            "epreuveMEQ": [
+              "4",
+              "6"
+            ]
+          }
         },
         {
           "id": "fra_ecrire",
@@ -1026,7 +1137,7 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             },
             {
               "id": "fra_e_6",
@@ -1044,7 +1155,7 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": false
+              "essentiel": true
             },
             {
               "id": "fra_e_7",
@@ -1066,7 +1177,19 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c1": 30,
+              "c2": 40,
+              "c3": 40
+            },
+            "epreuveMEQ": [
+              "4",
+              "6"
+            ]
+          }
         },
         {
           "id": "fra_langue",
@@ -1108,7 +1231,7 @@
                 "5": "reinvesti",
                 "6": "reinvesti"
               },
-              "essentiel": true
+              "essentiel": false
             },
             {
               "id": "fra_g_12",
@@ -1130,7 +1253,15 @@
                 "5": "reinvesti",
                 "6": "reinvesti"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Point, majuscule",
+                "2": "? et !",
+                "3": "Virgule d’énumération",
+                "4": "Virgule du CP en tête, dialogue",
+                "5": "Deux-points, guillemets",
+                "6": "Ponctuation complète en rédaction"
+              }
             },
             {
               "id": "fra_g_1",
@@ -1152,7 +1283,15 @@
                 "5": "reinvesti",
                 "6": "reinvesti"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Nom, déterminant",
+                "2": "+ Adjectif, verbe",
+                "3": "+ Pronom de conjugaison",
+                "4": "+ Pronom de reprise, adverbe",
+                "5": "+ Préposition, conjonction",
+                "6": "Toutes les classes variables et invariables"
+              }
             },
             {
               "id": "fra_g_2",
@@ -1174,7 +1313,15 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Dét. + nom",
+                "2": "Dét. + nom + adj. simple",
+                "3": "GN avec adjectifs usuels",
+                "4": "Plusieurs adj., féminin/pluriel",
+                "5": "GN enrichi (CDN)",
+                "6": "GN enrichi (CDN, subordonnée relative)"
+              }
             },
             {
               "id": "fra_g_14",
@@ -1216,7 +1363,14 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "2": "Sujet pronom ou GN simple",
+                "3": "Sujet placé devant le verbe",
+                "4": "Sujet complexe / GN enrichi",
+                "5": "Sujet éloigné ou multiple",
+                "6": "Sujet inversé, pronom qui, collectif"
+              }
             },
             {
               "id": "fra_g_8",
@@ -1236,13 +1390,15 @@
             },
             {
               "id": "fra_g_9",
-              "titre": "Participe passé avec avoir (CD avant) et subordonnée relative",
+              "titre": "Participe passé employé seul et expansions du GN (subordonnée relative)",
               "categorie": "Classes de mots et accords",
               "niveaux": [
+                "5",
                 "6"
               ],
               "progression": {
-                "6": "dev"
+                "5": "dev",
+                "6": "acquis"
               },
               "essentiel": false
             },
@@ -1264,7 +1420,14 @@
                 "5": "reinvesti",
                 "6": "reinvesti"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "2": "Présent (verbes fréquents)",
+                "3": "Présent, imparfait, futur simple",
+                "4": "Consolidation + verbes modèles",
+                "5": "Verbes en -cer/-ger/-eler + modèles",
+                "6": "Maîtrise des temps simples usuels"
+              }
             },
             {
               "id": "fra_g_6",
@@ -1284,7 +1447,7 @@
             },
             {
               "id": "fra_g_7",
-              "titre": "Conjugaison avancée : plus-que-parfait, repérage passé simple / subjonctif",
+              "titre": "Conjugaison : impératif, futur proche et repérage du passé simple (3e pers.)",
               "categorie": "Conjugaison",
               "niveaux": [
                 "5",
@@ -1292,13 +1455,13 @@
               ],
               "progression": {
                 "5": "dev",
-                "6": "acquis"
+                "6": "dev"
               },
               "essentiel": false
             },
             {
               "id": "fra_g_10",
-              "titre": "Orthographe d'usage (liste MEQ) et homophones courants",
+              "titre": "Orthographe d’usage (liste orthographique du MEQ)",
               "categorie": "Orthographe et lexique",
               "niveaux": [
                 "1",
@@ -1316,7 +1479,15 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Mots très fréquents",
+                "2": "Liste 1er cycle",
+                "3": "Liste 3e année",
+                "4": "Liste 4e année",
+                "5": "Liste 5e année",
+                "6": "Liste 6e année"
+              }
             },
             {
               "id": "fra_g_11",
@@ -1338,9 +1509,38 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
+            },
+            {
+              "id": "fra_g_15",
+              "titre": "Homophones grammaticaux courants (a/à, son/sont, ou/où, ces/ses…)",
+              "categorie": "Orthographe et lexique",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              },
+              "portee": {
+                "3": "a/à, ont/on, son/sont",
+                "4": "et/est, ou/où, mais/mes, ces/ses",
+                "5": "ce/se, c’est/s’est, la/là, peu/peux",
+                "6": "leur/leurs, tout/tous, prêt/près, quel/qu’elle"
+              }
             }
-          ]
+          ],
+          "estVoletConnaissances": true,
+          "rattachBulletinId": "fra_ecrire",
+          "bulletin": {
+            "evaluable": false
+          }
         },
         {
           "id": "fra_oral",
@@ -1410,7 +1610,7 @@
                 "5": "reinvesti",
                 "6": "reinvesti"
               },
-              "essentiel": true
+              "essentiel": false
             },
             {
               "id": "fra_o_3",
@@ -1430,9 +1630,20 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c1": 20,
+              "c2": 20,
+              "c3": 20
+            }
+          }
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true
+      }
     },
     {
       "id": "mathematique",
@@ -1493,16 +1704,43 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c1": 20,
+              "c2": 30,
+              "c3": 30
+            },
+            "epreuveMEQ": [
+              "6"
+            ]
+          }
         },
         {
-          "id": "mat_c2_arith",
-          "nom": "Raisonner — Arithmétique (C2)",
+          "id": "mat_c2",
+          "nom": "Raisonner à l’aide de concepts et de processus mathématiques (C2)",
+          "aliasCompetenceIds": [
+            "mat_c2_arith",
+            "mat_c2_geo",
+            "mat_c2_stat"
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c1": 80,
+              "c2": 70,
+              "c3": 70
+            },
+            "epreuveMEQ": [
+              "6"
+            ]
+          },
           "notions": [
             {
               "id": "mat_a_1",
               "titre": "Sens du nombre, valeur de position, décomposition et comparaison",
-              "categorie": "Nombres naturels",
+              "categorie": "Arithmétique — Nombres naturels",
               "niveaux": [
                 "1",
                 "2",
@@ -1519,12 +1757,20 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "< 100",
+                "2": "< 1 000",
+                "3": "< 10 000",
+                "4": "< 100 000",
+                "5": "< 1 000 000",
+                "6": "< 1 000 000 et notation exponentielle"
+              }
             },
             {
               "id": "mat_a_12",
               "titre": "Suites de nombres et régularités (trouver la règle, compléter)",
-              "categorie": "Nombres naturels",
+              "categorie": "Arithmétique — Nombres naturels",
               "niveaux": [
                 "1",
                 "2",
@@ -1541,12 +1787,12 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             },
             {
               "id": "mat_a_14",
               "titre": "Sens de l’égalité, relations entre les opérations et termes manquants",
-              "categorie": "Opérations et calcul",
+              "categorie": "Arithmétique — Opérations et calcul",
               "niveaux": [
                 "1",
                 "2",
@@ -1568,7 +1814,7 @@
             {
               "id": "mat_a_2",
               "titre": "Addition et soustraction de nombres naturels (sens et calcul)",
-              "categorie": "Opérations et calcul",
+              "categorie": "Arithmétique — Opérations et calcul",
               "niveaux": [
                 "1",
                 "2",
@@ -1585,48 +1831,74 @@
                 "5": "reinvesti",
                 "6": "reinvesti"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Nombres < 100",
+                "2": "Avec retenue/emprunt < 1 000",
+                "3": "Jusqu’à 10 000",
+                "4": "Jusqu’à 100 000",
+                "5": "Grands nombres",
+                "6": "Grands nombres et estimation"
+              }
             },
             {
               "id": "mat_a_3",
               "titre": "Multiplication (sens, tables et algorithme)",
-              "categorie": "Opérations et calcul",
+              "categorie": "Arithmétique — Opérations et calcul",
               "niveaux": [
+                "2",
                 "3",
                 "4",
                 "5",
                 "6"
               ],
               "progression": {
+                "2": "dev",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              },
+              "essentiel": true,
+              "portee": {
+                "2": "Sens (addition répétée, groupements)",
+                "3": "Tables jusqu’à 10×10, sens",
+                "4": "Algorithme (3 ch. × 1–2 ch.)",
+                "5": "Algorithme (3 ch. × 2 ch.)",
+                "6": "Réinvestissement et décimaux"
+              }
+            },
+            {
+              "id": "mat_a_4",
+              "titre": "Division (sens du partage et algorithme)",
+              "categorie": "Arithmétique — Opérations et calcul",
+              "niveaux": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "progression": {
+                "2": "dev",
                 "3": "dev",
                 "4": "acquis",
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
-            },
-            {
-              "id": "mat_a_4",
-              "titre": "Division (sens du partage et algorithme)",
-              "categorie": "Opérations et calcul",
-              "niveaux": [
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "3": "dev",
-                "4": "dev",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "2": "Partage équitable concret",
+                "3": "Sens partage/groupement, faits liés",
+                "4": "Diviseur à 1 chiffre (reste)",
+                "5": "Diviseur à 2 chiffres",
+                "6": "Algorithme + reste en décimal"
+              }
             },
             {
               "id": "mat_a_13",
               "titre": "Calcul mental, estimation et ordre de grandeur",
-              "categorie": "Opérations et calcul",
+              "categorie": "Arithmétique — Opérations et calcul",
               "niveaux": [
                 "1",
                 "2",
@@ -1648,7 +1920,7 @@
             {
               "id": "mat_a_10",
               "titre": "Divisibilité, arbre de facteurs, exposants et priorité des opérations",
-              "categorie": "Opérations et calcul",
+              "categorie": "Arithmétique — Opérations et calcul",
               "niveaux": [
                 "5",
                 "6"
@@ -1662,7 +1934,7 @@
             {
               "id": "mat_a_5",
               "titre": "Fractions : sens, représentation, équivalence et comparaison",
-              "categorie": "Fractions",
+              "categorie": "Arithmétique — Fractions",
               "niveaux": [
                 "2",
                 "3",
@@ -1677,12 +1949,19 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "2": "1/2, 1/3, 1/4 concret",
+                "3": "Représentation, comparaison",
+                "4": "Fractions équivalentes, droite num.",
+                "5": "Réduction, nombres fractionnaires",
+                "6": "Comparaison, opérations et %"
+              }
             },
             {
               "id": "mat_a_6",
               "titre": "Opérations sur les fractions (add./soust. ; mult. par naturel [6e])",
-              "categorie": "Fractions",
+              "categorie": "Arithmétique — Fractions",
               "niveaux": [
                 "5",
                 "6"
@@ -1696,7 +1975,7 @@
             {
               "id": "mat_a_7",
               "titre": "Nombres décimaux : sens, comparaison, addition et soustraction",
-              "categorie": "Décimaux, pourcentages et entiers",
+              "categorie": "Arithmétique — Décimaux, pourcentages et entiers",
               "niveaux": [
                 "4",
                 "5",
@@ -1712,7 +1991,7 @@
             {
               "id": "mat_a_8",
               "titre": "Multiplication et division de décimaux par un naturel",
-              "categorie": "Décimaux, pourcentages et entiers",
+              "categorie": "Arithmétique — Décimaux, pourcentages et entiers",
               "niveaux": [
                 "5",
                 "6"
@@ -1726,7 +2005,7 @@
             {
               "id": "mat_a_9",
               "titre": "Équivalences fraction ↔ décimal ↔ pourcentage",
-              "categorie": "Décimaux, pourcentages et entiers",
+              "categorie": "Arithmétique — Décimaux, pourcentages et entiers",
               "niveaux": [
                 "5",
                 "6"
@@ -1739,8 +2018,8 @@
             },
             {
               "id": "mat_a_11",
-              "titre": "Pourcentage d'un nombre et nombres entiers négatifs",
-              "categorie": "Décimaux, pourcentages et entiers",
+              "titre": "Pourcentage d’un nombre",
+              "categorie": "Arithmétique — Décimaux, pourcentages et entiers",
               "niveaux": [
                 "6"
               ],
@@ -1748,17 +2027,29 @@
                 "6": "acquis"
               },
               "essentiel": true
-            }
-          ]
-        },
-        {
-          "id": "mat_c2_geo",
-          "nom": "Raisonner — Géométrie et Mesure (C2)",
-          "notions": [
+            },
+            {
+              "id": "mat_a_15",
+              "titre": "Nombres entiers négatifs (sens, température, droite numérique, comparaison)",
+              "categorie": "Arithmétique — Décimaux, pourcentages et entiers",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              },
+              "portee": {
+                "5": "Sens (température, altitude), droite num.",
+                "6": "Comparaison, ordre et plan cartésien 4 quadrants"
+              }
+            },
             {
               "id": "mat_g_1",
               "titre": "Repérage dans l'espace et plan cartésien",
-              "categorie": "Espace et géométrie",
+              "categorie": "Géométrie",
               "niveaux": [
                 "1",
                 "2",
@@ -1775,12 +2066,20 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Repérage dans l’espace proche",
+                "2": "Quadrillage simple",
+                "3": "Plan cartésien (1er quadrant)",
+                "4": "Plan cartésien (1er quadrant)",
+                "5": "Plan cartésien (4 quadrants)",
+                "6": "Plan cartésien (4 quadrants)"
+              }
             },
             {
               "id": "mat_g_2",
               "titre": "Figures planes (polygones, triangles, quadrilatères) et droites",
-              "categorie": "Espace et géométrie",
+              "categorie": "Géométrie",
               "niveaux": [
                 "1",
                 "2",
@@ -1802,7 +2101,7 @@
             {
               "id": "mat_g_3",
               "titre": "Solides, polyèdres, développements et relation d'Euler",
-              "categorie": "Espace et géométrie",
+              "categorie": "Géométrie",
               "niveaux": [
                 "1",
                 "2",
@@ -1824,7 +2123,7 @@
             {
               "id": "mat_g_4",
               "titre": "Angles (classification et mesure) et frises/dallages (réflexion/translation)",
-              "categorie": "Espace et géométrie",
+              "categorie": "Géométrie",
               "niveaux": [
                 "3",
                 "4",
@@ -1842,14 +2141,16 @@
             {
               "id": "mat_g_5",
               "titre": "Cercle (rayon, diamètre, circonférence, angle au centre)",
-              "categorie": "Espace et géométrie",
+              "categorie": "Géométrie",
               "niveaux": [
+                "5",
                 "6"
               ],
               "progression": {
+                "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": false
+              "essentiel": true
             },
             {
               "id": "mat_g_6",
@@ -1871,7 +2172,15 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "1": "Unités non conv., cm",
+                "2": "cm, m, estimation",
+                "3": "mm, cm, dm, m, périmètre",
+                "4": "Conversions + km, périmètre",
+                "5": "Conversions décimales",
+                "6": "Conversions et problèmes complexes"
+              }
             },
             {
               "id": "mat_g_7",
@@ -1889,13 +2198,20 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": true,
+              "portee": {
+                "3": "Aire (carrés-unités)",
+                "4": "Aire (surface pavée) et volume",
+                "5": "Aire rectangle/triangle, volume prisme",
+                "6": "Aire, volume et relations métriques"
+              }
             },
             {
               "id": "mat_g_8",
               "titre": "Temps (durées), température, masse et capacité",
               "categorie": "Mesure",
               "niveaux": [
+                "1",
                 "2",
                 "3",
                 "4",
@@ -1903,24 +2219,27 @@
                 "6"
               ],
               "progression": {
+                "1": "dev",
                 "2": "dev",
                 "3": "dev",
                 "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
+                "5": "reinvesti",
+                "6": "reinvesti"
               },
-              "essentiel": true
-            }
-          ]
-        },
-        {
-          "id": "mat_c2_stat",
-          "nom": "Raisonner — Statistique, Probabilité & Communiquer (C2 / C3)",
-          "notions": [
+              "essentiel": true,
+              "portee": {
+                "1": "Repères temps (jour, semaine, heure pile)",
+                "2": "Heure, demi-heure, durée simple",
+                "3": "Heure à la minute, durées, température",
+                "4": "Durées, g/kg, mL/L",
+                "5": "Conversions de mesure et durées",
+                "6": "Problèmes multi-mesures"
+              }
+            },
             {
               "id": "mat_s_5",
               "titre": "Enquête : formuler une question, collecter et organiser des données",
-              "categorie": "Statistique",
+              "categorie": "Statistique et probabilité",
               "niveaux": [
                 "1",
                 "2",
@@ -1937,12 +2256,12 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             },
             {
               "id": "mat_s_1",
               "titre": "Tableaux et diagrammes (bandes, pictogrammes, ligne brisée)",
-              "categorie": "Statistique",
+              "categorie": "Statistique et probabilité",
               "niveaux": [
                 "1",
                 "2",
@@ -1964,7 +2283,7 @@
             {
               "id": "mat_s_2",
               "titre": "Diagramme circulaire et moyenne arithmétique",
-              "categorie": "Statistique",
+              "categorie": "Statistique et probabilité",
               "niveaux": [
                 "5",
                 "6"
@@ -1978,7 +2297,7 @@
             {
               "id": "mat_s_3",
               "titre": "Probabilités (expériences aléatoires, dénombrement, prédictions)",
-              "categorie": "Probabilité",
+              "categorie": "Statistique et probabilité",
               "niveaux": [
                 "1",
                 "2",
@@ -2000,7 +2319,7 @@
             {
               "id": "mat_s_4",
               "titre": "Communiquer et justifier à l'aide du langage mathématique (C3)",
-              "categorie": "Communication mathématique",
+              "categorie": "Communication mathématique (C3)",
               "niveaux": [
                 "1",
                 "2",
@@ -2021,7 +2340,10 @@
             }
           ]
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true
+      }
     },
     {
       "id": "univers_social",
@@ -2076,59 +2398,101 @@
             },
             {
               "id": "us_2",
-              "titre": "Sociétés iroquoienne et algonquienne vers 1500",
-              "categorie": "Sociétés étudiées",
+              "titre": "Société iroquoienne vers 1500",
+              "categorie": "Sociétés étudiées (2e cycle)",
               "niveaux": [
                 "3",
                 "4"
               ],
-              "progression": {
-                "3": "acquis",
-                "4": "reinvesti"
-              },
-              "essentiel": true
-            },
-            {
-              "id": "us_3",
-              "titre": "Nouvelle-France vers 1645 et vers 1745",
-              "categorie": "Sociétés étudiées",
-              "niveaux": [
-                "3",
-                "4"
-              ],
+              "essentiel": true,
               "progression": {
                 "3": "dev",
                 "4": "acquis"
-              },
-              "essentiel": true
+              }
+            },
+            {
+              "id": "us_2b",
+              "titre": "Société algonquienne vers 1500",
+              "categorie": "Sociétés étudiées (2e cycle)",
+              "niveaux": [
+                "3",
+                "4"
+              ],
+              "essentiel": true,
+              "progression": {
+                "3": "dev",
+                "4": "acquis"
+              }
+            },
+            {
+              "id": "us_3",
+              "titre": "Société canadienne en Nouvelle-France vers 1645",
+              "categorie": "Sociétés étudiées (2e cycle)",
+              "niveaux": [
+                "3",
+                "4"
+              ],
+              "essentiel": true,
+              "progression": {
+                "3": "dev",
+                "4": "acquis"
+              }
+            },
+            {
+              "id": "us_3b",
+              "titre": "Société canadienne en Nouvelle-France vers 1745",
+              "categorie": "Sociétés étudiées (2e cycle)",
+              "niveaux": [
+                "3",
+                "4"
+              ],
+              "essentiel": true,
+              "progression": {
+                "3": "dev",
+                "4": "acquis"
+              }
             },
             {
               "id": "us_4",
-              "titre": "Société canadienne vers 1820 et Québec vers 1905",
-              "categorie": "Sociétés étudiées",
+              "titre": "Société canadienne vers 1820",
+              "categorie": "Sociétés étudiées (3e cycle)",
               "niveaux": [
                 "5",
                 "6"
               ],
+              "essentiel": true,
               "progression": {
-                "5": "acquis",
-                "6": "reinvesti"
-              },
-              "essentiel": true
+                "5": "dev",
+                "6": "acquis"
+              }
+            },
+            {
+              "id": "us_4b",
+              "titre": "Société québécoise vers 1905",
+              "categorie": "Sociétés étudiées (3e cycle)",
+              "niveaux": [
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
+                "5": "dev",
+                "6": "acquis"
+              }
             },
             {
               "id": "us_5",
               "titre": "Société québécoise vers 1980",
-              "categorie": "Sociétés étudiées",
+              "categorie": "Sociétés étudiées (3e cycle)",
               "niveaux": [
                 "5",
                 "6"
               ],
+              "essentiel": true,
               "progression": {
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
             },
             {
               "id": "us_9",
@@ -2148,7 +2512,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "us_c2",
@@ -2190,7 +2558,11 @@
               },
               "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "us_c3",
@@ -2212,11 +2584,19 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true
+      }
     },
     {
       "id": "science",
@@ -2233,53 +2613,136 @@
       "competences": [
         {
           "id": "sci_c1_cycle1",
-          "nom": "Explorer le monde de la science et de la technologie",
+          "nom": "Explorer le monde de la science et de la technologie (1er cycle)",
+          "bulletin": {
+            "evaluable": false
+          },
           "notions": [
             {
               "id": "sci_1_1",
-              "titre": "Observation, manipulation et questionnement sur le quotidien",
-              "categorie": "Exploration",
+              "titre": "Exploration — Univers matériel (propriétés, eau, mélanges simples)",
+              "categorie": "Exploration 1er cycle",
               "niveaux": [
                 "1",
                 "2"
               ],
+              "essentiel": true,
               "progression": {
                 "1": "dev",
                 "2": "acquis"
-              },
-              "essentiel": true
+              }
+            },
+            {
+              "id": "sci_1_2",
+              "titre": "Exploration — Univers vivant (besoins des plantes et animaux, sens)",
+              "categorie": "Exploration 1er cycle",
+              "niveaux": [
+                "1",
+                "2"
+              ],
+              "essentiel": true,
+              "progression": {
+                "1": "dev",
+                "2": "acquis"
+              }
+            },
+            {
+              "id": "sci_1_3",
+              "titre": "Exploration — Terre et espace (saisons, météo, lumière et ombres)",
+              "categorie": "Exploration 1er cycle",
+              "niveaux": [
+                "1",
+                "2"
+              ],
+              "essentiel": false,
+              "progression": {
+                "1": "dev",
+                "2": "acquis"
+              }
             }
           ]
         },
         {
           "id": "sci_demarche",
-          "nom": "Proposer des explications/solutions, utiliser des outils et communiquer",
+          "nom": "Proposer des explications ou des solutions et utiliser des outils (2e–3e cycles)",
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          },
           "notions": [
             {
               "id": "sci_2",
-              "titre": "Univers matériel (propriétés, mélanges, états, forces, énergie)",
+              "titre": "Propriétés et états de la matière (solide, liquide, gaz, densité)",
               "categorie": "Univers matériel",
               "niveaux": [
-                "1",
-                "2",
                 "3",
                 "4",
                 "5",
                 "6"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              }
+            },
+            {
+              "id": "sci_2b",
+              "titre": "Mélanges, solubilité et transformations de la matière",
+              "categorie": "Univers matériel",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
                 "3": "dev",
                 "4": "acquis",
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
+            },
+            {
+              "id": "sci_2c",
+              "titre": "Forces, mouvement, gravité et magnétisme",
+              "categorie": "Univers matériel",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
+                "3": "dev",
+                "4": "acquis",
+                "5": "dev",
+                "6": "acquis"
+              }
+            },
+            {
+              "id": "sci_2d",
+              "titre": "Électricité, lumière, son et formes d’énergie",
+              "categorie": "Univers matériel",
+              "niveaux": [
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": false,
+              "progression": {
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              }
             },
             {
               "id": "sci_8",
-              "titre": "Technologie : machines simples, mécanismes et transformation de l’énergie",
+              "titre": "Technologie : machines simples, mécanismes et conception d’objet",
               "categorie": "Univers matériel",
               "niveaux": [
                 "3",
@@ -2287,61 +2750,107 @@
                 "5",
                 "6"
               ],
+              "essentiel": false,
               "progression": {
                 "3": "dev",
                 "4": "acquis",
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
             },
             {
               "id": "sci_3",
-              "titre": "Univers vivant (besoins, adaptations, chaînes alimentaires, cycles)",
+              "titre": "Besoins, caractéristiques et classification des êtres vivants",
               "categorie": "Univers vivant",
               "niveaux": [
-                "1",
-                "2",
                 "3",
                 "4",
                 "5",
                 "6"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
+                "3": "dev",
+                "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              }
+            },
+            {
+              "id": "sci_3b",
+              "titre": "Cycles de vie, croissance et reproduction (plantes et animaux)",
+              "categorie": "Univers vivant",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
                 "3": "dev",
                 "4": "acquis",
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
+            },
+            {
+              "id": "sci_3c",
+              "titre": "Adaptations, habitats, chaînes alimentaires et photosynthèse",
+              "categorie": "Univers vivant",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
+                "3": "dev",
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              }
             },
             {
               "id": "sci_4",
-              "titre": "Terre et espace (météo, eau, sol, saisons, système solaire)",
+              "titre": "Cycle de l’eau, sols, roches et phénomènes météorologiques",
               "categorie": "Terre et espace",
               "niveaux": [
-                "1",
-                "2",
                 "3",
                 "4",
                 "5",
                 "6"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
                 "3": "dev",
                 "4": "acquis",
+                "5": "reinvesti",
+                "6": "reinvesti"
+              }
+            },
+            {
+              "id": "sci_4b",
+              "titre": "Saisons, rotation/révolution, phases de la Lune et système solaire",
+              "categorie": "Terre et espace",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": true,
+              "progression": {
+                "3": "dev",
+                "4": "dev",
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
             },
             {
               "id": "sci_5",
-              "titre": "Démarche d'investigation scientifique et conception technologique",
+              "titre": "Démarche d’investigation scientifique et conception technologique",
               "categorie": "Démarche, outils et langage",
               "niveaux": [
                 "3",
@@ -2349,61 +2858,61 @@
                 "5",
                 "6"
               ],
+              "essentiel": true,
               "progression": {
                 "3": "dev",
                 "4": "acquis",
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
             },
             {
               "id": "sci_6",
-              "titre": "Techniques et instrumentation (outils, instruments de mesure, sécurité)",
+              "titre": "Techniques et instrumentation (mesure, balance, thermomètre, sécurité)",
               "categorie": "Démarche, outils et langage",
               "niveaux": [
-                "1",
-                "2",
                 "3",
                 "4",
                 "5",
                 "6"
               ],
+              "essentiel": false,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
                 "3": "dev",
                 "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
+                "5": "reinvesti",
+                "6": "reinvesti"
+              }
             },
             {
               "id": "sci_7",
-              "titre": "Langage scientifique et technologique (terminologie, schémas, symboles)",
+              "titre": "Langage scientifique et technologique (terminologie, schémas, tableaux)",
               "categorie": "Démarche, outils et langage",
               "niveaux": [
-                "1",
-                "2",
                 "3",
                 "4",
                 "5",
                 "6"
               ],
+              "essentiel": false,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
                 "3": "dev",
                 "4": "acquis",
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
             }
           ]
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true,
+        "nonEvalueNiveaux": [
+          "1",
+          "2"
+        ]
+      }
     },
     {
       "id": "ccq",
@@ -2420,122 +2929,243 @@
       "competences": [
         {
           "id": "ccq_c1",
-          "nom": "Explorer (1er cycle) / Examiner (2e cycle) / Réfléchir de façon critique (3e cycle) sur des réalités culturelles",
+          "nom": "Explorer / Examiner / Réfléchir sur des réalités culturelles (CCQ)",
+          "nomParCycle": {
+            "c1": "Explorer des réalités culturelles",
+            "c2": "Examiner des réalités culturelles",
+            "c3": "Réfléchir de façon critique sur des réalités culturelles"
+          },
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          },
           "notions": [
             {
               "id": "ccq_1",
-              "titre": "Conscience de soi et construction identitaire (incluant ES)",
-              "categorie": "Identité et relations",
+              "titre": "Relations entre humains : famille, amitié, entraide et respect",
+              "categorie": "Thèmes culturels prescrits",
               "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
+                "1"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
+                "1": "acquis"
+              }
+            },
+            {
+              "id": "ccq_1b",
+              "titre": "Groupes et milieux d’appartenance (classe, école, communauté)",
+              "categorie": "Thèmes culturels prescrits",
+              "niveaux": [
+                "1"
+              ],
+              "essentiel": false,
+              "progression": {
+                "1": "acquis"
+              }
+            },
+            {
+              "id": "ccq_es_1",
+              "titre": "ÉS obligatoire (1re) : Vie affective, règles de sécurité et prévention de l’agression sexuelle",
+              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "niveaux": [
+                "1"
+              ],
+              "essentiel": true,
+              "obligatoireES": true,
+              "progression": {
+                "1": "acquis"
+              }
             },
             {
               "id": "ccq_2",
-              "titre": "Relations entre humains, civilité et vivre-ensemble (incluant ES)",
-              "categorie": "Identité et relations",
+              "titre": "Caractéristiques personnelles, émotions et relations harmonieuses",
+              "categorie": "Thèmes culturels prescrits",
               "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
+                "2"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
+                "2": "acquis"
+              }
+            },
+            {
+              "id": "ccq_2b",
+              "titre": "Besoins des êtres vivants, environnement et responsabilités",
+              "categorie": "Thèmes culturels prescrits",
+              "niveaux": [
+                "2"
+              ],
+              "essentiel": false,
+              "progression": {
+                "2": "acquis"
+              }
+            },
+            {
+              "id": "ccq_es_2",
+              "titre": "ÉS obligatoire (2e) : Grossesse et naissance, stéréotypes sexuels et prévention de l’agression sexuelle",
+              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "niveaux": [
+                "2"
+              ],
+              "essentiel": true,
+              "obligatoireES": true,
+              "progression": {
+                "2": "acquis"
+              }
             },
             {
               "id": "ccq_3",
-              "titre": "Quête de sens, repères culturels et diversité au Québec",
-              "categorie": "Culture, environnement et numérique",
+              "titre": "Relations interpersonnelles, gestion de conflits et civilité",
+              "categorie": "Thèmes culturels prescrits",
               "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
+                "3"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": false
+                "3": "acquis"
+              }
+            },
+            {
+              "id": "ccq_3b",
+              "titre": "Vie en société, règles collectives et premiers repères sur les médias",
+              "categorie": "Thèmes culturels prescrits",
+              "niveaux": [
+                "3"
+              ],
+              "essentiel": false,
+              "progression": {
+                "3": "acquis"
+              }
+            },
+            {
+              "id": "ccq_es_3",
+              "titre": "ÉS obligatoire (3e) : Croissance globale, image corporelle, rôles sexuels et prévention",
+              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "niveaux": [
+                "3"
+              ],
+              "essentiel": true,
+              "obligatoireES": true,
+              "progression": {
+                "3": "acquis"
+              }
             },
             {
               "id": "ccq_4",
-              "titre": "Relations entre humains et environnement",
-              "categorie": "Culture, environnement et numérique",
+              "titre": "Milieux de vie, diversité culturelle et Premiers Peuples du Québec",
+              "categorie": "Thèmes culturels prescrits",
               "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
+                "4"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
+                "4": "acquis"
+              }
+            },
+            {
+              "id": "ccq_4b",
+              "titre": "Influences des pairs, des médias et de la publicité",
+              "categorie": "Thèmes culturels prescrits",
+              "niveaux": [
+                "4"
+              ],
+              "essentiel": true,
+              "progression": {
+                "4": "acquis"
+              }
+            },
+            {
+              "id": "ccq_es_4",
+              "titre": "ÉS obligatoire (4e) : Changements de la puberté, relations interpersonnelles et prévention",
+              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "niveaux": [
+                "4"
+              ],
+              "essentiel": true,
+              "obligatoireES": true,
+              "progression": {
+                "4": "acquis"
+              }
             },
             {
               "id": "ccq_5",
-              "titre": "Médias, vie numérique et esprit critique",
-              "categorie": "Culture, environnement et numérique",
+              "titre": "Vivre-ensemble, droits, égalité, préjugés et diversité",
+              "categorie": "Thèmes culturels prescrits",
               "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
+                "5"
+              ],
+              "essentiel": true,
+              "progression": {
+                "5": "acquis"
+              }
+            },
+            {
+              "id": "ccq_5b",
+              "titre": "Vie numérique, hyperconnexion, citoyenneté numérique et esprit critique",
+              "categorie": "Thèmes culturels prescrits",
+              "niveaux": [
+                "5"
+              ],
+              "essentiel": true,
+              "progression": {
+                "5": "acquis"
+              }
+            },
+            {
+              "id": "ccq_es_5",
+              "titre": "ÉS obligatoire (5e) : Puberté, image corporelle et violence dans les relations",
+              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "niveaux": [
+                "5"
+              ],
+              "essentiel": true,
+              "obligatoireES": true,
+              "progression": {
+                "5": "acquis"
+              }
+            },
+            {
+              "id": "ccq_6b",
+              "titre": "Société québécoise, démocratie et enjeux environnementaux",
+              "categorie": "Thèmes culturels prescrits",
+              "niveaux": [
                 "6"
               ],
+              "essentiel": true,
               "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
+            },
+            {
+              "id": "ccq_6c",
+              "titre": "Quête de sens, valeurs, repères culturels et visions du monde",
+              "categorie": "Thèmes culturels prescrits",
+              "niveaux": [
+                "6"
+              ],
+              "essentiel": false,
+              "progression": {
+                "6": "acquis"
+              }
+            },
+            {
+              "id": "ccq_es_6",
+              "titre": "ÉS obligatoire (6e) : Puberté, éveil amoureux, consentement et violence sexuelle/en ligne",
+              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "niveaux": [
+                "6"
+              ],
+              "essentiel": true,
+              "obligatoireES": true,
+              "progression": {
+                "6": "acquis"
+              }
             },
             {
               "id": "ccq_6",
-              "titre": "Pratique du dialogue et justification d'un point de vue",
-              "categorie": "Dialogue",
+              "titre": "Pratiquer le dialogue et justifier son point de vue",
+              "categorie": "Dialogue et pensée critique",
               "niveaux": [
                 "1",
                 "2",
@@ -2544,6 +3174,7 @@
                 "5",
                 "6"
               ],
+              "essentiel": true,
               "progression": {
                 "1": "dev",
                 "2": "acquis",
@@ -2551,12 +3182,33 @@
                 "4": "acquis",
                 "5": "dev",
                 "6": "acquis"
-              },
-              "essentiel": true
+              }
+            },
+            {
+              "id": "ccq_7",
+              "titre": "S’interroger sur des enjeux éthiques et repérer des valeurs",
+              "categorie": "Dialogue et pensée critique",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "essentiel": false,
+              "progression": {
+                "3": "dev",
+                "4": "dev",
+                "5": "dev",
+                "6": "acquis"
+              }
             }
           ]
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true
+      }
     },
     {
       "id": "als",
@@ -2589,7 +3241,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "als_c2_cycle1",
@@ -2609,7 +3265,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "als_c1",
@@ -2651,7 +3311,14 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c2": 50,
+              "c3": 45
+            }
+          }
         },
         {
           "id": "als_c2",
@@ -2709,9 +3376,16 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c2": 35,
+              "c3": 35
+            }
+          }
         },
         {
           "id": "als_c3",
@@ -2751,11 +3425,21 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "ponderation": {
+              "c2": 15,
+              "c3": 20
+            }
+          }
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true
+      }
     },
     {
       "id": "arts_plastiques",
@@ -2824,7 +3508,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "ap_c2",
@@ -2852,7 +3540,11 @@
               },
               "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "ap_c3",
@@ -2878,11 +3570,20 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true,
+        "prescoEveil": true
+      }
     },
     {
       "id": "musique",
@@ -2929,7 +3630,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "mus_c2",
@@ -2981,7 +3686,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "mus_c3",
@@ -3007,11 +3716,20 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true,
+        "prescoEveil": true
+      }
     },
     {
       "id": "art_dramatique",
@@ -3058,7 +3776,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "ad_c2",
@@ -3090,7 +3812,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "ad_c3",
@@ -3116,11 +3842,20 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         }
-      ]
+      ],
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true,
+        "prescoEveil": true
+      }
     },
     {
       "id": "danse",
@@ -3167,7 +3902,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "dan_c2",
@@ -3199,7 +3938,11 @@
               },
               "essentiel": true
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         },
         {
           "id": "dan_c3",
@@ -3225,264 +3968,20 @@
                 "5": "dev",
                 "6": "acquis"
               },
-              "essentiel": true
+              "essentiel": false
             }
-          ]
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
         }
-      ]
-    },
-    {
-      "id": "eps",
-      "nom": "Éducation physique et à la santé",
-      "couleur": "#0891b2",
-      "niveaux": [
-        "presco4",
-        "presco5",
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "6"
       ],
-      "competences": [
-        {
-          "id": "eps_c1",
-          "nom": "Agir dans divers contextes de pratique d’activités physiques",
-          "notions": [
-            {
-              "id": "eps_1",
-              "titre": "Habiletés de locomotion (courir, sauter, grimper, rouler)",
-              "categorie": "Habiletés motrices",
-              "niveaux": [
-                "presco4",
-                "presco5",
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis",
-                "presco4": "dev",
-                "presco5": "dev"
-              },
-              "essentiel": true
-            },
-            {
-              "id": "eps_2",
-              "titre": "Habiletés de manipulation (lancer, attraper, frapper, dribbler)",
-              "categorie": "Habiletés motrices",
-              "niveaux": [
-                "presco4",
-                "presco5",
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis",
-                "presco4": "dev",
-                "presco5": "dev"
-              },
-              "essentiel": true
-            },
-            {
-              "id": "eps_3",
-              "titre": "Habiletés de non-locomotion (équilibre, rotation, appuis, postures)",
-              "categorie": "Habiletés motrices",
-              "niveaux": [
-                "presco4",
-                "presco5",
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis",
-                "presco4": "dev",
-                "presco5": "dev"
-              },
-              "essentiel": true
-            },
-            {
-              "id": "eps_4",
-              "titre": "Principes d’action, règles de sécurité et utilisation du matériel",
-              "categorie": "Sécurité et principes d’action",
-              "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
-            }
-          ]
-        },
-        {
-          "id": "eps_c2",
-          "nom": "Interagir dans divers contextes de pratique d’activités physiques",
-          "notions": [
-            {
-              "id": "eps_5",
-              "titre": "Coopération : communication, rôles et plan d’action en équipe",
-              "categorie": "Coopération",
-              "niveaux": [
-                "presco4",
-                "presco5",
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis",
-                "presco4": "dev",
-                "presco5": "dev"
-              },
-              "essentiel": true
-            },
-            {
-              "id": "eps_6",
-              "titre": "Opposition : stratégies d’attaque et de défense, esprit sportif",
-              "categorie": "Opposition",
-              "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
-            }
-          ]
-        },
-        {
-          "id": "eps_c3",
-          "nom": "Adopter un mode de vie sain et actif",
-          "notions": [
-            {
-              "id": "eps_7",
-              "titre": "Habitudes de vie (activité physique, alimentation, sommeil, hygiène)",
-              "categorie": "Santé et habitudes de vie",
-              "niveaux": [
-                "presco4",
-                "presco5",
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis",
-                "presco4": "dev",
-                "presco5": "dev"
-              },
-              "essentiel": true
-            },
-            {
-              "id": "eps_8",
-              "titre": "Effets de l’activité physique : fréquence cardiaque, échauffement, récupération",
-              "categorie": "Santé et habitudes de vie",
-              "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
-            },
-            {
-              "id": "eps_9",
-              "titre": "Sécurité, posture, gestion du stress et relaxation",
-              "categorie": "Santé et habitudes de vie",
-              "niveaux": [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5",
-                "6"
-              ],
-              "progression": {
-                "1": "dev",
-                "2": "acquis",
-                "3": "dev",
-                "4": "acquis",
-                "5": "dev",
-                "6": "acquis"
-              },
-              "essentiel": true
-            }
-          ]
-        }
-      ]
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true,
+        "prescoEveil": true
+      }
     }
   ]
 }

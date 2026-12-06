@@ -14,14 +14,16 @@
   #print-root, #print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
   .print-head-bar { border-top: 2pt solid #1e3a8a; padding-top: 2.5mm; margin-bottom: 3mm; }
-  #print-root h1 { font-size: 14.5pt; margin: 0 0 1.5mm; color: #0f172a; }
+  #print-root h1 { font-size: 14.5pt; margin: 0 0 1.2mm; color: #0f172a; }
   #print-root h2 { font-size: 10.5pt; margin: 0 0 1mm; color: #1e3a8a; text-transform: uppercase; letter-spacing: .04em; }
-  .print-date { margin: 0; color: #475569; font-size: 10pt; }
+  .print-date { margin: 0; color: #475569; font-size: 9.5pt; }
   .print-date::first-letter { text-transform: uppercase; }
-  .print-day-note {
+  .print-day-note, .print-mat-box {
     border: 1px solid #94a3b8; border-left: 3pt solid #1e3a8a; border-radius: 1.5mm;
-    background: #f8fafc; padding: 1.8mm 2.8mm; margin-bottom: 3mm; font-size: 9.5pt;
+    background: #f8fafc; padding: 1.8mm 2.8mm; margin-bottom: 2.8mm; font-size: 9.2pt;
   }
+  .print-mat-box { border-left-color: #0d9488; font-size: 8.8pt; }
+  .print-th-note { font-weight: 400; font-size: 7.4pt; color: #475569; margin-top: .8mm; font-style: italic; }
   .print-table { width: 100%; border-collapse: collapse; }
   .print-table thead { display: table-header-group; }
   .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 1.5mm 2mm; vertical-align: top; text-align: left; }
@@ -42,12 +44,14 @@
   .print-week .clip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: #334155; }
 
   .print-sub + .print-sub { break-before: page; page-break-before: always; }
-  .print-sub .print-fixed { border: 1px solid #cbd5e1; border-left: 2.5pt solid #475569; border-radius: 1.5mm; padding: 2mm 3mm; margin-bottom: 3.5mm; font-size: 9pt; }
+  .print-sub .print-fixed { border: 1px solid #cbd5e1; border-left: 2.5pt solid #475569; border-radius: 1.5mm; padding: 2mm 3mm; margin-bottom: 3mm; font-size: 9pt; }
   .print-sub .print-table td:first-child { width: 17mm; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .print-sub .print-table td:nth-child(2) { width: 38mm; }
-  .print-sub .print-table td:last-child { width: 38mm; }
-  .print-foot { margin-top: 4.5mm; font-weight: 700; font-size: 9.5pt; }
-  .print-lines { height: 26mm; background: repeating-linear-gradient(#fff 0 6.5mm, #cbd5e1 6.5mm 6.8mm); }
+  .print-sub .print-table td:nth-child(2) { width: 35mm; }
+  .print-sub .print-table td:nth-child(4) { width: 32mm; }
+  .print-sub .print-table .col-fait { width: 16mm; font-size: 8pt; white-space: nowrap; color: #334155; }
+  .print-foot { margin-top: 4mm; font-weight: 700; font-size: 9.2pt; }
+  .print-foot small { font-weight: 400; color: #475569; }
+  .print-lines { height: 24mm; background: repeating-linear-gradient(#fff 0 6mm, #cbd5e1 6mm 6.3mm); }
 
   .print-annual .term-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-bottom: 3.5mm; }
   .print-annual .term-card { border: 1px solid #cbd5e1; border-radius: 2mm; padding: 2mm; break-inside: avoid; }

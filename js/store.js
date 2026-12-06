@@ -8,11 +8,12 @@ export function createStore(initialDoc, storage, { onError = () => {} } = {}) {
   let demo = false;
   let realDoc = null;
   let history = [];
+  let future = [];
   const listeners = new Set();
 
   const emit = () => listeners.forEach((fn) => fn(state));
 
-  function commit(next, { undoLabel } = {}) {
+  function commit(next, { undoLabel, fromUndo = false, fromRedo = false } = {}) {
     if (!demo) {
       try {
         saveDoc(storage, next);
@@ -24,9 +25,12 @@ export function createStore(initialDoc, storage, { onError = () => {} } = {}) {
         return false;
       }
     }
-    if (undoLabel) {
-      history.push({ doc: state, label: undoLabel });
-      if (history.length > MAX_HISTORY) history.shift();
+    if (!fromUndo && !fromRedo) {
+      if (undoLabel) {
+        history.push({ doc: state, label: undoLabel });
+        if (history.length > MAX_HISTORY) history.shift();
+      }
+      future = [];
     }
     state = next;
     emit();
@@ -38,6 +42,8 @@ export function createStore(initialDoc, storage, { onError = () => {} } = {}) {
     isDemo: () => demo,
     canUndo: () => history.length > 0,
     undoLabel: () => history.at(-1)?.label || '',
+    canRedo: () => future.length > 0,
+    redoLabel: () => future.at(-1)?.label || '',
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -51,14 +57,34 @@ export function createStore(initialDoc, storage, { onError = () => {} } = {}) {
     },
     replace(doc, opts = {}) {
       const ok = commit(doc, opts);
-      if (ok && !opts.undoLabel) history = [];
+      if (ok && !opts.undoLabel) {
+        history = [];
+        future = [];
+      }
       return ok;
     },
     undo() {
       const h = history.pop();
       if (!h) return null;
-      if (commit(h.doc)) return h.label;
+      const prev = state;
+      if (commit(h.doc, { fromUndo: true })) {
+        future.push({ doc: prev, label: h.label });
+        if (future.length > MAX_HISTORY) future.shift();
+        return h.label;
+      }
       history.push(h);
+      return null;
+    },
+    redo() {
+      const f = future.pop();
+      if (!f) return null;
+      const prev = state;
+      if (commit(f.doc, { fromRedo: true })) {
+        history.push({ doc: prev, label: f.label });
+        if (history.length > MAX_HISTORY) history.shift();
+        return f.label;
+      }
+      future.push(f);
       return null;
     },
     enterDemo(demoDoc) {
@@ -66,6 +92,7 @@ export function createStore(initialDoc, storage, { onError = () => {} } = {}) {
       realDoc = state;
       demo = true;
       history = [];
+      future = [];
       state = demoDoc;
       emit();
     },
@@ -75,6 +102,7 @@ export function createStore(initialDoc, storage, { onError = () => {} } = {}) {
       state = realDoc;
       realDoc = null;
       history = [];
+      future = [];
       emit();
     },
   };

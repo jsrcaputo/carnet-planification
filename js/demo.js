@@ -31,36 +31,57 @@ export function buildDemoDoc(cat, today) {
   ];
   doc.profile.niveauIds = ['3'];
   doc.groups = [{ id: 'g1', nom: '3e année — groupe 301', niveauIds: ['3'] }];
-  doc.substitutionBlock = 'Accueil : causerie de 10 minutes au tapis.\nRetour au calme : lecture silencieuse.\nEn cas de besoin : enseignante de la classe 302 (voisine).\nLe plan de classe et la liste des allergies sont sur le bureau.';
+  doc.substitutionBlock = [
+    'Local : 301 · Collègue-ressource : classe 302 (voisine)',
+    'Accueil : causerie de 10 minutes au tapis, puis lecture silencieuse.',
+    'Gestion de classe : signal sonore (carillon) pour retour au calme.',
+    'Documents sur le bureau : plan de classe, liste des allergies et procédures d’urgence.',
+    'Départs / Transport / SDG : la liste papier autobus / marcheurs / service de garde est dans le cartable rouge sur le bureau.',
+  ].join('\n');
   doc.ideas = [
     { id: uid('idee'), titre: 'Rallye-lecture en équipes', catalogId: 'francais', notes: 'Trois stations, 15 min chacune.' },
     { id: uid('idee'), titre: 'Défi des fractions avec des pizzas en carton', catalogId: 'mathematique', notes: '' },
     { id: uid('idee'), titre: 'Sortie au parc : observation des arbres', catalogId: 'science', notes: 'Prévoir loupes.' },
   ];
-  const plan = { 1: ['francais', 'mathematique', 'francais', 'science', 'arts_plastiques'], 2: ['mathematique', 'francais', 'univers_social', 'mathematique', 'ccq'], 3: ['francais', 'mathematique', 'biblio_info', 'science', 'tampon'], 4: ['mathematique', 'francais', 'francais', 'univers_social', 'arts_plastiques'], 5: ['francais', 'mathematique', 'routine', 'ccq', 'temps_libre_eleves'] };
+  const plan = {
+    1: ['francais', 'mathematique', 'francais', 'science', 'arts_plastiques'],
+    2: ['mathematique', 'francais', 'univers_social', 'ccq', 'als'],
+    3: ['francais', 'mathematique', 'biblio_info', 'science', 'plan_travail'],
+    4: ['mathematique', 'francais', 'francais', 'univers_social', 'musique'],
+    5: ['francais', 'mathematique', 'plan_travail', 'ccq', 'tampon'],
+  };
+  const fixedNotes = {
+    '2-p5': 'Spécialiste anglais — local 204',
+    '3-p3': 'Conduire le groupe à la bibliothèque',
+    '4-p5': 'Spécialiste musique — local 108',
+  };
   const ids = doc.timetable.periods.filter((p) => p.type === 'periode').map((p) => p.id);
   for (let j = 1; j <= 5; j++) {
     ids.forEach((pid, i) => {
-      const isBiblio = j === 3 && pid === 'p3';
-      doc.timetable.template[`${j}-${pid}`] = {
+      const k = `${j}-${pid}`;
+      const note = fixedNotes[k];
+      doc.timetable.template[k] = {
         catalogId: plan[j][i],
-        locked: isBiblio,
+        locked: Boolean(note),
         groupId: 'g1',
-        ...(isBiblio ? { note: 'Conduire le groupe à la bibliothèque' } : {}),
+        ...(note ? { note } : {}),
       };
     });
   }
 
   const anchor = inYear(doc, today) ? today : doc.year.debut;
   const monday = mondayOf(anchor);
-  doc.weekMemos[monday] = 'Photocopies d’évaluation math prêtes pour jeudi. Penser aux feuilles d’autorisation pour la sortie au parc.';
+  doc.weekMemos[monday] = 'Étude : mots de la semaine 12 et tables de 3–4. Penser aux feuilles d’autorisation pour la sortie au parc.';
+  doc.weekMemoInSub[monday] = true;
   if (isSchoolDay(doc, anchor)) doc.dayNotes[anchor] = 'Récréation : surveillance cour arrière (10 h – 10 h 20).';
   applyTemplate(doc, addDays(monday, -7), addDays(monday, 11));
 
   const fra = competencesFor(cat, 'francais', ['3']);
   const mat = competencesFor(cat, 'mathematique', ['3']);
+  const us = competencesFor(cat, 'univers_social', ['3']);
   const nf = fra.flatMap((c) => c.notions);
   const nm = mat.flatMap((c) => c.notions);
+  const nu = us.flatMap((c) => c.notions);
   const enrich = (date, slotId, fields) => {
     const l = doc.lessons.find((x) => x.date === date && x.slotId === slotId);
     if (l) Object.assign(l, normalizeLesson({ ...l, ...fields }));
@@ -73,12 +94,39 @@ export function buildDemoDoc(cat, today) {
     const ma = nm[d % nm.length];
     const first = plan[weekday(date)][0] === 'francais' ? 'p1' : 'p2';
     const second = first === 'p1' ? 'p2' : 'p1';
-    enrich(date, first, { titre: fr ? fr.titre.split('(')[0].trim() : 'Lecture', notes: 'Modelage puis pratique guidée en dyades.', notionIds: fr ? [fr.id] : [], competenceIds: fr ? [fr.competenceId] : [], materiel: ['Album jeunesse', 'Cahier de lecture'], tagIds: d % 3 === 0 ? ['magistral'] : ['sous_groupes'], statut: past ? 'faite' : 'planifiee', privateNotes: 'Surveiller la compréhension de l’équipe bleue.' });
-    enrich(date, second, { titre: ma ? ma.titre.split('(')[0].trim() : 'Mathématique', notes: 'Manipulation, puis exercices au cahier.', notionIds: ma ? [ma.id] : [], competenceIds: ma ? [ma.competenceId] : [], materiel: d % 2 ? ['Blocs base 10'] : ['Réglettes', 'Feuille d’exercices'], tagIds: d === 9 ? ['evaluation'] : ['ateliers'], statut: past ? 'faite' : 'planifiee', coverageAction: d > 5 ? 'reinvesti' : 'vu' });
+    const isInter = d === 8 && nu[0];
+    enrich(date, first, {
+      titre: isInter ? 'Lecture informative — Iroquoiens vers 1500' : (fr ? fr.titre.split('(')[0].trim() : 'Lecture'),
+      linkedCatalogIds: isInter ? ['univers_social'] : [],
+      notes: 'Modelage puis pratique guidée en dyades.',
+      notionIds: isInter ? [fr.id, nu[0].id] : (fr ? [fr.id] : []),
+      competenceIds: fr ? [fr.competenceId] : [],
+      materiel: ['Album jeunesse', 'Cahier de lecture'],
+      tagIds: d === 4 ? ['formatif'] : d % 3 === 0 ? ['magistral'] : ['sous_groupes'],
+      statut: past ? 'faite' : 'planifiee',
+      privateNotes: 'Surveiller la compréhension de l’équipe bleue.',
+    });
+    enrich(date, second, {
+      titre: ma ? ma.titre.split('(')[0].trim() : 'Mathématique',
+      notes: 'Manipulation, puis exercices au cahier.',
+      notionIds: ma ? [ma.id] : [],
+      competenceIds: ma ? [ma.competenceId] : [],
+      materiel: d % 2 ? ['Blocs base 10'] : ['Réglettes', 'Feuille d’exercices'],
+      tagIds: d === 9 ? ['evaluation'] : ['ateliers'],
+      statut: past ? 'faite' : 'planifiee',
+      coverageAction: d > 5 ? 'reinvesti' : 'vu',
+    });
   }
   const term = termOf(doc, anchor);
   if (term) {
-    doc.annualTargets.push({ id: uid('obj'), termId: term.id, groupId: 'g1', niveauId: '3', notionIds: nf.slice(0, 6).map((n) => n.id), evalCompetenceIds: fra.slice(0, 2).map((c) => c.id) });
+    doc.annualTargets.push({
+      id: uid('obj'),
+      termId: term.id,
+      groupId: 'g1',
+      niveauId: '3',
+      notionIds: nf.slice(0, 6).map((n) => n.id),
+      evalCompetenceIds: ['fra_lire', 'fra_ecrire'],
+    });
   }
   return doc;
 }

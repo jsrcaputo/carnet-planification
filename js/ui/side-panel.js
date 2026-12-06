@@ -6,7 +6,40 @@ import { subjectOptions, lessonTitle } from './render.js';
 import { planIdeaDialog } from './actions.js';
 import { icon } from './icons.js';
 
+const PANEL_SECTIONS_KEY = 'maplanif.panelSections';
 const prepKey = (lessonId, item) => `${lessonId}|${item}`;
+
+function loadPanelSections() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PANEL_SECTIONS_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      return { memo: raw.memo !== false, prep: raw.prep !== false, ideas: Boolean(raw.ideas) };
+    }
+  } catch { /* ignore */ }
+  return { memo: true, prep: true, ideas: false };
+}
+
+function savePanelSections(sections) {
+  try { localStorage.setItem(PANEL_SECTIONS_KEY, JSON.stringify(sections)); } catch { /* ignore */ }
+}
+
+/** Counts unchecked prep items for a given week (used for #btnPanel badge when panel is closed). */
+export function pendingPrepCount(doc, monday, groupId = '') {
+  const doneSet = new Set(doc.prepDone || []);
+  const customPrep = doc.prepCustom?.[monday] || [];
+  let pending = customPrep.filter((x) => !x.done).length;
+  for (const date of weekDates(monday)) {
+    if (!isSchoolDay(doc, date)) continue;
+    for (const l of lessonsOn(doc, date)) {
+      if (l.statut !== 'planifiee' || !l.materiel.length) continue;
+      if (groupId && l.groupId && l.groupId !== groupId) continue;
+      for (const m of l.materiel) {
+        if (!doneSet.has(prepKey(l.id, m))) pending++;
+      }
+    }
+  }
+  return pending;
+}
 
 export function renderSidePanel(ctx, el) {
   const doc = ctx.doc();
@@ -14,10 +47,11 @@ export function renderSidePanel(ctx, el) {
   const monday = mondayOf(ctx.ui.date);
   const weekLabel = `${formatDate(monday, { day: 'numeric', month: 'short' })} – ${formatDate(addDays(monday, 4), { day: 'numeric', month: 'short' })}`;
   const memo = doc.weekMemos?.[monday] || '';
+  const memoInSub = Boolean(doc.weekMemoInSub?.[monday]);
   const doneSet = new Set(doc.prepDone || []);
   const customPrep = doc.prepCustom?.[monday] || [];
   const onlyPending = Boolean(ctx.ui.prepOnlyPending);
-  const sections = ctx.ui.panelSections || (ctx.ui.panelSections = { memo: true, prep: true, ideas: false });
+  const sections = ctx.ui.panelSections || (ctx.ui.panelSections = loadPanelSections());
 
   const days = weekDates(monday);
   let totalPrep = customPrep.length;
@@ -55,22 +89,32 @@ export function renderSidePanel(ctx, el) {
     <details class="panel-section" data-panel-section="memo" ${sections.memo ? 'open' : ''}>
       <summary class="panel-section-head">
         <h3>${icon('note', 'ico ico-sm')}Mémo de la semaine</h3>
-        <span class="panel-count">${esc(weekLabel)}</span>
+        <span class="panel-section-meta">
+          <span class="panel-count">${esc(weekLabel)}</span>
+          ${icon('chevronDown', 'ico ico-xs panel-chev')}
+        </span>
       </summary>
       <div class="memo-box">
-        <textarea data-week-memo rows="2" placeholder="Thème, devoirs/dictée, sortie, rappels… (imprimé sur la semaine)">${esc(memo)}</textarea>
+        <textarea data-week-memo rows="3" placeholder="Devoirs, mots de dictée, étude, agenda, sorties, rappels…">${esc(memo)}</textarea>
+        <div class="memo-foot">
+          <label><input type="checkbox" data-memo-sub ${memoInSub ? 'checked' : ''}><span>Inclure sur la suppléance</span></label>
+          <span data-memo-status>${memo ? 'Enregistré' : ''}</span>
+        </div>
       </div>
     </details>
 
     <details class="panel-section" data-panel-section="prep" ${sections.prep ? 'open' : ''}>
       <summary class="panel-section-head">
         <h3>${icon('checklist', 'ico ico-sm')}À préparer</h3>
-        ${totalPrep ? `<span class="panel-count">${checkedPrep}/${totalPrep}</span>` : ''}
+        <span class="panel-section-meta">
+          ${totalPrep ? `<span class="panel-count">${checkedPrep}/${totalPrep}</span>` : ''}
+          ${icon('chevronDown', 'ico ico-xs panel-chev')}
+        </span>
       </summary>
-      <div style="display:flex;justify-content:flex-end;align-items:center;gap:.25rem">
-          ${totalPrep ? `<button type="button" class="btn btn-ghost btn-sm" data-toggle-pending aria-pressed="${onlyPending}" style="min-height:24px;padding:.05rem .42rem;font-size:.72rem">${onlyPending ? 'Tout' : 'Restant'}</button>` : ''}
-          ${totalPrep ? `<button type="button" class="icon-btn btn-sm" data-copy-prep title="Copier la liste de matériel" aria-label="Copier la liste de matériel">${icon('copy', 'ico ico-xs')}</button>` : ''}
-      </div>
+      ${totalPrep ? `<div class="prep-toolbar">
+        <button type="button" class="btn btn-ghost btn-sm prep-filter-btn" data-toggle-pending aria-pressed="${onlyPending}">${onlyPending ? 'Afficher tout' : 'Restant'}</button>
+        <button type="button" class="icon-btn btn-sm" data-copy-prep title="Copier la liste de matériel" aria-label="Copier la liste de matériel">${icon('copy', 'ico ico-xs')}</button>
+      </div>` : ''}
       ${totalPrep ? `<div class="prep-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}
       <form class="idea-add" data-custom-prep-form>
         <input name="text" data-custom-prep-input placeholder="Tâche libre (ex. photocopier devoirs)…" aria-label="Ajouter un item à préparer" autocomplete="off">
@@ -90,7 +134,10 @@ export function renderSidePanel(ctx, el) {
     <details class="panel-section" data-panel-section="ideas" ${sections.ideas ? 'open' : ''}>
       <summary class="panel-section-head">
         <h3>${icon('lightbulb', 'ico ico-sm')}Bac à idées</h3>
-        <span class="panel-count">${doc.ideas.length}</span>
+        <span class="panel-section-meta">
+          <span class="panel-count">${doc.ideas.length}</span>
+          ${icon('chevronDown', 'ico ico-xs panel-chev')}
+        </span>
       </summary>
       <form class="idea-add" data-idea-form>
         <input name="titre" data-idea-input placeholder="Nouvelle idée…" aria-label="Nouvelle idée" autocomplete="off">
@@ -113,19 +160,39 @@ export function renderSidePanel(ctx, el) {
     </details>`;
 
   el.querySelectorAll('[data-panel-section]').forEach((section) => {
-    section.addEventListener('toggle', () => { sections[section.dataset.panelSection] = section.open; });
+    section.addEventListener('toggle', () => {
+      sections[section.dataset.panelSection] = section.open;
+      savePanelSections(sections);
+    });
   });
 
+  // Debounced auto-save for week memo + flush on blur / print / unload
   const memoEl = el.querySelector('[data-week-memo]');
-  memoEl.onblur = () => {
+  const memoStatus = el.querySelector('[data-memo-status]');
+  let memoTimer = null;
+  const saveMemo = () => {
+    clearTimeout(memoTimer);
+    memoTimer = null;
+    if (!memoEl.isConnected) return;
     const val = memoEl.value.trim();
-    if (val === (ctx.doc().weekMemos?.[monday] || '').trim()) return;
+    if (val === (ctx.doc().weekMemos?.[monday] || '').trim()) {
+      if (memoStatus) memoStatus.textContent = val ? 'Enregistré' : '';
+      return;
+    }
     ctx.run((d) => {
       d.weekMemos = d.weekMemos || {};
       if (val) d.weekMemos[monday] = val;
       else delete d.weekMemos[monday];
     }, { scope: 'chrome', undoLabel: 'mémo de semaine' });
+    if (memoStatus) memoStatus.textContent = val ? 'Enregistré' : '';
   };
+  memoEl.oninput = () => {
+    if (memoStatus) memoStatus.textContent = 'Enregistrement…';
+    clearTimeout(memoTimer);
+    memoTimer = setTimeout(saveMemo, 400);
+  };
+  memoEl.onblur = saveMemo;
+  ctx.registerFlush?.('weekMemo', saveMemo);
 
   el.querySelector('[data-custom-prep-form]').onsubmit = (e) => {
     e.preventDefault();
@@ -147,23 +214,42 @@ export function renderSidePanel(ctx, el) {
   };
 
   el.onchange = (e) => {
-    const chk = e.target.closest('[data-prep]');
-    if (chk) {
-      const key = chk.dataset.prep;
+    const memoSub = e.target.closest('[data-memo-sub]');
+    if (memoSub) {
       ctx.run((d) => {
-        d.prepDone = Array.isArray(d.prepDone) ? d.prepDone : [];
-        if (chk.checked) { if (!d.prepDone.includes(key)) d.prepDone.push(key); }
-        else d.prepDone = d.prepDone.filter((x) => x !== key);
-      }, { scope: 'side' });
+        d.weekMemoInSub = d.weekMemoInSub || {};
+        if (memoSub.checked) d.weekMemoInSub[monday] = true;
+        else delete d.weekMemoInSub[monday];
+      }, { scope: 'chrome', undoLabel: 'mémo sur suppléance' });
       return;
     }
-    const cchk = e.target.closest('[data-custom-prep]');
-    if (cchk) {
-      const id = cchk.dataset.customPrep;
-      ctx.run((d) => {
-        const item = d.prepCustom?.[monday]?.find((x) => x.id === id);
-        if (item) item.done = cchk.checked;
-      }, { scope: 'side' });
+    const chk = e.target.closest('[data-prep], [data-custom-prep]');
+    if (chk) {
+      // Preserve keyboard focus smoothly when checking an item under the "Restant" filter
+      let nextFocusSel = '';
+      if (onlyPending && chk.checked) {
+        const boxes = [...el.querySelectorAll('[data-prep], [data-custom-prep]')];
+        const idx = boxes.indexOf(chk);
+        const nxt = boxes[idx + 1] || boxes[idx - 1];
+        if (nxt?.dataset.prep) nextFocusSel = `[data-prep="${CSS.escape(nxt.dataset.prep)}"]`;
+        else if (nxt?.dataset.customPrep) nextFocusSel = `[data-custom-prep="${CSS.escape(nxt.dataset.customPrep)}"]`;
+        else nextFocusSel = '[data-toggle-pending]';
+      }
+      if (chk.dataset.prep) {
+        const key = chk.dataset.prep;
+        ctx.run((d) => {
+          d.prepDone = Array.isArray(d.prepDone) ? d.prepDone : [];
+          if (chk.checked) { if (!d.prepDone.includes(key)) d.prepDone.push(key); }
+          else d.prepDone = d.prepDone.filter((x) => x !== key);
+        }, { scope: ctx.ui.view === 'day' ? 'all' : 'side' });
+      } else {
+        const id = chk.dataset.customPrep;
+        ctx.run((d) => {
+          const item = d.prepCustom?.[monday]?.find((x) => x.id === id);
+          if (item) item.done = chk.checked;
+        }, { scope: 'side' });
+      }
+      if (nextFocusSel) el.querySelector(nextFocusSel)?.focus({ preventScroll: true });
     }
   };
 
@@ -181,16 +267,16 @@ export function renderSidePanel(ctx, el) {
       return;
     }
     if (e.target.closest('[data-copy-prep]')) {
-      const lines = [`À préparer — semaine du ${weekLabel}`];
-      if (customPrep.length) lines.push('', 'Général :', ...customPrep.map((x) => `  ${x.done ? '[x]' : '[ ]'} ${x.text}`));
+      const out = [`À préparer — semaine du ${weekLabel}`];
+      if (customPrep.length) out.push('', 'Général :', ...customPrep.map((x) => `  ${x.done ? '[x]' : '[ ]'} ${x.text}`));
       for (const d of prep) {
-        lines.push('', formatDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' }));
+        out.push('', formatDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' }));
         for (const { l, rows } of d.items) {
-          lines.push(`  • ${lessonTitle(cat, doc, l)} : ${rows.map((r) => `${r.checked ? '[x]' : '[ ]'} ${r.m}`).join(', ')}`);
+          out.push(`  • ${lessonTitle(cat, doc, l)} : ${rows.map((r) => `${r.checked ? '[x]' : '[ ]'} ${r.m}`).join(', ')}`);
         }
       }
       try {
-        await navigator.clipboard.writeText(lines.join('\n'));
+        await navigator.clipboard.writeText(out.join('\n'));
         ctx.toast('Liste de matériel copiée.');
       } catch {
         ctx.toast('Copie impossible dans ce navigateur.', { kind: 'error' });

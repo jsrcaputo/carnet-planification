@@ -10,10 +10,10 @@ import { $, $$, toast, openMenu, isMenuOpen, confirmDialog, formDialog, download
 import { icon } from './ui/icons.js';
 import { openLessonDialog } from './ui/lesson-dialog.js';
 import { openSettings } from './ui/settings.js';
-import { renderSidePanel } from './ui/side-panel.js';
+import { renderSidePanel, pendingPrepCount } from './ui/side-panel.js';
 import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo } from './ui/landing.js';
-import { applyTemplateDialog, duplicateWeekDialog } from './ui/actions.js';
-import { renderAnnual, printAnnual, openTermReport } from './views/annual.js';
+import { applyTemplateDialog, duplicateWeekDialog, pickFromBackupDialog, shortcutsHelpDialog } from './ui/actions.js';
+import { renderAnnual, printAnnual, openTermReport, openNotionLessonsDialog } from './views/annual.js';
 import { renderMonth } from './views/monthly.js';
 import { renderWeek } from './views/weekly.js';
 import { renderDay } from './views/daily.js';
@@ -23,13 +23,24 @@ const VIEWS = { year: renderAnnual, month: renderMonth, week: renderWeek, day: r
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 const FIRST_BACKUP_MIN_LESSONS = 5;
 const ACTIVE_GROUP_KEY = 'maplanif.activeGroup';
+const THEME_KEY = 'maplanif.theme';
+const WELCOME_KEY = 'maplanif.welcomeDismissed';
+
 const narrowMq = window.matchMedia('(max-width: 1100px)');
+const compactDesktopMq = window.matchMedia('(max-width: 1399px)');
 const isNarrow = () => narrowMq.matches;
+const isCompactDesktop = () => !narrowMq.matches && compactDesktopMq.matches;
 
 function captureFocusTarget() {
   const a = document.activeElement;
   if (!a || a === document.body) return null;
-  for (const attr of ['data-prep', 'data-custom-prep', 'data-target-notion', 'data-target-comp', 'data-quick-done', 'data-idea', 'data-lesson']) {
+  if (a.hasAttribute?.('data-target-notion') && a.hasAttribute?.('data-term')) {
+    return `[data-target-notion="${CSS.escape(a.getAttribute('data-target-notion'))}"][data-term="${CSS.escape(a.getAttribute('data-term'))}"]`;
+  }
+  if (a.hasAttribute?.('data-target-comp') && a.hasAttribute?.('data-term')) {
+    return `[data-target-comp="${CSS.escape(a.getAttribute('data-target-comp'))}"][data-term="${CSS.escape(a.getAttribute('data-term'))}"]`;
+  }
+  for (const attr of ['data-prep', 'data-custom-prep', 'data-day-prep', 'data-quick-done', 'data-done', 'data-sub', 'data-idea', 'data-lesson']) {
     if (a.hasAttribute?.(attr)) return `[${attr}="${CSS.escape(a.getAttribute(attr))}"]`;
   }
   if (a.matches?.('[data-idea-input]')) return '[data-idea-input]';
@@ -56,6 +67,14 @@ function restoreScrolls(root, saved) {
   }
 }
 
+function hasUserData(d) {
+  return d.lessons.length > 0
+    || d.ideas.length > 0
+    || d.annualTargets.length > 0
+    || d.calendarExceptions.length > 0
+    || Object.values(d.timetable.template).some((t) => t && t.catalogId);
+}
+
 async function boot() {
   initLanding();
   let pda;
@@ -79,16 +98,19 @@ async function boot() {
   } else if (loaded.errors.length) {
     startup.push({ kind: 'error', text: `Données locales incohérentes : ${loaded.errors.slice(0, 2).join(' ')} Exportez une sauvegarde avant de continuer.` });
   }
-  const firstVisit = !doc;
-  if (!doc) {
-    doc = defaultDoc(cat, today);
-  }
+  if (!doc) doc = defaultDoc(cat, today);
 
   let pendingScope = 'all';
   const store = createStore(doc, localStorage, { onError: (msg) => toast(msg, { kind: 'error' }) });
   let savedGroup = '';
-  try { savedGroup = localStorage.getItem(ACTIVE_GROUP_KEY) || ''; }
-  catch { toast('Impossible de retrouver le dernier groupe sélectionné.', { kind: 'error' }); }
+  let welcomeDismissed = false;
+  try {
+    savedGroup = localStorage.getItem(ACTIVE_GROUP_KEY) || '';
+    welcomeDismissed = localStorage.getItem(WELCOME_KEY) === '1';
+  } catch { /* ignore */ }
+
+  const flushers = new Map();
+
   const ui = {
     view: doc.preferences.view,
     date: inYear(doc, today) ? today : doc.year.debut,
@@ -100,11 +122,13 @@ async function boot() {
     highlightNotionId: '',
     reminderDismissed: false,
     drawerOpen: false,
-    welcome: firstVisit,
+    panelSessionOverride: null,
+    welcome: !welcomeDismissed,
   };
 
   function syncContext(d) {
-    if (ui.groupId && !d.groups.some((g) => g.id === ui.groupId)) ui.groupId = '';
+    if (d.groups.length <= 1) ui.groupId = '';
+    else if (ui.groupId && !d.groups.some((g) => g.id === ui.groupId)) ui.groupId = '';
     const group = d.groups.find((g) => g.id === ui.groupId);
     const role = roleOf(cat, d);
     const niveaux = group?.niveauIds.length ? group.niveauIds : d.profile.niveauIds.length ? d.profile.niveauIds : role?.niveauxDisponibles || [];
@@ -131,6 +155,15 @@ async function boot() {
     doc: () => store.get(),
     niveaux: () => syncContext(store.get()),
     step,
+    registerFlush(key, fn) {
+      if (fn) flushers.set(key, fn);
+      else flushers.delete(key);
+    },
+    flushPending() {
+      for (const fn of flushers.values()) {
+        try { fn(); } catch { /* best effort */ }
+      }
+    },
     goToday() {
       ui.date = todayISO();
       render('all');
@@ -170,16 +203,29 @@ async function boot() {
       if (!store.canUndo()) { toast('Rien à annuler.'); return; }
       pendingScope = 'all';
       const label = store.undo();
-      if (label) toast(`Annulé : ${label}.`);
+      if (label) toast(`Annulé : ${label}.`, { action: store.canRedo() ? 'Rétablir' : null, onAction: () => ctx.redo() });
+    },
+    redo() {
+      if (!store.canRedo()) { toast('Rien à rétablir.'); return; }
+      pendingScope = 'all';
+      const label = store.redo();
+      if (label) toast(`Rétabli : ${label}.`);
     },
     isPanelOpen() {
-      return isNarrow() ? ui.drawerOpen : store.get().preferences.panelOpen;
+      if (isNarrow()) return ui.drawerOpen;
+      if (isCompactDesktop()) return ui.panelSessionOverride ?? false;
+      return store.get().preferences.panelOpen;
     },
     togglePanel(open) {
       if (isNarrow()) {
         ui.drawerOpen = open ?? !ui.drawerOpen;
         render('chrome-side');
         if (!ui.drawerOpen) $('#btnPanel')?.focus();
+        return;
+      }
+      if (isCompactDesktop()) {
+        ui.panelSessionOverride = open ?? !ctx.isPanelOpen();
+        render('chrome-side');
         return;
       }
       pendingScope = 'chrome-side';
@@ -230,21 +276,65 @@ async function boot() {
   function isSetupDone(d) {
     const hasTemplate = Object.values(d.timetable.template).some((t) => t && t.catalogId);
     const hasLessons = d.lessons.some((l) => !isBlankLesson(l));
-    return (hasTemplate && d.calendarExceptions.length > 0) || hasLessons;
+    return (hasTemplate && d.calendarExceptions.length > 0 && d.lessons.length > 0) || hasLessons;
+  }
+
+  function toggleTheme() {
+    ctx.run((x) => { x.preferences.theme = x.preferences.theme === 'dark' ? 'light' : 'dark'; }, { scope: 'chrome' });
   }
 
   function renderHeader(d) {
-    const html = document.documentElement;
-    html.classList.toggle('theme-dark', d.preferences.theme === 'dark');
+    const isDark = d.preferences.theme === 'dark';
+    document.documentElement.classList.toggle('theme-dark', isDark);
+    try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch { /* ignore */ }
     document.body.dataset.density = d.preferences.density;
+
     const panelOpen = ctx.isPanelOpen();
     document.body.classList.toggle('panel-open', panelOpen);
-    $('#btnPanel').setAttribute('aria-expanded', String(panelOpen));
-    $('#btnPanel').innerHTML = icon('panel', 'ico');
+    const btnPanel = $('#btnPanel');
+    btnPanel.setAttribute('aria-expanded', String(panelOpen));
+    const pending = !panelOpen ? pendingPrepCount(d, mondayOf(ui.date), ui.groupId) : 0;
+    btnPanel.innerHTML = `${icon('panel', 'ico')}${pending > 0 ? `<span class="panel-badge num" aria-label="${pending} élément(s) à préparer">${pending > 99 ? '99+' : pending}</span>` : ''}`;
     $('#sideBackdrop').hidden = !(panelOpen && isNarrow());
+
+    // Adaptive single-group vs multi-group switcher
+    const multiGroup = d.groups.length > 1;
+    const switcher = $('#groupSwitcher');
+    if (switcher) switcher.classList.toggle('is-multi', multiGroup);
+    const groupLabel = $('#activeGroupLabel');
     const groupSelect = $('#activeGroup');
-    groupSelect.innerHTML = `<option value="">Tous les groupes</option>${d.groups.map((g) => `<option value="${esc(g.id)}">${esc(g.nom || 'Groupe sans nom')}</option>`).join('')}`;
-    groupSelect.value = ui.groupId;
+    const btnGroups = $('#btnGroups');
+    const singleBtn = $('#singleGroupBtn');
+    if (groupLabel) groupLabel.hidden = !multiGroup;
+    if (groupSelect) {
+      groupSelect.hidden = !multiGroup;
+      if (multiGroup) {
+        groupSelect.innerHTML = `<option value="">Tous les groupes</option>${d.groups.map((g) => `<option value="${esc(g.id)}">${esc(g.nom || 'Groupe sans nom')}</option>`).join('')}`;
+        groupSelect.value = ui.groupId;
+      }
+    }
+    if (btnGroups) btnGroups.hidden = !multiGroup;
+    if (singleBtn) {
+      singleBtn.hidden = multiGroup;
+      if (!multiGroup) {
+        singleBtn.innerHTML = `${icon('users', 'ico ico-sm')}<span>${esc(d.groups[0]?.nom || 'Mon groupe')}</span>`;
+      }
+    }
+
+    // Desktop left sidebar footer
+    const sbTheme = $('#btnSidebarTheme');
+    if (sbTheme) {
+      sbTheme.innerHTML = `${icon(isDark ? 'sun' : 'moon', 'ico ico-sm')}<span>${isDark ? 'Thème clair' : 'Thème sombre'}</span>`;
+    }
+    const sbNote = $('#sidebarLocalNote');
+    if (sbNote) {
+      sbNote.textContent = store.isDemo()
+        ? 'Mode démo · rien n’est enregistré'
+        : d.preferences.lastExportAt
+          ? `Local · sauvegardé le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
+          : 'Enregistré sur cet appareil';
+    }
+
     $('#yearPill').textContent = d.year.libelle || '';
     $('#yearPill').hidden = ui.view === 'year';
     $$('.view-tabs [data-view]').forEach((b) => b.setAttribute('aria-current', b.dataset.view === ui.view ? 'page' : 'false'));
@@ -265,8 +355,10 @@ async function boot() {
     if (store.isDemo()) {
       items.push({ kind: 'demo', text: 'Démo 2026-2027 : données fictives, calendrier de l’Orée-du-Parc. Rien n’est enregistré.', action: 'Quitter la démo', run: () => { exitDemo(); toast('Retour à vos données.'); } });
     } else if (ui.welcome && !isSetupDone(d)) {
-      const hasTpl = Object.values(d.timetable.template).some((t) => t && t.catalogId);
+      const hasProfil = d.groups.length > 1 || (d.groups[0]?.nom && d.groups[0].nom !== 'Mon groupe') || d.profile.roleId !== 'titulaire' || d.profile.niveauIds.join(',') !== '4';
       const hasConges = d.calendarExceptions.length > 0;
+      const hasTpl = Object.values(d.timetable.template).some((t) => t && t.catalogId);
+      const hasLessons = d.lessons.length > 0;
       items.push({
         kind: 'onboarding',
         html: `<div class="onboard-bar">
@@ -274,14 +366,18 @@ async function boot() {
             <strong>Démarrage rapide</strong>
           </div>
           <div class="onboard-steps">
-            <button type="button" class="onboard-step" data-ob="profil"><span class="step-num">1</span>Profil et niveau</button>
+            <button type="button" class="onboard-step ${hasProfil ? 'is-done' : ''}" data-ob="profil"><span class="step-num">1</span>Profil et niveau</button>
             <button type="button" class="onboard-step ${hasConges ? 'is-done' : ''}" data-ob="conges"><span class="step-num">2</span>Année et congés</button>
             <button type="button" class="onboard-step ${hasTpl ? 'is-done' : ''}" data-ob="horaire"><span class="step-num">3</span>Horaire-type</button>
+            <button type="button" class="onboard-step ${hasLessons ? 'is-done' : ''}" data-ob-fill ${hasTpl ? '' : 'disabled title="Configurez d’abord votre horaire-type"'}><span class="step-num">4</span>Remplir ma 1re semaine</button>
           </div>
         </div>`,
         action2: 'Essayer la démo',
         run2: () => startDemo(),
-        dismiss: () => { ui.welcome = false; },
+        dismiss: () => {
+          ui.welcome = false;
+          try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* ignore */ }
+        },
       });
     } else if (!ui.reminderDismissed && d.lessons.length >= FIRST_BACKUP_MIN_LESSONS) {
       const last = d.preferences.lastExportAt ? Date.parse(d.preferences.lastExportAt) : 0;
@@ -295,8 +391,9 @@ async function boot() {
       ${b.action2 ? `<button type="button" class="btn btn-sm btn-ghost" data-b="${i}" data-k="run2">${esc(b.action2)}</button>` : ''}
       ${b.dismiss || b.kind === 'error' ? `<button type="button" class="icon-btn btn-sm" data-b="${i}" data-k="dismiss" aria-label="Masquer">${icon('close', 'ico ico-sm')}</button>` : ''}</div>`).join('');
     host.onclick = (e) => {
+      if (e.target.closest('[data-ob-fill]')) { applyTemplateDialog(ctx, mondayOf(ui.date)); return; }
       const ob = e.target.closest('[data-ob]');
-      if (ob) { openSettings(ctx, ob.dataset.ob); return; }
+      if (ob) { openSettings(ctx, ob.dataset.ob, { onboarding: true }); return; }
       const b = e.target.closest('[data-b]');
       if (!b) return;
       const item = items[Number(b.dataset.b)];
@@ -308,7 +405,26 @@ async function boot() {
   }
 
   function renderLandingInfo(d) {
-    setLandingInfo({ year: d.year.libelle || '', info: store.isDemo() ? 'Mode démo (rien n’est enregistré)' : '' });
+    if (store.isDemo()) {
+      setLandingInfo({ year: d.year.libelle || '', info: 'Mode démo actif (rien n’est enregistré)', ctaLabel: 'Continuer la démo' });
+      return;
+    }
+    if (hasUserData(d)) {
+      const exp = d.preferences.lastExportAt
+        ? ` · sauvegarde du ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
+        : '';
+      setLandingInfo({
+        year: d.year.libelle || '',
+        info: `Carnet local : ${d.lessons.length} séance(s)${exp}`,
+        ctaLabel: 'Ouvrir ma planification',
+      });
+    } else {
+      setLandingInfo({
+        year: d.year.libelle || '',
+        info: 'Aucune planification enregistrée dans ce navigateur pour l’instant.',
+        ctaLabel: 'Configurer mon année',
+      });
+    }
   }
 
   function render(scope = 'all') {
@@ -356,6 +472,7 @@ async function boot() {
   }
 
   function exportJson() {
+    ctx.flushPending();
     const d = store.get();
     download(exportFilename(d, todayISO()), JSON.stringify(d, null, 2));
     if (!store.isDemo()) {
@@ -363,43 +480,51 @@ async function boot() {
       store.update((x) => { x.preferences.lastExportAt = new Date().toISOString(); });
       pendingScope = 'all';
     }
-    toast('Sauvegarde .json téléchargée.');
+    toast('Sauvegarde .json téléchargée — placez-la dans OneDrive/Google Drive pour la rouvrir sur un autre appareil.');
   }
 
   async function importJson() {
     const file = await pickFile();
-    if (!file) return;
+    if (!file) return false;
     let raw;
-    try { raw = JSON.parse(await file.text()); } catch { toast('Ce fichier n’est pas un JSON valide.', { kind: 'error' }); return; }
+    try { raw = JSON.parse(await file.text()); } catch { toast('Ce fichier n’est pas un JSON valide.', { kind: 'error' }); return false; }
     const { doc: next, errors, warnings } = normalizeDoc(raw, cat);
     if (errors.length) {
       await formDialog({ title: 'Import refusé', body: `<p>Le fichier n'a pas été importé ; vos données actuelles sont intactes.</p><ul class="preview-list">${errors.slice(0, 12).map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`, actions: [{ label: 'Fermer', value: 'ok', primary: true }] });
-      return;
+      return false;
     }
     const cur = store.get();
+    const curHasData = hasUserData(cur);
     const res = await formDialog({
       title: 'Importer une sauvegarde',
-      body: `<p>Remplacer les données actuelles par « <strong>${esc(next.year.libelle)}</strong> » ?</p>
+      body: `<p>${curHasData ? 'Remplacer les données actuelles par' : 'Ouvrir la sauvegarde'} « <strong>${esc(next.year.libelle)}</strong> » ?</p>
         <div class="import-compare">
           <div><small>Actuel (${esc(cur.year.libelle)})</small><strong class="num">${cur.lessons.length} séance(s) · ${cur.ideas.length} idée(s)</strong></div>
           <div><small>Fichier (${esc(next.year.libelle)})</small><strong class="num">${next.lessons.length} séance(s) · ${next.ideas.length} idée(s)</strong></div>
         </div>
         ${warnings.length ? `<ul class="preview-list warn">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
         <p class="hint">Ctrl+Z annule l'import après coup.</p>`,
-      actions: [
-        { label: 'Annuler', value: 'cancel' },
-        { label: 'Importer', value: 'import' },
-        { label: 'Exporter l’actuel puis importer', value: 'backup_import', primary: true, icon: icon('download', 'ico ico-sm') },
-      ],
+      actions: curHasData
+        ? [
+          { label: 'Annuler', value: 'cancel' },
+          { label: 'Importer', value: 'import' },
+          { label: 'Exporter l’actuel puis importer', value: 'backup_import', primary: true, icon: icon('download', 'ico ico-sm') },
+        ]
+        : [
+          { label: 'Annuler', value: 'cancel' },
+          { label: 'Importer', value: 'import', primary: true, icon: icon('upload', 'ico ico-sm') },
+        ],
     });
-    if (!res || res.action === 'cancel') return;
+    if (!res || res.action === 'cancel') return false;
     if (res.action === 'backup_import') exportJson();
     if (store.isDemo()) exitDemo();
     if (store.replace(next, { undoLabel: 'import' })) {
       ui.date = inYear(next, todayISO()) ? todayISO() : next.year.debut;
       ui.welcome = false;
       ctx.toast('Import réussi.', { undo: true });
+      return true;
     }
+    return false;
   }
 
   async function newYear() {
@@ -437,6 +562,7 @@ async function boot() {
     if (!ok) return;
     exportJson();
     ui.welcome = true;
+    try { localStorage.removeItem(WELCOME_KEY); } catch { /* ignore */ }
     store.replace(defaultDoc(cat, todayISO()), { undoLabel: 'effacement' });
   }
 
@@ -452,12 +578,13 @@ async function boot() {
   }
 
   function printCurrent() {
+    ctx.flushPending();
     const d = store.get();
     if (ui.view === 'year') printAnnual(ctx);
     else if (ui.view === 'day') printHtml('sub', substitutionHtml(projectSubstitution(d, cat, ui.date, { groupId: ui.groupId })));
     else {
       const monday = mondayOf(ui.date);
-      printHtml('week', weekHtml(d, cat, projectWeek(d, cat, monday, ui.groupId), `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`, d.weekMemos?.[monday] || ''));
+      printHtml('week', weekHtml(d, cat, projectWeek(d, cat, monday, ui.groupId), `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`, d.weekMemos?.[monday] || '', { groupId: ui.groupId }));
     }
   }
 
@@ -482,8 +609,10 @@ async function boot() {
     }
   });
 
-  // Safe Ctrl+P fallback: populate #print-root if user presses Ctrl+P directly.
+  // Flush debounced memo / day-note edits before print or page close
+  window.addEventListener('pagehide', () => ctx.flushPending());
   window.addEventListener('beforeprint', () => {
+    ctx.flushPending();
     const root = document.getElementById('print-root');
     if (document.body.dataset.print || !root || root.innerHTML) return;
     const d = store.get();
@@ -492,7 +621,7 @@ async function boot() {
       document.body.dataset.print = 'sub';
     } else if (ui.view !== 'year') {
       const monday = mondayOf(ui.date);
-      root.innerHTML = weekHtml(d, cat, projectWeek(d, cat, monday, ui.groupId), `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`, d.weekMemos?.[monday] || '');
+      root.innerHTML = weekHtml(d, cat, projectWeek(d, cat, monday, ui.groupId), `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`, d.weekMemos?.[monday] || '', { groupId: ui.groupId });
       document.body.dataset.print = 'week';
     }
   });
@@ -502,11 +631,14 @@ async function boot() {
     if (root) root.innerHTML = '';
   });
 
-  // Header events
+  // Landing & Header events
   $('#btnLandingImport').disabled = false;
-  $('#btnLandingImport').onclick = () => { enterApp({ immediate: true }); importJson(); };
+  $('#btnLandingImport').onclick = async () => {
+    if (await importJson()) enterApp({ immediate: true });
+  };
   $('#btnLandingDemo').disabled = false;
   $('#btnLandingDemo').onclick = () => { enterApp({ immediate: true }); startDemo(); };
+
   document.addEventListener('pointerdown', (e) => {
     document.querySelectorAll('.actions-disclosure[open]').forEach((details) => {
       if (!details.contains(e.target)) details.open = false;
@@ -523,6 +655,7 @@ async function boot() {
     details.open = false;
     details.querySelector('summary').focus();
   });
+
   $$('.view-tabs [data-view]').forEach((b) => b.addEventListener('click', () => ctx.setUI({ view: b.dataset.view })));
   $('#activeGroup').onchange = (e) => {
     const groupId = e.target.value;
@@ -534,19 +667,27 @@ async function boot() {
     ctx.setUI({ groupId });
   };
   $('#btnGroups').onclick = () => openSettings(ctx, 'profil');
+  $('#singleGroupBtn')?.addEventListener('click', () => openSettings(ctx, 'profil'));
+  $('#btnSidebarSettings')?.addEventListener('click', () => openSettings(ctx));
+  $('#btnSidebarTheme')?.addEventListener('click', toggleTheme);
   $('#btnUndo').onclick = () => ctx.undo();
   $('#btnPanel').onclick = () => ctx.togglePanel();
   $('#sideBackdrop').onclick = () => ctx.togglePanel(false);
+
   let lastNarrow = isNarrow();
+  let lastCompact = isCompactDesktop();
   const onViewportChange = () => {
     const nowNarrow = isNarrow();
-    if (nowNarrow !== lastNarrow) {
+    const nowCompact = isCompactDesktop();
+    if (nowNarrow !== lastNarrow || nowCompact !== lastCompact) {
       lastNarrow = nowNarrow;
+      lastCompact = nowCompact;
       ui.drawerOpen = false;
       render('chrome-side');
     }
   };
   narrowMq.addEventListener('change', onViewportChange);
+  compactDesktopMq.addEventListener('change', onViewportChange);
   window.addEventListener('resize', onViewportChange);
 
   $('#btnSearchToggle').onclick = () => {
@@ -568,23 +709,24 @@ async function boot() {
       { section: 'Planification' },
       { label: 'Paramètres', icon: icon('settings', 'ico ico-sm'), run: () => openSettings(ctx) },
       { label: 'Horaire et horaire-type', icon: icon('clock', 'ico ico-sm'), run: () => openSettings(ctx, 'horaire') },
-      { label: 'Remplir cette semaine (horaire-type)', icon: icon('grid', 'ico ico-sm'), run: () => applyTemplateDialog(ctx, mondayOf(ui.date)) },
-      { label: 'Dupliquer la semaine', icon: icon('copy', 'ico ico-sm'), run: () => duplicateWeekDialog(ctx, mondayOf(ui.date)) },
-      { label: 'Ouvrir la vue quotidienne', icon: icon('mail', 'ico ico-sm'), run: () => ctx.setUI({ view: 'day' }) },
+      ui.view !== 'week' && { label: 'Remplir cette semaine (horaire-type)', icon: icon('grid', 'ico ico-sm'), run: () => applyTemplateDialog(ctx, mondayOf(ui.date)) },
+      ui.view !== 'week' && { label: 'Dupliquer la semaine', icon: icon('copy', 'ico ico-sm'), run: () => duplicateWeekDialog(ctx, mondayOf(ui.date)) },
       { label: "Mini-bilan de l'étape", icon: icon('chart', 'ico ico-sm'), run: () => { const info = termWeekInfo(store.get(), ui.date); openTermReport(ctx, info ? info.termIndex - 1 : 0); } },
       { label: printLabel, icon: icon('print', 'ico ico-sm'), run: printCurrent },
       blankCount > 0 && { label: `Nettoyer ${blankCount} séance(s) vide(s)…`, icon: icon('broom', 'ico ico-sm'), run: cleanBlanks },
       '-',
-      { section: 'Sauvegarde' },
+      { section: 'Sauvegarde et archives' },
       { label: 'Exporter (.json)', icon: icon('download', 'ico ico-sm'), run: exportJson },
       { label: 'Importer (.json)…', icon: icon('upload', 'ico ico-sm'), run: importJson },
+      { label: 'Puiser dans une sauvegarde (.json)…', icon: icon('archive', 'ico ico-sm'), run: () => pickFromBackupDialog(ctx) },
       { label: 'Nouvelle année (cloner)…', icon: icon('refresh', 'ico ico-sm'), run: newYear },
       store.isDemo() ? { label: 'Quitter la démo', icon: icon('close', 'ico ico-sm'), run: exitDemo } : { label: 'Mode Démo', icon: icon('sparkles', 'ico ico-sm'), run: startDemo },
       { meta: lastExp },
       '-',
-      { section: 'Préférences' },
-      { label: d.preferences.theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre', icon: icon(d.preferences.theme === 'dark' ? 'sun' : 'moon', 'ico ico-sm'), run: () => ctx.run((x) => { x.preferences.theme = x.preferences.theme === 'dark' ? 'light' : 'dark'; }, { scope: 'chrome' }) },
+      { section: 'Affichage et aide' },
+      { label: d.preferences.theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre', icon: icon(d.preferences.theme === 'dark' ? 'sun' : 'moon', 'ico ico-sm'), run: toggleTheme },
       { label: d.preferences.density === 'compact' ? 'Densité confort' : 'Densité compacte', icon: icon('densityCompact', 'ico ico-sm'), run: () => ctx.run((x) => { x.preferences.density = x.preferences.density === 'compact' ? 'confort' : 'compact'; }, { scope: 'chrome' }) },
+      { label: 'Raccourcis clavier (?)', icon: icon('keyboard', 'ico ico-sm'), run: shortcutsHelpDialog },
       { label: 'À propos', icon: icon('info', 'ico ico-sm'), run: openAbout },
       { label: 'Sources pédagogiques', icon: icon('info', 'ico ico-sm'), run: openSources },
       '-',
@@ -593,34 +735,51 @@ async function boot() {
     ]);
   };
 
-  // Search (grouped by category)
+  // Omniscient search (lessons, ideas, PDA notions, memos & day notes)
   const input = $('#search');
   const results = $('#searchResults');
   let found = [];
   const closeSearch = () => { results.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const closeMobileSearchBar = () => {
+    $('#topbar')?.classList.remove('search-open');
+    $('#btnSearchToggle')?.setAttribute('aria-expanded', 'false');
+    syncTopbarHeight();
+  };
   const choose = (r) => {
     closeSearch();
+    closeMobileSearchBar();
     if (!r) return;
     if (r.kind === 'lesson') {
       ctx.setUI({ date: r.date, view: ui.view === 'year' ? 'week' : ui.view });
       openLessonDialog(ctx, r.id);
     } else if (r.kind === 'idea') {
-      ui.panelSections = { ...ui.panelSections, memo: ui.panelSections?.memo ?? true, prep: ui.panelSections?.prep ?? true, ideas: true };
+      ui.panelSections = { memo: ui.panelSections?.memo ?? true, prep: ui.panelSections?.prep ?? true, ideas: true };
       if (!ctx.isPanelOpen()) ctx.togglePanel(true);
       else render('side');
       setTimeout(() => $(`[data-idea="${CSS.escape(r.id)}"]`)?.focus(), 50);
+    } else if (r.kind === 'memo') {
+      ui.panelSections = { memo: true, prep: ui.panelSections?.prep ?? true, ideas: ui.panelSections?.ideas ?? false };
+      ctx.setUI({ date: r.date, view: 'week' });
+      if (!ctx.isPanelOpen()) ctx.togglePanel(true);
+    } else if (r.kind === 'dayNote') {
+      ctx.setUI({ date: r.date, view: 'day' });
     } else {
       const n = cat.notionById.get(r.id);
+      if (!n) return;
       const niveaux = syncContext(store.get());
       const nv = n.niveaux.find((x) => niveaux.includes(x));
-      ctx.setUI({ view: 'year', annualSubject: n.matiereId, annualFilter: 'all', highlightNotionId: n.id, ...(nv ? { niveauId: nv } : {}) });
+      if (!nv) {
+        openNotionLessonsDialog(ctx, n.id);
+        return;
+      }
+      ctx.setUI({ view: 'year', annualSubject: n.matiereId, annualFilter: 'all', highlightNotionId: n.id, niveauId: nv });
     }
   };
   let timer;
   input.addEventListener('input', () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      found = search(store.get(), cat, input.value);
+      found = search(store.get(), cat, input.value, 25, todayISO(), { groupId: ui.groupId, niveauId: ui.niveauId });
       if (!input.value.trim()) {
         results.innerHTML = '';
         closeSearch();
@@ -642,7 +801,7 @@ async function boot() {
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); choose(found[0]); }
-    if (e.key === 'Escape') { input.value = ''; closeSearch(); }
+    if (e.key === 'Escape') { input.value = ''; closeSearch(); closeMobileSearchBar(); }
     if (e.key === 'ArrowDown') { e.preventDefault(); results.querySelector('[data-i]')?.focus(); }
   });
   results.addEventListener('keydown', (e) => {
@@ -665,20 +824,28 @@ async function boot() {
   document.addEventListener('keydown', (e) => {
     if (isLandingOpen() || document.querySelector('dialog[open]') || isMenuOpen() || !results.hidden) return;
     const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); ctx.undo(); return; }
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !typing) {
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); ctx.undo(); return; }
+      if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); ctx.redo(); return; }
+    }
     if (typing) return;
-    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && k === 'k')) {
       e.preventDefault();
       $('#topbar').classList.add('search-open');
       $('#btnSearchToggle').setAttribute('aria-expanded', 'true');
       syncTopbarHeight();
       input.focus();
+    } else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      shortcutsHelpDialog();
     } else if (e.key === 'Escape' && isNarrow() && ui.drawerOpen) {
       ctx.togglePanel(false);
     } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key === 'ArrowLeft' && ui.view !== 'year') { e.preventDefault(); step(-1); }
-      else if (e.key === 'ArrowRight' && ui.view !== 'year') { e.preventDefault(); step(1); }
-      else if (e.key.toLowerCase() === 'a' && ui.view !== 'year') { e.preventDefault(); ctx.goToday(); }
+      const inComposite = e.target.closest?.('.view-tabs, .seg-control, [role="tablist"], [role="group"], [role="radiogroup"]');
+      if (!inComposite && e.key === 'ArrowLeft' && ui.view !== 'year') { e.preventDefault(); step(-1); }
+      else if (!inComposite && e.key === 'ArrowRight' && ui.view !== 'year') { e.preventDefault(); step(1); }
+      else if (k === 'a' && ui.view !== 'year') { e.preventDefault(); ctx.goToday(); }
       else if (e.key === '1') ctx.setUI({ view: 'year' });
       else if (e.key === '2') ctx.setUI({ view: 'month' });
       else if (e.key === '3') ctx.setUI({ view: 'week' });

@@ -9,7 +9,8 @@ const root = document.documentElement;
 export function openAbout() {
   return formDialog({
     title: 'À propos',
-    body: `<p>Ma planif est un outil indépendant de planification scolaire. Vos données restent dans ce navigateur ; exportez une sauvegarde pour les conserver. Évitez d’y inscrire des renseignements personnels sur les élèves.</p>`,
+    body: `<p>Ma planif est un outil indépendant de planification scolaire primaire au Québec. Vos données restent dans ce navigateur ; exportez une sauvegarde <code>.json</code> pour les conserver ou les transférer entre la maison et l’école.</p>
+      <p class="hint" style="margin:0"><strong>Travailler sur 2 appareils (maison ↔ école) :</strong> exportez votre sauvegarde <code>.json</code> sur une clé USB ou le nuage de votre CSS, puis importez-la sur l’autre ordinateur. Évitez d’y inscrire des renseignements personnels sur les élèves.</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
 }
@@ -17,8 +18,8 @@ export function openAbout() {
 export function openSources() {
   return formDialog({
     title: 'Sources pédagogiques',
-    body: `<p>Le catalogue indique s’appuyer sur le PFEQ, les progressions des apprentissages, le programme-cycle du préscolaire, le CCQ, les cadres d’évaluation et les apprentissages à prioriser du MEQ.</p>
-      <p>Ces références figurent dans le <a href="pda.json" target="_blank" rel="noopener">catalogue pédagogique (JSON)</a>. Les documents originaux et leurs liens précis ne sont pas inclus ; la correspondance avec les sources officielles reste à vérifier.</p>`,
+    body: `<p>Le catalogue s’appuie sur le PFEQ, les Progressions des apprentissages (PDA), le Programme-cycle de l’éducation préscolaire (2021), le programme Culture et citoyenneté québécoise (CCQ 2024 et contenus obligatoires en éducation à la sexualité), les Cadres d’évaluation et les Apprentissages à prioriser du MEQ.</p>
+      <p>Ces références figurent dans le <a href="pda.json" target="_blank" rel="noopener">catalogue pédagogique (JSON)</a>. Ajustez toujours le suivi selon les normes et modalités d’évaluation de votre école.</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
 }
@@ -62,11 +63,13 @@ export function showLanding() {
   document.getElementById('btnEnter')?.focus();
 }
 
-export function setLandingInfo({ year = '', info = '' } = {}) {
+export function setLandingInfo({ year = '', info = '', ctaLabel = '' } = {}) {
   const y = document.getElementById('landingYear');
   const i = document.getElementById('landingInfo');
+  const lbl = document.getElementById('btnEnterLabel');
   if (y) y.textContent = year;
   if (i) i.textContent = info;
+  if (lbl && ctaLabel) lbl.textContent = ctaLabel;
 }
 
 export function initLanding() {
