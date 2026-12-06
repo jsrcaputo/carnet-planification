@@ -6,14 +6,15 @@ import { isBlankLesson, clearBlankLessons } from './moves.js';
 import { search } from './search.js';
 import { buildDemoDoc } from './demo.js';
 import { esc } from './util.js';
-import { $, $$, toast, openMenu, isMenuOpen, confirmDialog, formDialog, download, pickFile } from './ui/dom.js';
+import { $, $$, toast, openMenu, isMenuOpen, confirmDialog, formDialog } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { openLessonDialog } from './ui/lesson-dialog.js';
 import { openSettings } from './ui/settings.js';
 import { renderSidePanel, pendingPrepCount } from './ui/side-panel.js';
-import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo } from './ui/landing.js';
+import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo, setLandingDropHandler } from './ui/landing.js';
+import { openJsonFile, saveJsonFile, attachFileHandle, hasLinkedFile, linkedFileName, clearLinkedFile } from './ui/file-save.js';
 import { applyTemplateDialog, duplicateWeekDialog, pickFromBackupDialog, shortcutsHelpDialog } from './ui/actions.js';
-import { renderAnnual, printAnnual, openTermReport, openNotionLessonsDialog } from './views/annual.js';
+import { renderAnnual, printAnnual, annualPrintPayload, openTermReport, openNotionLessonsDialog } from './views/annual.js';
 import { renderMonth } from './views/monthly.js';
 import { renderWeek } from './views/weekly.js';
 import { renderDay } from './views/daily.js';
@@ -39,6 +40,9 @@ function captureFocusTarget() {
   }
   if (a.hasAttribute?.('data-target-comp') && a.hasAttribute?.('data-term')) {
     return `[data-target-comp="${CSS.escape(a.getAttribute('data-target-comp'))}"][data-term="${CSS.escape(a.getAttribute('data-term'))}"]`;
+  }
+  if (a.hasAttribute?.('data-plan-toggle') && a.hasAttribute?.('data-term')) {
+    return `[data-plan-toggle="${CSS.escape(a.getAttribute('data-plan-toggle'))}"][data-term="${CSS.escape(a.getAttribute('data-term'))}"]`;
   }
   for (const attr of ['data-prep', 'data-custom-prep', 'data-day-prep', 'data-quick-done', 'data-done', 'data-sub', 'data-idea', 'data-lesson']) {
     if (a.hasAttribute?.(attr)) return `[${attr}="${CSS.escape(a.getAttribute(attr))}"]`;
@@ -71,6 +75,7 @@ function hasUserData(d) {
   return d.lessons.length > 0
     || d.ideas.length > 0
     || d.annualTargets.length > 0
+    || (d.annualThemes?.length || 0) > 0
     || d.calendarExceptions.length > 0
     || Object.values(d.timetable.template).some((t) => t && t.catalogId);
 }
@@ -101,6 +106,8 @@ async function boot() {
   if (!doc) doc = defaultDoc(cat, today);
 
   let pendingScope = 'all';
+  let dirtySinceFileSave = false;
+  let suppressDirtyMark = false;
   const store = createStore(doc, localStorage, { onError: (msg) => toast(msg, { kind: 'error' }) });
   let savedGroup = '';
   let welcomeDismissed = false;
@@ -116,8 +123,14 @@ async function boot() {
     date: inYear(doc, today) ? today : doc.year.debut,
     groupId: savedGroup,
     niveauId: '',
+    annualMode: 'planner',
     annualSubject: '',
     annualFilter: 'all',
+    annualHideSeen: false,
+    annualPickerOpen: undefined,
+    annualPickerFilter: '',
+    annualPickerQuery: '',
+    annualMobileTerm: undefined,
     prepOnlyPending: false,
     highlightNotionId: '',
     reminderDismissed: false,
@@ -321,7 +334,23 @@ async function boot() {
       }
     }
 
-    // Desktop left sidebar footer
+    // Desktop left sidebar footer (file-first save + settings + theme + honest local note)
+    const sbSave = $('#btnSidebarSave');
+    const sbSaveLbl = $('#sidebarSaveLabel');
+    const sbDot = $('#unsavedDot');
+    const showUnsaved = dirtySinceFileSave && !store.isDemo();
+    if (sbSave) {
+      sbSave.disabled = store.isDemo();
+      sbSave.classList.toggle('has-unsaved', showUnsaved);
+      sbSave.title = hasLinkedFile()
+        ? `Enregistrer dans « ${linkedFileName()} » (Ctrl+S)`
+        : 'Enregistrer votre fichier de sauvegarde .json (Ctrl+S)';
+    }
+    if (sbSaveLbl) {
+      sbSaveLbl.textContent = hasLinkedFile() ? 'Enregistrer (Ctrl+S)' : 'Enregistrer (.json)';
+    }
+    if (sbDot) sbDot.hidden = !showUnsaved;
+
     const sbTheme = $('#btnSidebarTheme');
     if (sbTheme) {
       sbTheme.innerHTML = `${icon(isDark ? 'sun' : 'moon', 'ico ico-sm')}<span>${isDark ? 'Thème clair' : 'Thème sombre'}</span>`;
@@ -330,9 +359,13 @@ async function boot() {
     if (sbNote) {
       sbNote.textContent = store.isDemo()
         ? 'Mode démo · rien n’est enregistré'
-        : d.preferences.lastExportAt
-          ? `Local · sauvegardé le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
-          : 'Enregistré sur cet appareil';
+        : hasLinkedFile()
+          ? `Fichier lié : ${linkedFileName()}`
+          : showUnsaved
+            ? 'Modifications non enregistrées (.json)'
+            : d.preferences.lastExportAt
+              ? `Sauvegarde du ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
+              : 'Cache local · sauvegardez en .json';
     }
 
     $('#yearPill').textContent = d.year.libelle || '';
@@ -405,24 +438,28 @@ async function boot() {
   }
 
   function renderLandingInfo(d) {
+    const tw = termWeekInfo(d, today);
+    const termLabel = tw ? `Étape ${tw.termIndex} · Sem. ${tw.week}/${tw.total}` : '';
     if (store.isDemo()) {
-      setLandingInfo({ year: d.year.libelle || '', info: 'Mode démo actif (rien n’est enregistré)', ctaLabel: 'Continuer la démo' });
+      setLandingInfo({ year: d.year.libelle || '', info: 'Mode démo actif (rien n’est enregistré)', ctaLabel: 'Continuer la démo', termLabel });
       return;
     }
     if (hasUserData(d)) {
       const exp = d.preferences.lastExportAt
-        ? ` · sauvegarde du ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
-        : '';
+        ? ` · fichier sauvegardé le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
+        : ' · pensez à enregistrer en .json';
       setLandingInfo({
         year: d.year.libelle || '',
-        info: `Carnet local : ${d.lessons.length} séance(s)${exp}`,
+        info: `Cache navigateur : ${d.lessons.length} séance(s)${exp}`,
         ctaLabel: 'Ouvrir ma planification',
+        termLabel,
       });
     } else {
       setLandingInfo({
         year: d.year.libelle || '',
-        info: 'Aucune planification enregistrée dans ce navigateur pour l’instant.',
+        info: 'Ouvrez votre fichier .json ou configurez une nouvelle année.',
         ctaLabel: 'Configurer mon année',
+        termLabel,
       });
     }
   }
@@ -471,21 +508,38 @@ async function boot() {
     }
   }
 
-  function exportJson() {
+  async function exportJson({ saveAs = false } = {}) {
+    if (store.isDemo()) {
+      toast('Quittez la démo pour enregistrer votre propre fichier .json.');
+      return false;
+    }
     ctx.flushPending();
     const d = store.get();
-    download(exportFilename(d, todayISO()), JSON.stringify(d, null, 2));
-    if (!store.isDemo()) {
-      pendingScope = 'chrome';
-      store.update((x) => { x.preferences.lastExportAt = new Date().toISOString(); });
-      pendingScope = 'all';
+    const res = await saveJsonFile(exportFilename(d, todayISO()), JSON.stringify(d, null, 2), { saveAs });
+    if (!res.ok) return false;
+    dirtySinceFileSave = false;
+    suppressDirtyMark = true;
+    pendingScope = 'chrome';
+    store.update((x) => { x.preferences.lastExportAt = new Date().toISOString(); });
+    pendingScope = 'all';
+    suppressDirtyMark = false;
+    if (res.mode === 'file') {
+      toast(`Enregistré dans « ${res.name} ».`);
+    } else {
+      toast('Sauvegarde .json téléchargée — conservez-la dans OneDrive ou sur votre ordinateur.');
     }
-    toast('Sauvegarde .json téléchargée — placez-la dans OneDrive/Google Drive pour la rouvrir sur un autre appareil.');
+    return true;
   }
 
-  async function importJson() {
-    const file = await pickFile();
-    if (!file) return false;
+  async function importJson(droppedFile = null) {
+    let file = droppedFile;
+    let handle = null;
+    if (!file) {
+      const picked = await openJsonFile();
+      if (!picked) return false;
+      file = picked.file;
+      handle = picked.handle;
+    }
     let raw;
     try { raw = JSON.parse(await file.text()); } catch { toast('Ce fichier n’est pas un JSON valide.', { kind: 'error' }); return false; }
     const { doc: next, errors, warnings } = normalizeDoc(raw, cat);
@@ -496,32 +550,37 @@ async function boot() {
     const cur = store.get();
     const curHasData = hasUserData(cur);
     const res = await formDialog({
-      title: 'Importer une sauvegarde',
+      title: 'Ouvrir une sauvegarde',
       body: `<p>${curHasData ? 'Remplacer les données actuelles par' : 'Ouvrir la sauvegarde'} « <strong>${esc(next.year.libelle)}</strong> » ?</p>
         <div class="import-compare">
           <div><small>Actuel (${esc(cur.year.libelle)})</small><strong class="num">${cur.lessons.length} séance(s) · ${cur.ideas.length} idée(s)</strong></div>
           <div><small>Fichier (${esc(next.year.libelle)})</small><strong class="num">${next.lessons.length} séance(s) · ${next.ideas.length} idée(s)</strong></div>
         </div>
         ${warnings.length ? `<ul class="preview-list warn">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-        <p class="hint">Ctrl+Z annule l'import après coup.</p>`,
+        <p class="hint">Ctrl+Z annule l'import après coup.${handle ? ' Enregistrer (Ctrl+S) mettra directement à jour ce fichier.' : ''}</p>`,
       actions: curHasData
         ? [
           { label: 'Annuler', value: 'cancel' },
-          { label: 'Importer', value: 'import' },
-          { label: 'Exporter l’actuel puis importer', value: 'backup_import', primary: true, icon: icon('download', 'ico ico-sm') },
+          { label: 'Ouvrir', value: 'import' },
+          { label: 'Enregistrer l’actuel puis ouvrir', value: 'backup_import', primary: true, icon: icon('save', 'ico ico-sm') },
         ]
         : [
           { label: 'Annuler', value: 'cancel' },
-          { label: 'Importer', value: 'import', primary: true, icon: icon('upload', 'ico ico-sm') },
+          { label: 'Ouvrir', value: 'import', primary: true, icon: icon('upload', 'ico ico-sm') },
         ],
     });
     if (!res || res.action === 'cancel') return false;
-    if (res.action === 'backup_import') exportJson();
+    if (res.action === 'backup_import') await exportJson({ saveAs: true });
     if (store.isDemo()) exitDemo();
-    if (store.replace(next, { undoLabel: 'import' })) {
+    attachFileHandle(handle);
+    dirtySinceFileSave = false;
+    suppressDirtyMark = true;
+    const replaced = store.replace(next, { undoLabel: 'import' });
+    suppressDirtyMark = false;
+    if (replaced) {
       ui.date = inYear(next, todayISO()) ? todayISO() : next.year.debut;
       ui.welcome = false;
-      ctx.toast('Import réussi.', { undo: true });
+      ctx.toast(handle ? `Fichier « ${file.name} » ouvert (Ctrl+S l’enregistrera directement).` : 'Sauvegarde ouverte.', { undo: true });
       return true;
     }
     return false;
@@ -529,13 +588,22 @@ async function boot() {
 
   async function newYear() {
     if (store.isDemo()) { toast('Quittez la démo avant de créer une nouvelle année.'); return; }
-    const ok = await confirmDialog('Créer une nouvelle année à partir de celle-ci ? Profil, groupes, horaire, couleurs, blocs perso, tags, routines et bloc de suppléance sont conservés ; séances, objectifs, suivi, mémos et pédagos/congés sont vidés.', {
-      title: 'Nouvelle année (cloner)', ok: 'Sauvegarder puis cloner',
-      details: '<p class="hint">Une sauvegarde .json de l’année actuelle sera d’abord téléchargée. Vérifiez ensuite les dates et regénérez vos routines dans Paramètres › Horaire.</p>',
+    let keepAnnual = true;
+    const res = await formDialog({
+      title: 'Nouvelle année (cloner)',
+      body: `<p>Créer une nouvelle année à partir de celle-ci ? Profil, groupes, horaire, couleurs, blocs perso, tags, routines et bloc de suppléance sont conservés ; séances, suivi, mémos et pédagos/congés sont vidés.</p>
+        <label class="check"><input type="checkbox" name="keepAnnual" checked> Conserver mon planificateur annuel (thèmes, notions ciblées et compétences au bulletin)</label>
+        <p class="hint" style="margin:0">Une sauvegarde .json de l’année actuelle sera d’abord enregistrée. Vérifiez ensuite les dates et regénérez vos routines dans Paramètres › Horaire.</p>`,
+      actions: [{ label: 'Annuler', value: 'cancel' }, { label: 'Sauvegarder puis cloner', value: 'ok', primary: true, icon: icon('refresh', 'ico ico-sm') }],
+      onSubmit(_, form) {
+        keepAnnual = Boolean(form.keepAnnual?.checked);
+        return true;
+      },
     });
-    if (!ok) return;
-    exportJson();
-    const next = cloneForNewYear(store.get());
+    if (!res || res.action !== 'ok') return;
+    await exportJson();
+    clearLinkedFile();
+    const next = cloneForNewYear(store.get(), { keepAnnualTargets: keepAnnual });
     if (store.replace(next, { undoLabel: 'nouvelle année' })) {
       ui.date = next.year.debut;
       openSettings(ctx, 'annee');
@@ -560,7 +628,9 @@ async function boot() {
   async function eraseAll() {
     const ok = await confirmDialog('Effacer toutes les données de ce navigateur ? Cette action ne peut pas être annulée après rechargement.', { title: 'Tout effacer', ok: 'Exporter puis effacer', danger: true });
     if (!ok) return;
-    exportJson();
+    await exportJson();
+    clearLinkedFile();
+    dirtySinceFileSave = false;
     ui.welcome = true;
     try { localStorage.removeItem(WELCOME_KEY); } catch { /* ignore */ }
     store.replace(defaultDoc(cat, todayISO()), { undoLabel: 'effacement' });
@@ -616,10 +686,14 @@ async function boot() {
     const root = document.getElementById('print-root');
     if (document.body.dataset.print || !root || root.innerHTML) return;
     const d = store.get();
-    if (ui.view === 'day') {
+    if (ui.view === 'year') {
+      const { mode, html } = annualPrintPayload(ctx);
+      root.innerHTML = html;
+      document.body.dataset.print = mode;
+    } else if (ui.view === 'day') {
       root.innerHTML = substitutionHtml(projectSubstitution(d, cat, ui.date, { groupId: ui.groupId }));
       document.body.dataset.print = 'sub';
-    } else if (ui.view !== 'year') {
+    } else {
       const monday = mondayOf(ui.date);
       root.innerHTML = weekHtml(d, cat, projectWeek(d, cat, monday, ui.groupId), `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`, d.weekMemos?.[monday] || '', { groupId: ui.groupId });
       document.body.dataset.print = 'week';
@@ -636,6 +710,9 @@ async function boot() {
   $('#btnLandingImport').onclick = async () => {
     if (await importJson()) enterApp({ immediate: true });
   };
+  setLandingDropHandler(async (file) => {
+    if (await importJson(file)) enterApp({ immediate: true });
+  });
   $('#btnLandingDemo').disabled = false;
   $('#btnLandingDemo').onclick = () => { enterApp({ immediate: true }); startDemo(); };
 
@@ -668,6 +745,7 @@ async function boot() {
   };
   $('#btnGroups').onclick = () => openSettings(ctx, 'profil');
   $('#singleGroupBtn')?.addEventListener('click', () => openSettings(ctx, 'profil'));
+  $('#btnSidebarSave')?.addEventListener('click', () => exportJson());
   $('#btnSidebarSettings')?.addEventListener('click', () => openSettings(ctx));
   $('#btnSidebarTheme')?.addEventListener('click', toggleTheme);
   $('#btnUndo').onclick = () => ctx.undo();
@@ -716,8 +794,9 @@ async function boot() {
       blankCount > 0 && { label: `Nettoyer ${blankCount} séance(s) vide(s)…`, icon: icon('broom', 'ico ico-sm'), run: cleanBlanks },
       '-',
       { section: 'Sauvegarde et archives' },
-      { label: 'Exporter (.json)', icon: icon('download', 'ico ico-sm'), run: exportJson },
-      { label: 'Importer (.json)…', icon: icon('upload', 'ico ico-sm'), run: importJson },
+      { label: hasLinkedFile() ? `Enregistrer (${linkedFileName()})` : 'Enregistrer (.json)  Ctrl+S', icon: icon('save', 'ico ico-sm'), disabled: store.isDemo(), run: () => exportJson() },
+      hasLinkedFile() && { label: 'Enregistrer une copie (.json)…', icon: icon('download', 'ico ico-sm'), disabled: store.isDemo(), run: () => exportJson({ saveAs: true }) },
+      { label: 'Ouvrir un fichier (.json)…', icon: icon('upload', 'ico ico-sm'), run: () => importJson() },
       { label: 'Puiser dans une sauvegarde (.json)…', icon: icon('archive', 'ico ico-sm'), run: () => pickFromBackupDialog(ctx) },
       { label: 'Nouvelle année (cloner)…', icon: icon('refresh', 'ico ico-sm'), run: newYear },
       store.isDemo() ? { label: 'Quitter la démo', icon: icon('close', 'ico ico-sm'), run: exitDemo } : { label: 'Mode Démo', icon: icon('sparkles', 'ico ico-sm'), run: startDemo },
@@ -772,7 +851,7 @@ async function boot() {
         openNotionLessonsDialog(ctx, n.id);
         return;
       }
-      ctx.setUI({ view: 'year', annualSubject: n.matiereId, annualFilter: 'all', highlightNotionId: n.id, niveauId: nv });
+      ctx.setUI({ view: 'year', annualMode: 'tracking', annualSubject: n.matiereId, annualFilter: 'all', highlightNotionId: n.id, niveauId: nv });
     }
   };
   let timer;
@@ -820,11 +899,16 @@ async function boot() {
   });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.search')) closeSearch(); });
 
-  // Global shortcuts (bypassed while a dialog, menu or search dropdown is open)
+  // Global shortcuts (Ctrl+S always saves file even while typing; others bypassed in dialogs/menus)
   document.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 's' && !isLandingOpen()) {
+      e.preventDefault();
+      exportJson();
+      return;
+    }
     if (isLandingOpen() || document.querySelector('dialog[open]') || isMenuOpen() || !results.hidden) return;
     const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
-    const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && !typing) {
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); ctx.undo(); return; }
       if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); ctx.redo(); return; }
@@ -853,7 +937,10 @@ async function boot() {
     }
   });
 
-  store.subscribe(() => render(pendingScope));
+  store.subscribe(() => {
+    if (!suppressDirtyMark && !store.isDemo()) dirtySinceFileSave = true;
+    render(pendingScope);
+  });
   render('all');
 }
 

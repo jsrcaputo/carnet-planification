@@ -80,4 +80,13 @@
   .print-annual .status { font-size: 7.6pt; border: 1px solid #94a3b8; border-radius: 2mm; padding: 0 1.4mm; white-space: nowrap; }
   .print-annual button { display: none !important; }
   .print-annual .prog-cell { text-align: center; }
+
+  .print-overview { page: week; }
+  .print-overview .po-table { table-layout: fixed; font-size: 8.2pt; }
+  .print-overview .po-table th:first-child { font-weight: 700; color: #1e293b; background: #f8fafc; }
+  .print-overview .po-theme { margin-bottom: 1.5mm; padding-left: 2mm; border-left: 2pt solid #4338ca; }
+  .print-overview .po-note { font-size: 7.4pt; color: #475569; font-style: italic; }
+  .print-overview .po-list { margin: 0; padding-left: 3.5mm; }
+  .print-overview .po-list li { margin-bottom: .5mm; line-height: 1.28; }
+  .print-overview .print-muted { color: #64748b; }
 }

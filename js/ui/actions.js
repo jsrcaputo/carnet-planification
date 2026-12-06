@@ -526,6 +526,7 @@ export function shortcutsHelpDialog() {
     ['/  ou  Ctrl+K', 'Ouvrir la recherche globale'],
     ['Ctrl+Z', 'Annuler la dernière action'],
     ['Ctrl+Shift+Z  ou  Ctrl+Y', 'Rétablir l’action annulée'],
+    ['Ctrl+S', 'Enregistrer votre fichier de sauvegarde (.json)'],
     ['Ctrl+Entrée', 'Enregistrer la fenêtre ouverte'],
     ['Alt+Entrée', 'Enregistrer et passer à la période suivante (séance)'],
     ['Échap', 'Effacer le filtre actif, puis fermer la fenêtre'],

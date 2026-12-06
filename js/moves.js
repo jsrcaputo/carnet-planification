@@ -40,21 +40,56 @@ export function placementError(doc, lesson, date, slotId, ignoreIds = new Set())
   return null;
 }
 
-/** Exchanges two unlocked single-period lessons in one atomic operation. */
+/** Exchanges two unlocked lessons atomically (1P↔1P, 2P↔2P, or 1P↔2P when both fit cleanly). */
 export function swapLessons(doc, idA, idB) {
   const a = doc.lessons.find((l) => l.id === idA);
   const b = doc.lessons.find((l) => l.id === idB);
   if (!a || !b || a.id === b.id) return { ok: false, error: 'Séances introuvables.' };
   if (a.locked || b.locked) return { ok: false, error: 'Impossible d’échanger une séance verrouillée.' };
-  if (a.span === 2 || b.span === 2) return { ok: false, error: 'L’échange direct fonctionne entre deux séances d’une période.' };
-  if (cellBlocked(doc, a.date, a.slotId) || cellBlocked(doc, b.date, b.slotId)) {
-    return { ok: false, error: 'Une des deux cases est verrouillée ou non scolaire.' };
+
+  let destA = { date: b.date, slotId: b.slotId };
+  let destB = { date: a.date, slotId: a.slotId };
+
+  // Adjacent same-day 1P ↔ 2P: flip cleanly inside their combined 3-period span ([1P][2P] ↔ [2P][1P]).
+  if (a.date === b.date && a.span !== b.span) {
+    const single = a.span === 1 ? a : b;
+    const dbl = a.span === 2 ? a : b;
+    const dblSecond = nextAdjacentPeriodId(doc, dbl.slotId);
+    if (dblSecond) {
+      let nextSingleSlot = null;
+      let nextDblSlot = null;
+      if (nextAdjacentPeriodId(doc, single.slotId) === dbl.slotId) {
+        nextDblSlot = single.slotId;
+        nextSingleSlot = dblSecond;
+      } else if (nextAdjacentPeriodId(doc, dblSecond) === single.slotId) {
+        nextSingleSlot = dbl.slotId;
+        nextDblSlot = dblSecond;
+      }
+      if (nextSingleSlot && nextDblSlot) {
+        destA = { date: a.date, slotId: a === single ? nextSingleSlot : nextDblSlot };
+        destB = { date: b.date, slotId: b === single ? nextSingleSlot : nextDblSlot };
+      }
+    }
   }
-  const tmp = { date: a.date, slotId: a.slotId };
-  a.date = b.date;
-  a.slotId = b.slotId;
-  b.date = tmp.date;
-  b.slotId = tmp.slotId;
+
+  const ignore = new Set([a.id, b.id]);
+  const errA = placementError(doc, a, destA.date, destA.slotId, ignore);
+  if (errA) return { ok: false, error: `Échange impossible : ${errA}` };
+  const errB = placementError(doc, b, destB.date, destB.slotId, ignore);
+  if (errB) return { ok: false, error: `Échange impossible : ${errB}` };
+
+  const cellsOf = (l, dest) => (l.span === 2 ? [dest.slotId, nextAdjacentPeriodId(doc, dest.slotId)] : [dest.slotId]);
+  if (destA.date === destB.date) {
+    const setA = new Set(cellsOf(a, destA));
+    if (cellsOf(b, destB).some((c) => setA.has(c))) {
+      return { ok: false, error: 'Échange impossible : les deux séances se chevaucheraient.' };
+    }
+  }
+
+  a.date = destA.date;
+  a.slotId = destA.slotId;
+  b.date = destB.date;
+  b.slotId = destB.slotId;
   return { ok: true, swapped: true, lesson: a, other: b };
 }
 
@@ -62,9 +97,9 @@ export function moveLesson(doc, id, date, slotId, { copy = false, swap = false }
   const lesson = doc.lessons.find((l) => l.id === id);
   if (!lesson) return { ok: false, error: 'Séance introuvable.' };
   if (!copy && lesson.locked) return { ok: false, error: 'Cette séance est verrouillée.' };
-  if (!copy && swap && lesson.span === 1) {
+  if (!copy && swap) {
     const other = lessonAt(doc, date, slotId);
-    if (other && other.id !== id && other.span === 1 && !other.locked && !cellBlocked(doc, date, slotId) && !cellBlocked(doc, lesson.date, lesson.slotId)) {
+    if (other && other.id !== id) {
       return swapLessons(doc, id, other.id);
     }
   }

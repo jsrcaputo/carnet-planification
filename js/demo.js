@@ -117,16 +117,118 @@ export function buildDemoDoc(cat, today) {
       coverageAction: d > 5 ? 'reinvesti' : 'vu',
     });
   }
-  const term = termOf(doc, anchor);
-  if (term) {
-    doc.annualTargets.push({
+  const sci = competencesFor(cat, 'science', ['3']).flatMap((c) => c.notions);
+  const ccq = competencesFor(cat, 'ccq', ['3']).flatMap((c) => c.notions);
+  const arts = competencesFor(cat, 'arts_plastiques', ['3']).flatMap((c) => c.notions);
+  const pickIds = (arr, start, count) => arr.slice(start, start + count).map((n) => n.id);
+  const es3 = ccq.find((n) => n.obligatoireES);
+
+  const e1Notions = [...new Set([
+    ...pickIds(nf, 0, 4),
+    ...pickIds(nm, 0, 3),
+    ...pickIds(nu, 0, 2),
+    ...pickIds(sci, 0, 2),
+    ...pickIds(arts, 0, 1),
+  ])];
+  const e2Notions = [...new Set([
+    ...pickIds(nf, 2, 5), // includes spiral overlap from e1
+    ...pickIds(nm, 3, 4),
+    ...pickIds(nu, 1, 2),
+    ...pickIds(sci, 2, 2),
+    ...(ccq[0] ? [ccq[0].id] : []),
+  ])];
+  const e3Notions = [...new Set([
+    ...pickIds(nf, 6, 4),
+    ...pickIds(nm, 6, 4),
+    ...pickIds(nu, 3, 2),
+    ...pickIds(sci, 4, 2),
+    ...(es3 ? [es3.id] : []),
+    ...pickIds(arts, 1, 1),
+  ])];
+
+  doc.annualTargets = [
+    {
       id: uid('obj'),
-      termId: term.id,
+      termId: 'e1',
       groupId: 'g1',
       niveauId: '3',
-      notionIds: nf.slice(0, 6).map((n) => n.id),
-      evalCompetenceIds: ['fra_lire', 'fra_ecrire'],
-    });
-  }
+      notionIds: e1Notions,
+      evalCompetenceIds: ['fra_lire', 'fra_ecrire', 'mat_c2', 'us_c1'],
+    },
+    {
+      id: uid('obj'),
+      termId: 'e2',
+      groupId: 'g1',
+      niveauId: '3',
+      notionIds: e2Notions,
+      evalCompetenceIds: ['fra_lire', 'fra_ecrire', 'mat_c1', 'mat_c2', 'sci_demarche'],
+    },
+    {
+      id: uid('obj'),
+      termId: 'e3',
+      groupId: 'g1',
+      niveauId: '3',
+      notionIds: e3Notions,
+      evalCompetenceIds: ['fra_lire', 'fra_ecrire', 'fra_oral', 'mat_c1', 'mat_c2', 'us_c1', 'sci_demarche', 'ccq_c1', 'ap_c1'],
+    },
+  ];
+
+  doc.annualThemes = [
+    {
+      id: uid('thm'),
+      termId: 'e1',
+      groupId: 'g1',
+      niveauId: '3',
+      titre: 'La rentrée et mon milieu',
+      periode: 'Sept–Oct',
+      note: 'Album de rentrée · Sortie au parc du quartier',
+      couleur: '#2563eb',
+      notionIds: [...pickIds(nf, 0, 2), ...pickIds(nu, 0, 1)].filter(Boolean),
+    },
+    {
+      id: uid('thm'),
+      termId: 'e2',
+      groupId: 'g1',
+      niveauId: '3',
+      titre: 'Iroquoiens vers 1500 & récits',
+      periode: 'Nov–Déc',
+      note: 'SAÉ interdisciplinaire Français + Univers social · Maquette maison longue',
+      couleur: '#d97706',
+      notionIds: [...pickIds(nf, 2, 2), ...pickIds(nu, 1, 2)].filter(Boolean),
+    },
+    {
+      id: uid('thm'),
+      termId: 'e2',
+      groupId: 'g1',
+      niveauId: '3',
+      titre: 'Fractions et expériences d’hiver',
+      periode: 'Jan–Fév',
+      note: 'Ateliers de manipulation · Expériences états de la matière',
+      couleur: '#059669',
+      notionIds: [...pickIds(nm, 3, 2), ...pickIds(sci, 2, 1)].filter(Boolean),
+    },
+    {
+      id: uid('thm'),
+      termId: 'e3',
+      groupId: 'g1',
+      niveauId: '3',
+      titre: 'Récits d’aventure & découvertes',
+      periode: 'Mar–Avr',
+      note: 'Cercle de lecture · Projet scientifique',
+      couleur: '#7c3aed',
+      notionIds: [...pickIds(nf, 6, 2), ...pickIds(sci, 4, 2)].filter(Boolean),
+    },
+    {
+      id: uid('thm'),
+      termId: 'e3',
+      groupId: 'g1',
+      niveauId: '3',
+      titre: 'Vivre ensemble & bilan de fin d’année',
+      periode: 'Mai–Juin',
+      note: 'Exposition des projets · Activités de clôture',
+      couleur: '#0284c7',
+      notionIds: [...(es3 ? [es3.id] : []), ...pickIds(arts, 1, 1)].filter(Boolean),
+    },
+  ];
   return doc;
 }

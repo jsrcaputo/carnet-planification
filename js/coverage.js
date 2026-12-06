@@ -1,7 +1,9 @@
 // Coverage is always derived from lessons and annual targets; it is never stored.
 import { EVAL_TAG } from './storage.js';
-import { isSchoolDay } from './calendar.js';
+import { isSchoolDay, schoolDays, termWeekInfo } from './calendar.js';
 import { bulletinCompetenceId, resolveCompetenceId } from './catalog.js';
+
+export const TERM_PERIODS = ['Sept–Oct', 'Nov–Déc', 'Jan–Fév', 'Mar–Avr', 'Mai–Juin'];
 
 const RANK = { a_voir: 0, planifie: 1, vu: 2, reinvesti: 3 };
 
@@ -29,6 +31,55 @@ export function targetsFor(doc, { groupId = '', niveauId = '', termId = '' } = {
   return doc.annualTargets.filter(
     (t) => (!termId || t.termId === termId) && (!groupId || !t.groupId || t.groupId === groupId) && (!niveauId || !t.niveauId || t.niveauId === niveauId),
   );
+}
+
+/** Themes / projects / SAÉ matching scope (niveauId === '' matches all levels for multiniveau sharing). */
+export function themesFor(doc, { termId = '', groupId = '', niveauId = '' } = {}) {
+  const list = (doc.annualThemes || []).filter(
+    (th) => (!termId || th.termId === termId)
+      && (!groupId || !th.groupId || th.groupId === groupId)
+      && (!niveauId || !th.niveauId || th.niveauId === niveauId),
+  );
+  const rank = (p) => {
+    const i = TERM_PERIODS.indexOf(p);
+    return i >= 0 ? i : 99;
+  };
+  return [...list].sort((a, b) => rank(a.periode) - rank(b.periode));
+}
+
+/** Returns 0-based term indices where a notion is targeted in scope (powers spiral badges like É1·É3). */
+export function notionTermIndices(doc, notionId, { groupId = '', niveauId = '' } = {}) {
+  const out = [];
+  doc.year.terms.forEach((term, idx) => {
+    if (targetNotionSet(doc, { groupId, niveauId, termId: term.id }).has(notionId)) out.push(idx);
+  });
+  return out;
+}
+
+/** Teaching capacity (school days, weeks) and automatic calendar milestones (Fêtes, Relâche, Épreuves MEQ) for a term. */
+export function termCapacity(doc, term, niveauId = '') {
+  if (!term?.debut || !term?.fin) return { days: 0, weeks: 0, milestones: [] };
+  const days = schoolDays(doc, term.debut, term.fin).length;
+  const weeks = termWeekInfo(doc, term.debut)?.total || 0;
+  const milestones = [];
+  const exInTerm = (doc.calendarExceptions || []).filter((e) => e.date >= term.debut && e.date <= term.fin);
+  const hasFetes = exInTerm.some((e) => /des\s+f[eê]tes|no[eë]l/i.test(e.titre || '') || (e.date.slice(5) >= '12-20' || e.date.slice(5) <= '01-05'));
+  const hasRelache = exInTerm.some((e) => /rel[aâ]che/i.test(e.titre || '') || (e.date.slice(5) >= '02-26' && e.date.slice(5) <= '03-14'));
+  if (hasFetes) milestones.push('Fêtes');
+  if (hasRelache) milestones.push('Relâche');
+  if (term.id === 'e3' && (niveauId === '4' || niveauId === '6')) milestones.push('Épreuves MEQ');
+  return { days, weeks, milestones };
+}
+
+/** Mandatory Éducation à la sexualité (CCQ) notions for `niveauId` not yet placed in any term. */
+export function missingESNotions(cat, doc, { groupId = '', niveauId = '' } = {}) {
+  if (!niveauId || niveauId.startsWith('presco')) return [];
+  const placed = targetNotionSet(doc, { groupId, niveauId });
+  const out = [];
+  for (const n of cat.notionById.values()) {
+    if (n.obligatoireES && n.niveaux.includes(niveauId) && !placed.has(n.id)) out.push(n);
+  }
+  return out;
 }
 
 /** Set of notion IDs marked as term objectives in scope. */

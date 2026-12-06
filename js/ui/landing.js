@@ -5,12 +5,13 @@ const SKIP_KEY = 'maplanif.accueil';
 const LEAVE_MS = 380;
 
 const root = document.documentElement;
+let dropHandler = null;
 
 export function openAbout() {
   return formDialog({
     title: 'À propos',
-    body: `<p>Ma planif est un outil indépendant de planification scolaire primaire au Québec. Vos données restent dans ce navigateur ; exportez une sauvegarde <code>.json</code> pour les conserver ou les transférer entre la maison et l’école.</p>
-      <p class="hint" style="margin:0"><strong>Travailler sur 2 appareils (maison ↔ école) :</strong> exportez votre sauvegarde <code>.json</code> sur une clé USB ou le nuage de votre CSS, puis importez-la sur l’autre ordinateur. Évitez d’y inscrire des renseignements personnels sur les élèves.</p>`,
+    body: `<p>Ma planif est un outil indépendant de planification scolaire primaire au Québec, sans compte ni serveur.</p>
+      <p class="hint" style="margin:0"><strong>Travailler à l’école et à la maison (portables CSS) :</strong> le navigateur garde un cache temporaire, mais votre vraie copie de sécurité est votre fichier <code>.json</code> enregistré sur OneDrive, Google Drive ou clé USB. Utilisez <strong>Enregistrer (.json)</strong> (<code>Ctrl+S</code>) régulièrement — sur Chrome et Edge, le même fichier est mis à jour en un clic. Évitez d’y inscrire des renseignements personnels sur les élèves.</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
 }
@@ -63,13 +64,19 @@ export function showLanding() {
   document.getElementById('btnEnter')?.focus();
 }
 
-export function setLandingInfo({ year = '', info = '', ctaLabel = '' } = {}) {
+export function setLandingInfo({ year = '', info = '', ctaLabel = '', termLabel = '' } = {}) {
   const y = document.getElementById('landingYear');
   const i = document.getElementById('landingInfo');
   const lbl = document.getElementById('btnEnterLabel');
+  const pill = document.getElementById('landingTermPill');
   if (y) y.textContent = year;
   if (i) i.textContent = info;
   if (lbl && ctaLabel) lbl.textContent = ctaLabel;
+  if (pill) pill.textContent = termLabel;
+}
+
+export function setLandingDropHandler(fn) {
+  dropHandler = typeof fn === 'function' ? fn : null;
 }
 
 export function initLanding() {
@@ -82,6 +89,28 @@ export function initLanding() {
   document.getElementById('btnLandingAbout')?.addEventListener('click', openAbout);
   document.getElementById('btnLandingSources')?.addEventListener('click', openSources);
   document.getElementById('btnHome')?.addEventListener('click', showLanding);
+
+  // Drag & drop a .json backup directly onto the Import card
+  const dropZone = document.getElementById('landingDropZone');
+  if (dropZone) {
+    const setOver = (on) => dropZone.classList.toggle('is-dragover', on);
+    dropZone.addEventListener('dragover', (e) => {
+      if (!dropHandler) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setOver(true);
+    });
+    dropZone.addEventListener('dragleave', (e) => {
+      if (!dropZone.contains(e.relatedTarget)) setOver(false);
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      setOver(false);
+      const file = e.dataTransfer?.files?.[0];
+      if (file && dropHandler) dropHandler(file);
+    });
+  }
+
   document.addEventListener('keydown', (e) => {
     if (!isLandingOpen() || document.querySelector('dialog[open]') || e.key !== 'Enter' || e.target.closest?.('input, button, a, summary, select, textarea')) return;
     e.preventDefault();

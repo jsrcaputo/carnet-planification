@@ -8,7 +8,10 @@ import {
   setSpan, ideaToLesson, isBlankLesson, clearBlankLessons, createFollowUpLesson, lessonToIdea, markDayDone,
   nextPlannableCell, lastLessonBefore, suggestedTemplate,
 } from '../js/moves.js';
-import { notionStatuses, evaluations, targetNotionSet, targetEvalSet, termSummary, lessonsForNotion, lessonsForCompetenceEval, groupCoverageCounts } from '../js/coverage.js';
+import {
+  notionStatuses, evaluations, targetNotionSet, targetEvalSet, termSummary, lessonsForNotion,
+  lessonsForCompetenceEval, groupCoverageCounts, termCapacity, themesFor, notionTermIndices, missingESNotions,
+} from '../js/coverage.js';
 import { termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, holidayRanges, schoolDayCount, isSchoolDay } from '../js/calendar.js';
 import { projectSubstitution, substitutionHtml, substitutionText, multiSubstitutionHtml } from '../js/print.js';
 import { createStore } from '../js/store.js';
@@ -429,6 +432,50 @@ test('swapLessons, shiftDay blank absorption & includeLocked, follow-up, lessonT
   assert.equal(doc.lessons.find((x) => x.id === 'b').slotId, 'p1');
   assert.equal(swapLessons(doc, 'a', 'lk').ok, false);
 
+  // 2P ↔ 2P double-block swap across two days, plus 1P ↔ 2P cross-day & adjacent same-day flip
+  const dSwap = baseDoc();
+  dSwap.lessons = [
+    L(MON, 'p1', { id: 'dbl1', titre: 'Atelier 1', span: 2 }),
+    L('2026-12-01', 'p1', { id: 'dbl2', titre: 'Atelier 2', span: 2 }),
+  ];
+  const sw2 = moveLesson(dSwap, 'dbl1', '2026-12-01', 'p1', { swap: true });
+  assert.ok(sw2.ok && sw2.swapped);
+  assert.equal(dSwap.lessons.find((x) => x.id === 'dbl1').date, '2026-12-01');
+  assert.equal(dSwap.lessons.find((x) => x.id === 'dbl2').date, MON);
+
+  // 1P ↔ 2P across days (succeeds when 2P target slot has free adjacent period, refused before recess)
+  const dMixed = baseDoc();
+  dMixed.lessons = [
+    L(MON, 'p1', { id: 'm2p', span: 2 }),
+    L('2026-12-01', 'p1', { id: 'm1p', span: 1 }),
+    L('2026-12-01', 'p4', { id: 'mBlock', span: 1 }),
+  ];
+  const swCross = moveLesson(dMixed, 'm2p', '2026-12-01', 'p1', { swap: true });
+  assert.ok(swCross.ok && swCross.swapped);
+  assert.equal(dMixed.lessons.find((x) => x.id === 'm2p').date, '2026-12-01');
+  assert.equal(dMixed.lessons.find((x) => x.id === 'm1p').date, MON);
+  assert.equal(moveLesson(dMixed, 'm2p', '2026-12-01', 'p4', { swap: true }).ok, false); // recess blocks p4+p5
+
+  // Adjacent same-day 1P ↔ 2P flips cleanly inside combined 3-period footprint without overlap
+  const dAdj = baseDoc();
+  dAdj.timetable.periods = [
+    { id: 'p1', type: 'periode', debut: '08:00', fin: '09:00' },
+    { id: 'p2', type: 'periode', debut: '09:00', fin: '10:00' },
+    { id: 'p3', type: 'periode', debut: '10:00', fin: '11:00' },
+  ];
+  dAdj.lessons = [
+    L(MON, 'p1', { id: 's1', span: 1 }),
+    L(MON, 'p2', { id: 's2', span: 2 }),
+  ];
+  const swAdj = moveLesson(dAdj, 's1', MON, 'p2', { swap: true });
+  assert.ok(swAdj.ok && swAdj.swapped);
+  assert.equal(dAdj.lessons.find((x) => x.id === 's2').slotId, 'p1');
+  assert.equal(dAdj.lessons.find((x) => x.id === 's1').slotId, 'p3');
+  const swAdjBack = moveLesson(dAdj, 's2', MON, 'p3', { swap: true });
+  assert.ok(swAdjBack.ok && swAdjBack.swapped);
+  assert.equal(dAdj.lessons.find((x) => x.id === 's1').slotId, 'p1');
+  assert.equal(dAdj.lessons.find((x) => x.id === 's2').slotId, 'p2');
+
   // Follow-up marks original done & schedules "Suite — …"
   const fu = createFollowUpLesson(doc, 'a', { markDone: true });
   assert.ok(fu.ok);
@@ -518,4 +565,55 @@ test('holidayRanges, schoolDayCount, groupCoverageCounts, omniscient search & en
     assert.ok(!out.includes('Test secret'));
   }
   assert.ok(html.includes('Retour de la personne suppléante'));
+});
+
+test('annual planner: annualThemes normalization, multiniveau sharing, termCapacity, spiral, missingES and keepAnnualTargets clone', () => {
+  const demo = buildDemoDoc(cat, '2026-12-04');
+  assert.equal(demo.annualTargets.length, 3);
+  assert.ok(demo.annualThemes.length >= 4);
+
+  // termCapacity calculates real school days and automatic calendar milestones
+  const cap1 = termCapacity(demo, demo.year.terms[0], '4');
+  const cap2 = termCapacity(demo, demo.year.terms[1], '4');
+  const cap3 = termCapacity(demo, demo.year.terms[2], '4');
+  assert.ok(cap1.days > 35 && cap1.days < 55);
+  assert.ok(!cap1.milestones.includes('Fêtes')); // Fête du Travail in Sept must not trigger winter Fêtes
+  assert.ok(cap2.milestones.includes('Fêtes'));
+  assert.ok(cap3.milestones.includes('Relâche'));
+  assert.ok(cap3.milestones.includes('Épreuves MEQ'));
+  assert.ok(!termCapacity(demo, demo.year.terms[2], '3').milestones.includes('Épreuves MEQ'));
+
+  // Multiniveau shared theme (niveauId === '') appears for both levels & sorts chronologically
+  const doc = baseDoc();
+  doc.profile.niveauIds = ['3', '4'];
+  doc.annualThemes = [
+    { id: 't2', termId: 'e1', groupId: 'g1', niveauId: '', titre: 'Projet novembre', periode: 'Nov–Déc', note: 'Album', couleur: '#2563eb', notionIds: [] },
+    { id: 't1', termId: 'e1', groupId: 'g1', niveauId: '', titre: 'Rentrée classe', periode: 'Sept–Oct', note: '', couleur: '#4338ca', notionIds: [] },
+  ];
+  const norm = normalizeDoc(JSON.parse(JSON.stringify(doc)), cat);
+  assert.deepEqual(norm.errors, []);
+  const th3 = themesFor(norm.doc, { termId: 'e1', groupId: 'g1', niveauId: '3' });
+  const th4 = themesFor(norm.doc, { termId: 'e1', groupId: 'g1', niveauId: '4' });
+  assert.equal(th3.length, 2);
+  assert.equal(th4.length, 2);
+  assert.equal(th3[0].titre, 'Rentrée classe');
+
+  // Spiral notionTermIndices & missingESNotions
+  const fraN = competencesFor(cat, 'francais', ['3'])[0].notions[0];
+  doc.annualTargets = [
+    { id: 'o1', termId: 'e1', groupId: 'g1', niveauId: '3', notionIds: [fraN.id], evalCompetenceIds: [] },
+    { id: 'o3', termId: 'e3', groupId: 'g1', niveauId: '3', notionIds: [fraN.id], evalCompetenceIds: [] },
+  ];
+  assert.deepEqual(notionTermIndices(doc, fraN.id, { groupId: 'g1', niveauId: '3' }), [0, 2]);
+  const missing = missingESNotions(cat, doc, { groupId: 'g1', niveauId: '3' });
+  assert.ok(missing.length >= 1);
+  doc.annualTargets[1].notionIds.push(...missing.map((n) => n.id));
+  assert.equal(missingESNotions(cat, doc, { groupId: 'g1', niveauId: '3' }).length, 0);
+
+  // cloneForNewYear({ keepAnnualTargets: true }) preserves annualTargets & annualThemes
+  const kept = cloneForNewYear(demo, { keepAnnualTargets: true });
+  assert.equal(kept.annualTargets.length, demo.annualTargets.length);
+  assert.equal(kept.annualThemes.length, demo.annualThemes.length);
+  assert.equal(kept.lessons.length, 0);
+  assert.deepEqual(normalizeDoc(kept, cat).errors, []);
 });
