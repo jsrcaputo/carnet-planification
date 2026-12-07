@@ -14,6 +14,13 @@ import { renderSidePanel, pendingPrepCount } from './ui/side-panel.js';
 import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo, setLandingDropHandler } from './ui/landing.js';
 import { openJsonFile, saveJsonFile, attachFileHandle, hasLinkedFile, linkedFileName, clearLinkedFile } from './ui/file-save.js';
 import { applyTemplateDialog, duplicateWeekDialog, pickFromBackupDialog, shortcutsHelpDialog } from './ui/actions.js';
+import { CLOUD_CONFIG, isCloudConfigured } from './cloud-config.js';
+import { createCloudClient, AUTH_STORAGE_KEY } from './cloud.js';
+import { createCloudSync, CLOUD_META_KEY } from './cloud-sync.js';
+import {
+  openAuthDialog, openAccountDialog, openSyncChoiceDialog, openRecoveryPasswordDialog,
+  openCloudSetupDialog, syncStatusInfo,
+} from './ui/account.js';
 import { renderAnnual, printAnnual, annualPrintPayload, openTermReport, openNotionLessonsDialog } from './views/annual.js';
 import { renderMonth } from './views/monthly.js';
 import { renderWeek } from './views/weekly.js';
@@ -109,6 +116,76 @@ async function boot() {
   let dirtySinceFileSave = false;
   let suppressDirtyMark = false;
   const store = createStore(doc, localStorage, { onError: (msg) => toast(msg, { kind: 'error' }) });
+  const isLocalDev = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const showCloudUi = isCloudConfigured() || isLocalDev;
+  const cloudClient = createCloudClient(CLOUD_CONFIG);
+  let conflictDialogOpen = false;
+  let cloudSync;
+  const cloudCtx = {
+    client: cloudClient,
+    get sync() { return cloudSync; },
+    store,
+    cat,
+    exportJson: (...a) => exportJson(...a),
+    refreshUi: () => render('chrome'),
+    onSignedIn: async () => {
+      render('chrome');
+      await cloudSync.reconcile();
+      render('chrome');
+    },
+    onSignedOut: async ({ clearLocal = false } = {}) => {
+      await cloudClient.signOut();
+      cloudSync.clearMeta();
+      if (clearLocal) {
+        clearLinkedFile();
+        dirtySinceFileSave = false;
+        suppressDirtyMark = true;
+        store.replace(defaultDoc(cat, todayISO()));
+        suppressDirtyMark = false;
+        try { localStorage.removeItem(ACTIVE_GROUP_KEY); } catch { /* ignore */ }
+        savedGroup = '';
+        ui.groupId = '';
+        toast('Déconnecté et cache local vidé.');
+      } else {
+        toast('Déconnecté. Vos données locales restent disponibles.');
+      }
+      render('chrome');
+    },
+    onAccountDeleted: async () => {
+      render('chrome');
+      toast('Compte cloud et données supprimés.');
+    },
+  };
+  const promptConflictOnce = async (conflict) => {
+    if (conflictDialogOpen || !conflict) return;
+    conflictDialogOpen = true;
+    try { await openSyncChoiceDialog(cloudCtx, conflict); }
+    finally { conflictDialogOpen = false; }
+  };
+  cloudSync = createCloudSync({
+    client: cloudClient,
+    store,
+    cat,
+    storage: localStorage,
+    hasUserData,
+    normalizeDoc,
+    onStatusChange: () => render('chrome'),
+    onRemoteApply(remoteDoc) {
+      suppressDirtyMark = true;
+      dirtySinceFileSave = false;
+      store.replace(remoteDoc);
+      suppressDirtyMark = false;
+      ui.date = inYear(remoteDoc, todayISO()) ? todayISO() : remoteDoc.year.debut;
+      ui.welcome = false;
+    },
+    onConflict: (conflict) => { promptConflictOnce(conflict); },
+    onNotice: (msg) => toast(msg),
+  });
+  const openCloudAction = () => {
+    if (!cloudClient.isConfigured()) return openCloudSetupDialog();
+    if (cloudClient.isAuthenticated()) return openAccountDialog(cloudCtx);
+    return openAuthDialog(cloudCtx);
+  };
   let savedGroup = '';
   let welcomeDismissed = false;
   try {
@@ -334,7 +411,44 @@ async function boot() {
       }
     }
 
-    // Desktop left sidebar footer (file-first save + settings + theme + honest local note)
+    // Desktop left sidebar footer (cloud account + file-first save + settings + theme + status note)
+    const cloudInfo = syncStatusInfo(cloudSync.getState(), {
+      isConfigured: cloudClient.isConfigured(),
+      isAuthenticated: cloudClient.isAuthenticated(),
+      isDemo: store.isDemo(),
+    });
+    const sbAccount = $('#btnSidebarAccount');
+    const sbAccountLbl = $('#sidebarAccountLabel');
+    const sbSyncDot = $('#sidebarSyncDot');
+    const topAccount = $('#btnAccount');
+    const topSyncDot = $('#topbarSyncDot');
+    const showDot = cloudClient.isAuthenticated() && !store.isDemo();
+    if (sbAccount) {
+      sbAccount.hidden = !showCloudUi;
+      sbAccount.title = cloudClient.isAuthenticated()
+        ? `${cloudClient.getUser()?.email || 'Compte'} — ${cloudInfo.label}`
+        : cloudInfo.label;
+      sbAccount.classList.toggle('is-authed', cloudClient.isAuthenticated());
+    }
+    if (sbAccountLbl) {
+      sbAccountLbl.textContent = cloudClient.isAuthenticated()
+        ? (cloudClient.getUser()?.email || 'Mon compte')
+        : cloudInfo.label;
+    }
+    if (sbSyncDot) {
+      sbSyncDot.hidden = !showDot;
+      sbSyncDot.className = `sync-dot is-${cloudInfo.tone}`;
+    }
+    if (topAccount) {
+      topAccount.hidden = !showCloudUi;
+      topAccount.title = sbAccount?.title || cloudInfo.label;
+      topAccount.classList.toggle('is-authed', cloudClient.isAuthenticated());
+    }
+    if (topSyncDot) {
+      topSyncDot.hidden = !showDot;
+      topSyncDot.className = `sync-dot is-${cloudInfo.tone}`;
+    }
+
     const sbSave = $('#btnSidebarSave');
     const sbSaveLbl = $('#sidebarSaveLabel');
     const sbDot = $('#unsavedDot');
@@ -361,11 +475,13 @@ async function boot() {
         ? 'Mode démo · rien n’est enregistré'
         : hasLinkedFile()
           ? `Fichier lié : ${linkedFileName()}`
-          : showUnsaved
-            ? 'Modifications non enregistrées (.json)'
-            : d.preferences.lastExportAt
-              ? `Sauvegarde du ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
-              : 'Cache local · sauvegardez en .json';
+          : cloudClient.isAuthenticated()
+            ? cloudInfo.label
+            : showUnsaved
+              ? 'Modifications non enregistrées (.json)'
+              : d.preferences.lastExportAt
+                ? `Sauvegarde du ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
+                : 'Cache local · sauvegardez en .json';
     }
 
     $('#yearPill').textContent = d.year.libelle || '';
@@ -385,9 +501,20 @@ async function boot() {
 
   function renderBanners(d) {
     const items = [...startup];
+    const cloudState = cloudSync.getState();
+    const cloudSyncedOk = cloudClient.isAuthenticated()
+      && ['synced', 'idle', 'syncing', 'pending'].includes(cloudState.state);
     if (store.isDemo()) {
       items.push({ kind: 'demo', text: 'Démo 2026-2027 : données fictives, calendrier de l’Orée-du-Parc. Rien n’est enregistré.', action: 'Quitter la démo', run: () => { exitDemo(); toast('Retour à vos données.'); } });
-    } else if (ui.welcome && !isSetupDone(d)) {
+    } else {
+      if (cloudState.state === 'conflict' && cloudState.conflict) {
+        items.push({ kind: 'warn', text: 'Deux versions de votre planification existent (cet appareil et le cloud).', action: 'Choisir la version', run: () => promptConflictOnce(cloudState.conflict) });
+      } else if (cloudState.state === 'expired') {
+        items.push({ kind: 'error', text: 'Votre session cloud a expiré. Vos modifications locales restent enregistrées ici.', action: 'Se reconnecter', run: () => openAuthDialog(cloudCtx) });
+      } else if (cloudState.state === 'error' && cloudState.message) {
+        items.push({ kind: 'warn', text: `Synchro cloud : ${cloudState.message}`, action: 'Réessayer', run: () => cloudSync.flush() });
+      }
+      if (ui.welcome && !isSetupDone(d)) {
       const hasProfil = d.groups.length > 1 || (d.groups[0]?.nom && d.groups[0].nom !== 'Mon groupe') || d.profile.roleId !== 'titulaire' || d.profile.niveauIds.join(',') !== '4';
       const hasConges = d.calendarExceptions.length > 0;
       const hasTpl = Object.values(d.timetable.template).some((t) => t && t.catalogId);
@@ -412,11 +539,12 @@ async function boot() {
           try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* ignore */ }
         },
       });
-    } else if (!ui.reminderDismissed && d.lessons.length >= FIRST_BACKUP_MIN_LESSONS) {
+    } else if (!cloudSyncedOk && !ui.reminderDismissed && d.lessons.length >= FIRST_BACKUP_MIN_LESSONS) {
       const last = d.preferences.lastExportAt ? Date.parse(d.preferences.lastExportAt) : 0;
       if (!last || Date.now() - last > WEEK_MS) {
         items.push({ kind: 'warn', text: last ? `Dernière sauvegarde .json il y a ${Math.floor((Date.now() - last) / 86400000)} jours. Vos données ne vivent que dans ce navigateur.` : 'Pensez à exporter une sauvegarde .json : vos données ne vivent que dans ce navigateur.', action: 'Exporter maintenant', run: exportJson, dismiss: () => { ui.reminderDismissed = true; } });
       }
+    }
     }
     const host = $('#banners');
     host.innerHTML = items.map((b, i) => `<div class="banner banner-${b.kind}" role="${b.kind === 'error' ? 'alert' : 'status'}">${b.html || `<span>${esc(b.text)}</span>`}
@@ -440,24 +568,51 @@ async function boot() {
   function renderLandingInfo(d) {
     const tw = termWeekInfo(d, today);
     const termLabel = tw ? `Étape ${tw.termIndex} · Sem. ${tw.week}/${tw.total}` : '';
+    const landAcc = $('#btnLandingAccount');
+    const landCloud = $('#btnLandingCloud');
+    const landCloudLbl = $('#btnLandingCloudLabel');
+    const authed = cloudClient.isAuthenticated();
+    const configured = cloudClient.isConfigured();
+    if (landAcc) {
+      landAcc.hidden = !showCloudUi;
+      landAcc.textContent = !configured
+        ? 'Synchro (à configurer)'
+        : authed
+          ? `Compte · ${cloudClient.getUser()?.email || ''}`
+          : 'Connexion';
+    }
+    if (landCloud) {
+      landCloud.hidden = !showCloudUi || !configured || authed;
+      if (landCloudLbl) landCloudLbl.textContent = 'Se connecter / Synchroniser';
+    }
+
     if (store.isDemo()) {
       setLandingInfo({ year: d.year.libelle || '', info: 'Mode démo actif (rien n’est enregistré)', ctaLabel: 'Continuer la démo', termLabel });
       return;
     }
+    const cloudInfo = syncStatusInfo(cloudSync.getState(), {
+      isConfigured: configured,
+      isAuthenticated: authed,
+      isDemo: false,
+    });
     if (hasUserData(d)) {
-      const exp = d.preferences.lastExportAt
-        ? ` · fichier sauvegardé le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
-        : ' · pensez à enregistrer en .json';
+      const tail = authed
+        ? ` · ${cloudInfo.label}`
+        : d.preferences.lastExportAt
+          ? ` · fichier sauvegardé le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
+          : ' · pensez à enregistrer en .json';
       setLandingInfo({
         year: d.year.libelle || '',
-        info: `Cache navigateur : ${d.lessons.length} séance(s)${exp}`,
+        info: `${authed ? 'Planification' : 'Cache navigateur'} : ${d.lessons.length} séance(s)${tail}`,
         ctaLabel: 'Ouvrir ma planification',
         termLabel,
       });
     } else {
       setLandingInfo({
         year: d.year.libelle || '',
-        info: 'Ouvrez votre fichier .json ou configurez une nouvelle année.',
+        info: authed
+          ? `Connecté (${cloudClient.getUser()?.email || ''}) · ${cloudInfo.label}`
+          : 'Ouvrez votre fichier .json ou configurez une nouvelle année.',
         ctaLabel: 'Configurer mon année',
         termLabel,
       });
@@ -626,9 +781,19 @@ async function boot() {
   }
 
   async function eraseAll() {
-    const ok = await confirmDialog('Effacer toutes les données de ce navigateur ? Cette action ne peut pas être annulée après rechargement.', { title: 'Tout effacer', ok: 'Exporter puis effacer', danger: true });
+    const signedIn = cloudClient.isAuthenticated();
+    const ok = await confirmDialog(
+      signedIn
+        ? 'Effacer toutes les données de ce navigateur et vous déconnecter ? Votre compte cloud restera intact.'
+        : 'Effacer toutes les données de ce navigateur ? Cette action ne peut pas être annulée après rechargement.',
+      { title: 'Tout effacer', ok: 'Exporter puis effacer', danger: true },
+    );
     if (!ok) return;
     await exportJson();
+    if (signedIn) {
+      await cloudClient.signOut();
+      cloudSync.clearMeta();
+    }
     clearLinkedFile();
     dirtySinceFileSave = false;
     ui.welcome = true;
@@ -669,18 +834,44 @@ async function boot() {
   }
   window.addEventListener('resize', syncTopbarHeight);
 
-  // Sync across multiple browser tabs on the same localStorage key.
+  // Sync across multiple browser tabs on the same localStorage keys.
   window.addEventListener('storage', (e) => {
+    if (e.key === AUTH_STORAGE_KEY) {
+      cloudClient.syncSessionFromStorage();
+      render('chrome');
+      return;
+    }
+    if (e.key === CLOUD_META_KEY) {
+      cloudSync.syncMetaFromStorage();
+      render('chrome');
+      return;
+    }
     if (e.key !== STORAGE_KEY || store.isDemo()) return;
     const reloaded = loadDoc(localStorage, cat);
     if (reloaded.doc && !reloaded.errors.length) {
+      suppressDirtyMark = true;
       store.replace(reloaded.doc);
+      suppressDirtyMark = false;
       toast('Données synchronisées depuis un autre onglet.');
     }
   });
 
-  // Flush debounced memo / day-note edits before print or page close
-  window.addEventListener('pagehide', () => ctx.flushPending());
+  // Flush debounced edits before print, tab hide, reconnect, or page close
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      ctx.flushPending();
+      cloudSync.flush({ keepalive: true });
+    } else if (document.visibilityState === 'visible') {
+      cloudSync.checkRemoteUpdates();
+    }
+  });
+  window.addEventListener('online', () => {
+    cloudSync.flush();
+  });
+  window.addEventListener('pagehide', () => {
+    ctx.flushPending();
+    cloudSync.flush({ keepalive: true });
+  });
   window.addEventListener('beforeprint', () => {
     ctx.flushPending();
     const root = document.getElementById('print-root');
@@ -745,6 +936,10 @@ async function boot() {
   };
   $('#btnGroups').onclick = () => openSettings(ctx, 'profil');
   $('#singleGroupBtn')?.addEventListener('click', () => openSettings(ctx, 'profil'));
+  $('#btnSidebarAccount')?.addEventListener('click', openCloudAction);
+  $('#btnAccount')?.addEventListener('click', openCloudAction);
+  $('#btnLandingAccount')?.addEventListener('click', openCloudAction);
+  $('#btnLandingCloud')?.addEventListener('click', openCloudAction);
   $('#btnSidebarSave')?.addEventListener('click', () => exportJson());
   $('#btnSidebarSettings')?.addEventListener('click', () => openSettings(ctx));
   $('#btnSidebarTheme')?.addEventListener('click', toggleTheme);
@@ -794,6 +989,22 @@ async function boot() {
       blankCount > 0 && { label: `Nettoyer ${blankCount} séance(s) vide(s)…`, icon: icon('broom', 'ico ico-sm'), run: cleanBlanks },
       '-',
       { section: 'Sauvegarde et archives' },
+      showCloudUi && (() => {
+        const cInfo = syncStatusInfo(cloudSync.getState(), {
+          isConfigured: cloudClient.isConfigured(),
+          isAuthenticated: cloudClient.isAuthenticated(),
+          isDemo: store.isDemo(),
+        });
+        return {
+          label: cloudClient.isAuthenticated()
+            ? `Compte cloud (${cloudClient.getUser()?.email || ''})`
+            : cloudClient.isConfigured()
+              ? 'Se connecter / Synchroniser…'
+              : 'Synchro cloud (à configurer)…',
+          icon: icon(cInfo.iconName, 'ico ico-sm'),
+          run: openCloudAction,
+        };
+      })(),
       { label: hasLinkedFile() ? `Enregistrer (${linkedFileName()})` : 'Enregistrer (.json)  Ctrl+S', icon: icon('save', 'ico ico-sm'), disabled: store.isDemo(), run: () => exportJson() },
       hasLinkedFile() && { label: 'Enregistrer une copie (.json)…', icon: icon('download', 'ico ico-sm'), disabled: store.isDemo(), run: () => exportJson({ saveAs: true }) },
       { label: 'Ouvrir un fichier (.json)…', icon: icon('upload', 'ico ico-sm'), run: () => importJson() },
@@ -940,8 +1151,29 @@ async function boot() {
   store.subscribe(() => {
     if (!suppressDirtyMark && !store.isDemo()) dirtySinceFileSave = true;
     render(pendingScope);
+    cloudSync.onLocalChange();
   });
   render('all');
+
+  if (cloudClient.isConfigured()) {
+    cloudClient.init().then(async (res) => {
+      if (res.event === 'error' && res.error) {
+        toast(res.error, { kind: 'error' });
+      }
+      if (res.event === 'recovery') {
+        await openRecoveryPasswordDialog(cloudCtx);
+      }
+      if (cloudClient.isAuthenticated()) {
+        if (res.event === 'signed_in') {
+          toast('Connecté à votre compte cloud.');
+        }
+        await cloudSync.reconcile();
+      }
+      render('chrome');
+    }).catch(() => {
+      render('chrome');
+    });
+  }
 }
 
 boot();

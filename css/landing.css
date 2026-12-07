@@ -45,7 +45,7 @@ html.theme-dark .landing::before {
 .landing-brand .brand-title { font-size: 1.85rem; font-weight: 850; }
 .landing-edition { color: var(--muted); font-size: .8rem; font-style: italic; }
 .landing-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem 1.25rem; }
-.landing-about { color: var(--muted); font-size: .88rem; font-weight: 600; background: none; border: 0; cursor: pointer; }
+.landing-about { color: var(--muted); font-size: .88rem; font-weight: 600; background: none; border: 0; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
 .landing-about:hover { color: var(--brand-fg); text-decoration: underline; }
 
 .landing-content { width: min(900px, calc(100% - 2rem)); margin: auto; padding: 1.4rem 0 2.4rem; }
@@ -141,6 +141,10 @@ html.theme-dark .mw-slot.is-accent { background: color-mix(in srgb, var(--accent
 }
 .landing-icon-muted .ico { width: 17px; height: 17px; }
 .landing-card p { color: var(--muted); font-size: .86rem; line-height: 1.45; margin: 0 0 .55rem; }
+.landing-primary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: auto; }
+.landing-primary-actions .landing-button { margin-top: 0; }
+.landing-button-cloud { background: var(--surface); border-color: var(--line-strong); color: var(--ink-2); box-shadow: none; }
+.landing-account-link { color: var(--brand-fg); }
 
 .landing-button {
   display: inline-flex; align-items: center; gap: .48rem; margin-top: auto;

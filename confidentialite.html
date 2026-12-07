@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Politique de confidentialité de Ma planif (Loi 25, Québec).">
+  <meta name="color-scheme" content="light dark">
+  <title>Ma planif — Politique de confidentialité</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23e8e7ff'/%3E%3Crect x='6' y='8' width='20' height='18' rx='3' fill='none' stroke='%234338ca' stroke-width='2'/%3E%3Cpath d='M6 13h20M11 5v6M21 5v6M11 22v-5l3 3 3-3v5' fill='none' stroke='%234338ca' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script>try {
+    var t = localStorage.getItem('maplanif.theme');
+    if (!t) {
+      var raw = localStorage.getItem('maplanif.v1');
+      if (raw && raw.indexOf('"theme":"dark"') !== -1) t = 'dark';
+    }
+    if (t === 'dark') document.documentElement.classList.add('theme-dark');
+  } catch (e) {}</script>
+  <style>
+    .policy-wrap { max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem 3.5rem; display: grid; gap: 1rem; }
+    .policy-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+    .policy-head h1 { font-size: 1.45rem; font-weight: 850; }
+    .policy-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.35rem; box-shadow: var(--shadow); display: grid; gap: .65rem; }
+    .policy-card h2 { font-size: 1.02rem; font-weight: 800; color: var(--brand-deep); }
+    .policy-card p, .policy-card li { margin: 0; color: var(--ink-2); line-height: 1.55; font-size: .92rem; }
+    .policy-card ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+  </style>
+</head>
+<body>
+  <main class="policy-wrap">
+    <header class="policy-head">
+      <div>
+        <h1>Politique de confidentialité — Ma planif</h1>
+        <p class="hint" style="margin:.2rem 0 0">Dernière mise à jour : décembre 2026 · Québec (Loi 25)</p>
+      </div>
+      <a class="btn btn-ghost" href="./">← Retour à Ma planif</a>
+    </header>
+
+    <section class="policy-card">
+      <h2>1. Deux modes d’utilisation</h2>
+      <p><strong>Mode local (par défaut, sans compte) :</strong> vos données restent uniquement dans votre navigateur (<code>localStorage</code>) et dans les fichiers <code>.json</code> que vous enregistrez vous-même. Aucune donnée n’est transmise à un serveur.</p>
+      <p><strong>Mode synchronisé (optionnel) :</strong> si vous choisissez de créer un compte ou de vous connecter, votre planification est enregistrée dans votre espace privé afin de la retrouver sur plusieurs appareils.</p>
+    </section>
+
+    <section class="policy-card">
+      <h2>2. Renseignements recueillis et aucune donnée d’élève</h2>
+      <ul>
+        <li><strong>Identifiant de connexion :</strong> votre adresse courriel (utilisée uniquement pour vous authentifier et, au besoin, réinitialiser votre mot de passe).</li>
+        <li><strong>Données de planification :</strong> votre horaire, vos séances, vos notes de cours, vos idées et votre suivi du programme (PFEQ/PDA).</li>
+        <li><strong>Aucune donnée d’élève :</strong> l’application ne comporte aucun dossier d’élève, aucune note ni aucune liste nominative. N’inscrivez jamais de renseignements personnels sur des élèves dans vos champs de notes libres.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>3. Hébergement et sécurité</h2>
+      <ul>
+        <li><strong>Localisation :</strong> la base de données est hébergée au Canada (région <code>ca-central-1</code>, Montréal).</li>
+        <li><strong>Chiffrement :</strong> les échanges sont chiffrés en transit (HTTPS/TLS) et les données sont chiffrées au repos (AES-256).</li>
+        <li><strong>Cloisonnement :</strong> des règles d’accès au niveau de chaque ligne (<em>Row Level Security</em>) garantissent qu’un compte ne peut lire, modifier ou supprimer que ses propres carnets.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>4. Services tiers utilisés (mode synchronisé uniquement)</h2>
+      <ul>
+        <li><strong>Supabase :</strong> authentification et base de données PostgreSQL (hébergement au Canada).</li>
+        <li><strong>Google Sign-In :</strong> utilisé uniquement si vous cliquez sur <em>Continuer avec Google</em>, pour recevoir votre courriel vérifié. Aucune publicité ni revente de données.</li>
+        <li><strong>Envoi de courriels transactionnels :</strong> utilisé uniquement pour la confirmation d’inscription ou la réinitialisation de mot de passe lorsque vous utilisez la connexion par courriel.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>5. Vos droits (Loi 25) : accès, exportation et suppression</h2>
+      <ul>
+        <li><strong>Exporter vos données :</strong> vous pouvez télécharger une copie complète de votre carnet au format <code>.json</code> à tout moment.</li>
+        <li><strong>Supprimer votre compte :</strong> dans <em>Mon compte &amp; synchronisation</em>, le bouton <em>Supprimer mon compte et mes données cloud</em> efface immédiatement et définitivement votre compte et toutes vos années enregistrées sur le serveur.</li>
+      </ul>
+    </section>
+
+    <section class="policy-card">
+      <h2>6. Contact</h2>
+      <p>Pour toute question concernant la protection de vos renseignements personnels ou pour exercer vos droits : <a href="mailto:support@carnetdenotes.ca">support@carnetdenotes.ca</a>.</p>
+    </section>
+  </main>
+</body>
+</html>
