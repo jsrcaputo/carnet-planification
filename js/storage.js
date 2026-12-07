@@ -92,7 +92,7 @@ export function defaultDoc(cat, today, roleId = 'titulaire') {
     catalogVersion: cat.version,
     preferences: { theme: 'light', view: 'week', density: 'confort', panelOpen: true, lastExportAt: null },
     year: defaultYear(today),
-    profile: { roleId: role?.id || '', niveauIds: niveau ? [niveau] : [] },
+    profile: { roleId: role?.id || '', niveauIds: niveau ? [niveau] : [], subjectIds: [] },
     groups: [{ id: 'g1', nom: 'Mon groupe', niveauIds: niveau ? [niveau] : [] }],
     customBlocks: [],
     colors: {},
@@ -207,12 +207,19 @@ export function normalizeDoc(raw, cat) {
     profile: {
       roleId: str(raw.profile?.roleId) || base.profile.roleId,
       niveauIds: raw.profile ? strArr(raw.profile.niveauIds) : base.profile.niveauIds,
+      subjectIds: raw.profile ? [...new Set(strArr(raw.profile.subjectIds).filter((id) => cat.subjectById.has(id)))] : [],
     },
     groups: Array.isArray(raw.groups)
       ? raw.groups.filter(isObj).map((g) => ({ id: str(g.id) || uid('g'), nom: str(g.nom), niveauIds: strArr(g.niveauIds) }))
       : base.groups,
     customBlocks: Array.isArray(raw.customBlocks)
-      ? raw.customBlocks.filter(isObj).map((b) => ({ id: str(b.id) || uid('perso'), nom: str(b.nom), couleur: str(b.couleur, '#64748b'), verrouillable: !!b.verrouillable }))
+      ? raw.customBlocks.filter(isObj).map((b) => ({
+          id: str(b.id) || uid('perso'),
+          nom: str(b.nom),
+          couleur: str(b.couleur, '#64748b'),
+          verrouillable: !!b.verrouillable,
+          specialist: !!b.specialist,
+        }))
       : [],
     colors: isObj(raw.colors) ? Object.fromEntries(Object.entries(raw.colors).filter(([, v]) => typeof v === 'string')) : {},
     tagDefs,
@@ -230,7 +237,13 @@ export function normalizeDoc(raw, cat) {
         ? Object.fromEntries(
             Object.entries(raw.timetable.template)
               .filter(([, v]) => isObj(v))
-              .map(([k, v]) => [k, { catalogId: str(v.catalogId), locked: !!v.locked, groupId: str(v.groupId), ...(str(v.note).trim() ? { note: str(v.note).trim() } : {}) }]),
+              .map(([k, v]) => [k, {
+                catalogId: str(v.catalogId),
+                locked: !!v.locked,
+                groupId: str(v.groupId),
+                ...(v.freq === 'biweekly_a' || v.freq === 'biweekly_b' ? { freq: v.freq } : {}),
+                ...(str(v.note).trim() ? { note: str(v.note).trim() } : {}),
+              }]),
           )
         : {},
     },

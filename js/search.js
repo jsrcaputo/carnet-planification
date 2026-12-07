@@ -1,5 +1,5 @@
 import { normalizeText } from './util.js';
-import { entryOf, roleOf, shortNiveau, resolveCompetenceId, STATUT_LABELS } from './catalog.js';
+import { entryOf, roleOf, shortNiveau, resolveCompetenceId, STATUT_LABELS, profileSubjectIds } from './catalog.js';
 import { formatDate, todayISO, diffDays } from './calendar.js';
 import { notionStatuses, statusOf, targetNotionSet } from './coverage.js';
 import { EVAL_TAG } from './storage.js';
@@ -108,7 +108,7 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
   notes.sort((a, b) => a.score - b.score);
 
   const activeNiveaux = new Set(doc.profile.niveauIds.length ? doc.profile.niveauIds : roleOf(cat, doc)?.niveauxDisponibles || []);
-  const activeSubjects = new Set(roleOf(cat, doc)?.matieresParDefaut || []);
+  const activeSubjects = new Set(profileSubjectIds(cat, doc));
   const covMap = notionStatuses(doc, { groupId, niveauId });
   const targetSet = targetNotionSet(doc, { groupId, niveauId });
   const notions = [];

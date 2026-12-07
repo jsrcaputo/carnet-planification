@@ -1,9 +1,9 @@
 // Visual 3-term Annual Planner ("carte structurée de l'année"):
-// 3 columns (Étape 1 | Étape 2 | Étape 3) + optional Theme/Project cards + collapsible Picker drawer.
+// Full-width 3 columns (Étape 1 | Étape 2 | Étape 3) + collapsible Bulletin + Theme cards + Slide-over Picker drawer.
 // Shares doc.annualTargets[] (and optional doc.annualThemes[]) seamlessly with the Suivi PDA matrix.
 import { esc, uid, normalizeText } from '../util.js';
 import {
-  competencesFor, progressionBadges, shortNiveau, niveauName, entryOf, groupByCategory,
+  competencesFor, shortNiveau, niveauName, entryOf, groupByCategory,
   isPrescolaire, isBulletinEvaluable, bulletinCompetenceId, STATUT_LABELS,
 } from '../catalog.js';
 import { formatDate, termOf, todayISO } from '../calendar.js';
@@ -15,6 +15,7 @@ import { formDialog, confirmDialog, $, $$ } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 
 const THEME_SWATCHES = ['#4338ca', '#2563eb', '#0284c7', '#059669', '#d97706', '#7c3aed', '#db2777', '#475569'];
+const STATUS_GLYPHS = { a_voir: '○', planifie: '◐', vu: '✓', reinvesti: '✓' };
 
 function findTarget(doc, termId, groupId, niveauId) {
   return doc.annualTargets.find((t) => t.termId === termId && t.groupId === (groupId || '') && t.niveauId === (niveauId || '')) || null;
@@ -41,7 +42,6 @@ function removeNotionFromTermDraft(doc, termId, groupId, niveauId, notionId) {
   for (const t of targetsFor(doc, scope)) {
     if (t.notionIds.includes(notionId)) t.notionIds = t.notionIds.filter((x) => x !== notionId);
   }
-  // Also detach from themes in that term if no longer targeted there
   for (const th of (doc.annualThemes || [])) {
     if (th.termId === termId && th.notionIds.includes(notionId)) {
       th.notionIds = th.notionIds.filter((x) => x !== notionId);
@@ -92,7 +92,6 @@ export function shiftThemeToTerm(ctx, themeId, toIdx) {
     th.termId = toTerm.id;
     for (const nid of th.notionIds) {
       addNotionToTermDraft(d, toTerm.id, ctx.ui.groupId, ctx.ui.niveauId, nid);
-      // Remove from old term unless still pinned in another theme of old term
       const stillPinned = (d.annualThemes || []).some((other) => other.id !== th.id && other.termId === oldTermId && other.notionIds.includes(nid));
       if (!stillPinned) removeNotionFromTermDraft(d, oldTermId, ctx.ui.groupId, ctx.ui.niveauId, nid);
     }
@@ -129,7 +128,6 @@ export async function openThemeDialog(ctx, { termIndex = 0, themeId = '' } = {})
   const renderNotionList = (form) => {
     const terms = normalizeText(q).split(/\s+/).filter(Boolean);
     const list = allNotions.filter((n) => !terms.length || terms.every((w) => (n._searchNorm || n._norm).includes(w)));
-    // Show selected notions first, then rest
     list.sort((a, b) => Number(selectedNotions.has(b.id)) - Number(selectedNotions.has(a.id)));
     const host = $('[data-theme-notions]', form);
     const cnt = $('[data-theme-ncount]', form);
@@ -243,7 +241,6 @@ export async function openThemeDialog(ctx, { termIndex = 0, themeId = '' } = {})
         } else {
           d.annualThemes.push(obj);
         }
-        // Keep annualTargets in sync with all notions pinned in this theme
         for (const nid of notionIds) addNotionToTermDraft(d, targetTermId, ctx.ui.groupId, nv, nid);
       }, { undoLabel: isNew ? 'ajout thème annuel' : 'modification thème annuel', success: isNew ? 'Thème ajouté.' : 'Thème enregistré.', undoToast: true });
       return true;
@@ -320,113 +317,116 @@ export function renderAnnualPlannerHtml(ctx, data) {
   const nv = ctx.ui.niveauId;
   const sel = ctx.ui.annualSubject || '';
   const presco = isPrescolaire(cat, doc);
-  const isMultiNiveau = ctx.niveaux().length > 1;
-  const hideSeen = Boolean(ctx.ui.annualHideSeen);
+  const classNiveaux = ctx.niveaux();
+  const isMultiNiveau = classNiveaux.length > 1;
+  const prioOnly = !presco && Boolean(ctx.ui.annualPrioOnly);
   const activeTermId = termOf(doc, todayISO())?.id || '';
-  const activeTermIdx = Math.max(0, doc.year.terms.findIndex((t) => t.id === activeTermId));
-  const mobileTerm = ctx.ui.annualMobileTerm ?? activeTermIdx;
+  const activeTermIdx = doc.year.terms.findIndex((t) => t.id === activeTermId);
+  const currentOrFirstIdx = activeTermIdx >= 0 ? activeTermIdx : 0;
+  const mobileTerm = ctx.ui.annualMobileTerm ?? currentOrFirstIdx;
 
-  // All notions in scope for active level
   const allScopeNotions = scopeNotions(data.subjects, nv);
   const totalNotions = allScopeNotions.length;
   const placedCount = allScopeNotions.filter((n) => data.allTargets.has(n.id)).length;
-  const unplacedCount = totalNotions - placedCount;
   const missingES = !presco ? missingESNotions(cat, doc, { groupId: ctx.ui.groupId, niveauId: nv }) : [];
   const totalEvalTargets = data.evalTargetSets.reduce((sum, s) => sum + s.size, 0);
 
-  // Picker auto-opens ONLY when 0 notions are placed yet and user hasn't explicitly toggled it
-  const pickerOpen = ctx.ui.annualPickerOpen ?? (placedCount === 0);
+  // Slide-over drawer stays closed by default so the 3-column overview breathes immediately.
+  const pickerOpen = Boolean(ctx.ui.annualPickerOpen);
+  const pickerTarget = Number.isInteger(ctx.ui.annualPickerTarget) ? ctx.ui.annualPickerTarget : -1;
   const pickerFilter = ctx.ui.annualPickerFilter || (placedCount === 0 && !presco ? 'prio' : 'unplaced');
   const pickerQuery = ctx.ui.annualPickerQuery || '';
 
-  // Subject pills
   const subjPills = `<div class="planner-subj-pills" role="group" aria-label="Filtrer par matière">
-    <button type="button" class="chip" data-plan-subj="" aria-pressed="${!sel}">Toutes <small class="num">${placedCount}/${totalNotions}</small></button>
+    <button type="button" class="chip" data-plan-subj="" aria-pressed="${!sel}">Toutes <small class="num" title="Notions placées sur l’année / total">${placedCount}/${totalNotions}</small></button>
     ${data.subjects.map((s) => {
       const sNotions = scopeNotions([s], nv);
       if (!sNotions.length) return '';
       const sPlaced = sNotions.filter((n) => data.allTargets.has(n.id)).length;
       const e = entryOf(cat, doc, s.id);
       return `<button type="button" class="chip" data-plan-subj="${esc(s.id)}" aria-pressed="${sel === s.id}" style="--c:${esc(e?.couleur || '#4338ca')}">
-        <span class="chip-dot"></span><span>${esc(s.nom)}</span><small class="num">${sPlaced}/${sNotions.length}</small>
+        <span class="chip-dot"></span><span>${esc(s.nom)}</span><small class="num" title="${sPlaced} placée(s) sur ${sNotions.length}">${sPlaced}/${sNotions.length}</small>
       </button>`;
     }).join('')}
   </div>`;
 
-  // Context summary bar
+  const ctaLabel = `Placer des ${presco ? 'axes' : 'notions'}`;
   const contextBar = `<div class="planner-context">
     ${subjPills}
     <div class="planner-summary-row">
-      <span class="planner-macro-stat num"><strong>${placedCount}</strong> / ${totalNotions} ${presco ? 'axes placés' : 'notions placées'} · ${unplacedCount} à placer</span>
-      ${missingES.length ? `<button type="button" class="comp-meta-tag is-es planner-es-btn" data-picker-prio title="Afficher les apprentissages prioritaires et contenus obligatoires d’éducation à la sexualité">${icon('alert', 'ico ico-xs')}${missingES.length} ÉS obligatoire à placer</button>` : ''}
-      <button type="button" class="chip" data-toggle-hide-seen aria-pressed="${hideSeen}" title="Masque les notions déjà vues ou réinvesties">${icon('eyeOff', 'ico ico-xs')}Masquer ce qui est vu</button>
+      <span class="planner-macro-stat num"><strong>${placedCount}</strong> / ${totalNotions} ${presco ? 'axes placés' : 'notions placées'}</span>
+      ${missingES.length ? `<button type="button" class="comp-meta-tag is-es planner-es-btn" data-picker-prio title="Afficher les contenus obligatoires d’éducation à la sexualité à placer">${icon('alert', 'ico ico-xs')}${missingES.length} ÉS obligatoire à placer</button>` : ''}
+      ${!presco ? `<button type="button" class="chip" data-toggle-prio-only aria-pressed="${prioOnly}" title="Faire ressortir uniquement les apprentissages à prioriser et l’ÉS obligatoire">Prioritaires</button>` : ''}
       <button type="button" class="btn btn-sm ${pickerOpen ? 'btn-ghost' : 'btn-primary'}" data-toggle-picker aria-expanded="${pickerOpen}">
-        ${icon(pickerOpen ? 'close' : 'plus', 'ico ico-sm')}${pickerOpen ? 'Fermer le tiroir' : `Placer des ${presco ? 'axes' : 'notions'} (${unplacedCount})`}
+        ${icon(pickerOpen ? 'close' : 'plus', 'ico ico-sm')}${pickerOpen ? 'Fermer le tiroir' : ctaLabel}
       </button>
     </div>
   </div>`;
 
-  // Build Picker Drawer HTML
-  const pickerHtml = pickerOpen ? renderPickerDrawerHtml(ctx, data, allScopeNotions, { sel, presco, pickerFilter, pickerQuery, unplacedCount }) : '';
+  const pickerHtml = pickerOpen
+    ? renderPickerDrawerHtml(ctx, data, allScopeNotions, { sel, presco, pickerFilter, pickerQuery, pickerTarget })
+    : '';
 
-  // Build 3 Term Columns
   const colCounts = [];
   const colsHtml = doc.year.terms.map((t, i) => {
     const isCurrent = t.id === activeTermId;
+    const isPastOrCurrent = activeTermIdx >= 0 ? i <= activeTermIdx : i === 0;
     const weight = !presco ? cat.ponderationEtapes?.[t.id] : null;
     const cap = termCapacity(doc, t, nv);
     const termThemes = themesFor(doc, { termId: t.id, groupId: ctx.ui.groupId, niveauId: nv });
 
-    // All targeted notions for this term (filtered by selected subject if any)
     const termAllNotions = allScopeNotions.filter((n) => data.targetSets[i].has(n.id));
     const termScopedNotions = sel ? termAllNotions.filter((n) => n.matiereId === sel) : termAllNotions;
     colCounts.push(termScopedNotions.length);
 
-    // Subject distribution micro-bar (always on full term load so teacher sees real balance)
-    const bySubjCount = new Map();
-    let seenInTerm = 0;
-    for (const n of termAllNotions) {
-      bySubjCount.set(n.matiereId, (bySubjCount.get(n.matiereId) || 0) + 1);
-      const st = statusOf(data.perTerm[i], n.id);
-      if (st === 'vu' || st === 'reinvesti') seenInTerm++;
-    }
-    const subjBarHtml = termAllNotions.length
-      ? `<div class="planner-subj-bar" aria-label="Répartition par matière">${[...bySubjCount.entries()].map(([sid, cnt]) => {
-          const e = entryOf(cat, doc, sid);
-          const pct = (cnt / termAllNotions.length) * 100;
-          return `<span style="width:${pct}%;background:${esc(e?.couleur || '#64748b')}" title="${esc(e?.nom || sid)} : ${cnt}"></span>`;
-        }).join('')}</div>`
-      : '';
+    const hasMeq = cap.milestones.includes('Épreuves MEQ');
+    const otherMilestones = cap.milestones.filter((m) => m !== 'Épreuves MEQ');
+    const capTitle = `${cap.weeks} semaines · ${cap.days} jours de classe${otherMilestones.length ? ` · Inclut : ${otherMilestones.join(', ')}` : ''}`;
 
-    // Bulletin / Portrait strip
     const evalIds = [...data.evalTargetSets[i]].filter((cid) => {
       const c = cat.competenceById.get(cid);
       if (!c) return false;
       if (sel && c.matiereId !== sel) return false;
       return isBulletinEvaluable(cat, c, nv);
     });
-    const evalStripHtml = `<div class="planner-eval-strip">
-      <span class="planner-eval-lbl">${icon('bulletinFilled', 'ico ico-xs')}${presco ? 'Portrait' : 'Bulletin'}</span>
-      <div class="planner-eval-chips">
-        ${evalIds.map((cid) => {
-          const c = cat.competenceById.get(cid);
-          const e = entryOf(cat, doc, c.matiereId);
+    const evalMissingCount = isPastOrCurrent
+      ? evalIds.filter((cid) => {
           const ev = data.evalTerm[i].get(cid) || { done: 0, planned: 0 };
-          const missing = ev.done + ev.planned === 0;
-          return `<button type="button" class="planner-eval-chip ${missing ? 'is-missing' : ''}" data-comp-evals="${esc(cid)}" data-term="${i}" style="--c:${esc(e?.couleur || '#4338ca')}" title="${esc(`${e?.nom} — ${c.nom} (${ev.done} faite(s), ${ev.planned} prévue(s))`)}">
-            <span class="chip-dot"></span><span>${esc(shortCompLabel(c.nom))}</span>${missing ? '<small>0</small>' : ''}
-          </button>`;
-        }).join('')}
-        <button type="button" class="planner-eval-add" data-edit-term-evals="${i}" title="Choisir les ${presco ? 'domaines au portrait' : 'compétences au bulletin'} de l’Étape ${i + 1}" aria-label="Modifier les compétences de l’Étape ${i + 1}">${icon('plus', 'ico ico-xs')}</button>
-        ${!presco && totalEvalTargets === 0 && i === 0 ? '<button type="button" class="link-btn" style="font-size:.73rem" data-act="seed-evals">Pré-cocher (MEQ)</button>' : ''}
-      </div>
-    </div>`;
+          return ev.done + ev.planned === 0;
+        }).length
+      : 0;
 
-    // Track notionIds already displayed inside a Theme card in this term → ZERO visual duplication!
+    const evalBarHtml = evalIds.length === 0
+      ? `<div class="planner-eval-bar is-empty">
+          <button type="button" class="planner-eval-empty-btn" data-edit-term-evals="${i}">${icon('bulletin', 'ico ico-xs')}<span>+ ${presco ? 'Domaines au portrait' : 'Compétences au bulletin'}</span></button>
+          ${!presco && totalEvalTargets === 0 && i === 0 ? '<button type="button" class="link-btn planner-seed-btn" data-act="seed-evals">Pré-cocher (MEQ)</button>' : ''}
+        </div>`
+      : `<div class="planner-eval-bar">
+          <details class="planner-eval-details">
+            <summary class="planner-eval-summary">
+              <span class="planner-eval-sum-left">${icon('bulletinFilled', 'ico ico-xs')}<span>${presco ? 'Portrait' : 'Bulletin'} · <strong class="num">${evalIds.length}</strong> ${presco ? (evalIds.length > 1 ? 'domaines' : 'domaine') : (evalIds.length > 1 ? 'compétences' : 'compétence')}</span>${evalMissingCount > 0 ? `<span class="planner-eval-warn num">${evalMissingCount} à 0</span>` : ''}</span>
+              <span class="planner-eval-sum-right">
+                <button type="button" class="link-btn planner-eval-edit" data-edit-term-evals="${i}">Modifier</button>
+                ${icon('chevronDown', 'ico ico-xs eval-chev')}
+              </span>
+            </summary>
+            <div class="planner-eval-chips">
+              ${evalIds.map((cid) => {
+                const c = cat.competenceById.get(cid);
+                const e = entryOf(cat, doc, c.matiereId);
+                const ev = data.evalTerm[i].get(cid) || { done: 0, planned: 0 };
+                const missing = isPastOrCurrent && ev.done + ev.planned === 0;
+                return `<button type="button" class="planner-eval-chip ${missing ? 'is-missing' : ''}" data-comp-evals="${esc(cid)}" data-term="${i}" style="--c:${esc(e?.couleur || '#4338ca')}" title="${esc(`${e?.nom} — ${c.nom} (${ev.done} faite(s), ${ev.planned} prévue(s))`)}">
+                  <span class="chip-dot"></span><span>${esc(shortCompLabel(c.nom))}</span>${missing ? '<small>0</small>' : ''}
+                </button>`;
+              }).join('')}
+            </div>
+          </details>
+        </div>`;
+
     const pinnedInTerm = new Set();
     const visibleThemes = termThemes.filter((th) => {
       if (!sel) return true;
-      // When filtering by 1 subject, show themes that contain at least 1 notion of that subject OR have 0 notions (class-wide project)
       return th.notionIds.length === 0 || th.notionIds.some((nid) => cat.notionById.get(nid)?.matiereId === sel);
     });
 
@@ -437,16 +437,15 @@ export function renderAnnualPlannerHtml(ctx, data) {
       thNotions.forEach((n) => pinnedInTerm.add(n.id));
       const shownNotions = thNotions.filter((n) => {
         if (sel && n.matiereId !== sel) return false;
-        if (hideSeen) {
-          const st = statusOf(data.perTerm[i], n.id);
-          if (st === 'vu' || st === 'reinvesti') return false;
-        }
+        if (prioOnly && !(n.essentiel || n.obligatoireES)) return false;
         return true;
       });
+      const dotColors = [...new Set(shownNotions.map((n) => entryOf(cat, doc, n.matiereId)?.couleur || '#64748b'))].slice(0, 4);
+
       return `<article class="theme-card" style="--tc:${esc(th.couleur || '#4338ca')}" draggable="true" data-drag-theme="${esc(th.id)}" data-drop-theme="${esc(th.id)}" data-drop-term="${i}">
         <div class="theme-card-head">
           <div class="theme-card-title-wrap">
-            ${th.periode ? `<span class="theme-period-pill">${esc(th.periode)}</span>` : ''}
+            ${th.periode ? `<span class="theme-period-txt">${esc(th.periode)}</span>` : ''}
             <strong class="theme-card-title">${esc(th.titre)}</strong>
             ${isMultiNiveau && !th.niveauId ? '<span class="comp-meta-tag" title="Thème partagé pour toute la classe combinée">Classe</span>' : ''}
           </div>
@@ -456,39 +455,42 @@ export function renderAnnualPlannerHtml(ctx, data) {
           </div>
         </div>
         ${th.note ? `<p class="theme-card-note">${esc(th.note)}</p>` : ''}
-        ${shownNotions.length ? `<div class="theme-notion-list">${shownNotions.map((n) => {
-          const e = entryOf(cat, doc, n.matiereId);
-          const st = statusOf(data.perTerm[i], n.id);
-          const spiral = spiralLabel(doc, n.id, { groupId: ctx.ui.groupId, niveauId: nv });
-          return `<button type="button" class="plan-chip st-${st}" data-notion-lessons="${esc(n.id)}" data-from-term="${i}" style="--c:${esc(e?.couleur || '#64748b')}" title="${esc(`${e?.nom} · ${STATUT_LABELS[st]}`)}">
-            <i class="cov-dot cov-${st}" aria-hidden="true"></i>
-            <span class="chip-dot" aria-hidden="true"></span>
-            <span class="plan-chip-txt">${esc(n.titre)}</span>
-            ${spiral ? `<small class="spiral-pill">${esc(spiral)}</small>` : ''}
-          </button>`;
-        }).join('')}</div>` : ''}
+        ${shownNotions.length ? `<details class="theme-notions-toggle" ${sel ? 'open' : ''}>
+          <summary>
+            <span class="theme-dot-group" aria-hidden="true">${dotColors.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span>
+            <span>${shownNotions.length} ${presco ? (shownNotions.length > 1 ? 'axes liés' : 'axe lié') : (shownNotions.length > 1 ? 'notions liées' : 'notion liée')}</span>
+            ${icon('chevronDown', 'ico ico-xs theme-chev')}
+          </summary>
+          <ul class="theme-notion-flat">${shownNotions.map((n) => {
+            const e = entryOf(cat, doc, n.matiereId);
+            const st = statusOf(data.perTerm[i], n.id);
+            const done = st === 'vu' || st === 'reinvesti';
+            const spiral = spiralLabel(doc, n.id, { groupId: ctx.ui.groupId, niveauId: nv });
+            return `<li class="${done ? 'is-done' : ''}">
+              <span class="chip-dot" style="--c:${esc(e?.couleur || '#64748b')}" aria-hidden="true"></span>
+              <button type="button" class="plan-row-title" data-notion-lessons="${esc(n.id)}" data-from-term="${i}" title="Portée PDA, séances et planification">${esc(n.titre)}${n.obligatoireES ? ' <span class="comp-meta-tag is-es">ÉS</span>' : ''}${spiral ? ` <span class="spiral-txt">${esc(spiral)}</span>` : ''}</button>
+              ${st !== 'a_voir' ? `<span class="plan-glyph st-${st}" aria-hidden="true">${STATUS_GLYPHS[st]}</span>` : ''}
+            </li>`;
+          }).join('')}</ul>
+        </details>` : ''}
       </article>`;
     }).join('');
 
-    // Unpinned (disciplinary / "fil rouge") notions in this term
     const looseNotions = termScopedNotions.filter((n) => {
       if (pinnedInTerm.has(n.id)) return false;
-      if (hideSeen) {
-        const st = statusOf(data.perTerm[i], n.id);
-        if (st === 'vu' || st === 'reinvesti') return false;
-      }
+      if (prioOnly && !(n.essentiel || n.obligatoireES)) return false;
       return true;
     });
 
     const renderNotionRow = (n) => {
       const st = statusOf(data.perTerm[i], n.id);
+      const done = st === 'vu' || st === 'reinvesti';
       const spiral = spiralLabel(doc, n.id, { groupId: ctx.ui.groupId, niveauId: nv });
-      const badges = progressionBadges(cat, n, nv ? [nv] : []).map((b) => `<span class="prog-${esc(b.key)}" title="${esc(b.label)}">${esc(b.symbole)}</span>`).join('');
-      return `<li class="plan-row st-${st}" draggable="true" data-drag-notion="${esc(n.id)}" data-from-term="${i}">
-        <i class="cov-dot cov-${st}" title="Statut réel : ${STATUT_LABELS[st]}"></i>
-        <button type="button" class="plan-row-title" data-notion-lessons="${esc(n.id)}" data-from-term="${i}">${esc(n.titre)}${n.essentiel && !presco ? '&nbsp;<span class="essential" style="margin-left:0" title="Apprentissage à prioriser"></span>' : ''}${n.obligatoireES ? ' <span class="comp-meta-tag is-es">ÉS</span>' : ''}${badges ? ` <span class="plan-row-prog">${badges}</span>` : ''}${spiral ? ` <span class="spiral-pill" title="Travaillée en spirale sur plusieurs étapes">${esc(spiral)}</span>` : ''}</button>
+      const onlyThisLevel = isMultiNiveau && nv && classNiveaux.filter((x) => n.niveaux.includes(x)).length === 1;
+      return `<li class="plan-row st-${st}${done ? ' is-done' : ''}" draggable="true" data-drag-notion="${esc(n.id)}" data-from-term="${i}">
+        <span class="plan-glyph st-${st}" aria-hidden="true" title="Statut : ${STATUT_LABELS[st]}">${STATUS_GLYPHS[st]}</span>
+        <button type="button" class="plan-row-title" data-notion-lessons="${esc(n.id)}" data-from-term="${i}" title="Portée PDA, séances et planification">${esc(n.titre)}${onlyThisLevel ? ` <span class="plan-lvl-tag">${esc(shortNiveau(nv))}</span>` : ''}${n.obligatoireES ? ' <span class="comp-meta-tag is-es">ÉS</span>' : ''}${prioOnly && n.essentiel && !presco ? ' <span class="plan-lvl-tag">Ess.</span>' : ''}${spiral ? ` <span class="spiral-txt" title="Travaillée en spirale sur plusieurs étapes">${esc(spiral)}</span>` : ''}</button>
         <span class="plan-row-acts">
-          <button type="button" class="icon-btn btn-sm" data-plan-notion="${esc(n.id)}" data-from-term="${i}" title="Planifier une séance dans l’Étape ${i + 1}" aria-label="Planifier dans l’horaire">${icon('calendarPlus', 'ico ico-xs')}</button>
           ${i < 2 ? `<button type="button" class="icon-btn btn-sm" data-move-next="${esc(n.id)}" data-from-term="${i}" title="Reporter à l’Étape ${i + 2}" aria-label="Reporter à l’Étape ${i + 2}">${icon('arrowRight', 'ico ico-xs')}</button>` : ''}
           <button type="button" class="icon-btn btn-sm is-danger" data-plan-toggle="${esc(n.id)}" data-term="${i}" title="Retirer de l’Étape ${i + 1}" aria-label="Retirer de l’Étape ${i + 1}">${icon('close', 'ico ico-xs')}</button>
         </span>
@@ -498,7 +500,6 @@ export function renderAnnualPlannerHtml(ctx, data) {
     let looseHtml = '';
     if (looseNotions.length) {
       if (!sel) {
-        // Group by subject
         const bySubj = new Map();
         for (const n of looseNotions) {
           if (!bySubj.has(n.matiereId)) bySubj.set(n.matiereId, []);
@@ -512,7 +513,6 @@ export function renderAnnualPlannerHtml(ctx, data) {
           </div>`;
         }).join('');
       } else {
-        // Single subject: group by category
         const groups = groupByCategory(looseNotions);
         looseHtml = groups.map((g) => `<div class="plan-subj-group" style="--c:${esc(entryOf(cat, doc, sel)?.couleur || '#64748b')}">
           ${groups.length > 1 && g.categorie ? `<div class="plan-subj-head"><span>${esc(g.categorie)}</span><small class="num">${g.notions.length}</small></div>` : ''}
@@ -521,33 +521,49 @@ export function renderAnnualPlannerHtml(ctx, data) {
       }
     }
 
+    const hasPinned = pinnedInTerm.size > 0;
     const isEmptyCol = !visibleThemes.length && !looseNotions.length;
+    const sec2Title = hasPinned
+      ? (presco ? 'Autres axes' : 'Autres notions')
+      : (presco ? 'Axes par domaine' : 'Notions par matière');
+
+    const bodyContent = isEmptyCol
+      ? `<div class="planner-empty-state">
+          <p class="hint" style="margin:0">${prioOnly ? 'Aucune notion prioritaire dans cette étape.' : (presco ? 'Aucun axe placé dans cette étape.' : 'Aucune notion placée dans cette étape.')}</p>
+          ${!prioOnly ? `<div class="planner-empty-actions">
+            <button type="button" class="btn btn-sm btn-primary" data-open-picker-term="${i}">${icon('plus', 'ico ico-xs')}${ctaLabel}</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-add-theme="${i}">${icon('plus', 'ico ico-xs')}Ajouter un thème</button>
+          </div>` : ''}
+        </div>`
+      : `<div class="planner-sec">
+          <div class="planner-sec-head">
+            <span>Thèmes &amp; projets</span>
+            <button type="button" class="planner-sec-btn" data-add-theme="${i}">${icon('plus', 'ico ico-xs')}Thème</button>
+          </div>
+          ${themesHtml ? `<div class="planner-themes">${themesHtml}</div>` : '<p class="planner-sec-empty">Aucun thème pour l’instant.</p>'}
+        </div>
+        <div class="planner-sec">
+          <div class="planner-sec-head">
+            <span>${sec2Title}</span>
+            <button type="button" class="planner-sec-btn" data-open-picker-term="${i}">${icon('plus', 'ico ico-xs')}${presco ? 'Axe' : 'Notion'}</button>
+          </div>
+          ${looseHtml ? `<div class="planner-notions">${looseHtml}</div>` : `<p class="planner-sec-empty">${hasPinned ? 'Toutes les notions ciblées sont dans vos thèmes.' : 'Aucune notion affichée.'}</p>`}
+        </div>`;
 
     return `<section class="planner-col ${isCurrent ? 'is-current' : ''} ${mobileTerm === i ? 'is-mobile-active' : ''}" data-drop-term="${i}">
       <header class="planner-col-head">
         <div class="planner-col-title-row">
           <h3>Étape ${i + 1}${weight ? ` <small>(${weight} %)</small>` : ''}${isCurrent ? '<span class="term-current-pill">En cours</span>' : ''}</h3>
-          <button type="button" class="link-btn planner-bilan-link" data-bilan="${i}">${icon('chart', 'ico ico-xs')}Mini-bilan</button>
+          <button type="button" class="link-btn planner-bilan-link" data-bilan="${i}">${icon('chart', 'ico ico-xs')}Bilan</button>
         </div>
-        <div class="planner-cap-row num">
-          <span>${esc(formatDate(t.debut, { day: 'numeric', month: 'short' }))} → ${esc(formatDate(t.fin, { day: 'numeric', month: 'short' }))}</span>
-          <span>·</span>
-          <strong>${cap.weeks} sem. · ${cap.days} j.</strong>
-          ${cap.milestones.map((m) => `<span class="planner-milestone">${esc(m)}</span>`).join('')}
-        </div>
-        ${subjBarHtml}
-        <div class="planner-load-meta num">
-          <span>${termScopedNotions.length} ${presco ? 'axe' : 'notion'}${termScopedNotions.length > 1 ? 's' : ''}</span>
-          ${termAllNotions.length ? `<span>· ${seenInTerm}/${termAllNotions.length} vu(s)</span>` : ''}
+        <div class="planner-cap-meta num">
+          <span title="${esc(capTitle)}">${esc(formatDate(t.debut, { day: 'numeric', month: 'short' }))} → ${esc(formatDate(t.fin, { day: 'numeric', month: 'short' }))} · <strong>${cap.days} j.</strong></span>
+          ${hasMeq ? '<span class="planner-meq-pill">Épreuves MEQ</span>' : ''}
+          <span class="planner-cap-count">${termScopedNotions.length} ${presco ? 'axe' : 'notion'}${termScopedNotions.length > 1 ? 's' : ''}</span>
         </div>
       </header>
-      ${evalStripHtml}
-      <div class="planner-col-body">
-        ${themesHtml ? `<div class="planner-themes">${themesHtml}</div>` : ''}
-        <button type="button" class="planner-add-theme-btn" data-add-theme="${i}">${icon('plus', 'ico ico-xs')}Ajouter un thème / projet</button>
-        ${looseHtml ? `<div class="planner-notions">${looseHtml}</div>` : ''}
-        ${isEmptyCol ? `<div class="planner-empty-drop">Glissez des notions ici ou cliquez <strong>É${i + 1}</strong> dans le tiroir « Placer des notions ».</div>` : ''}
-      </div>
+      ${evalBarHtml}
+      <div class="planner-col-body">${bodyContent}</div>
     </section>`;
   }).join('');
 
@@ -556,28 +572,34 @@ export function renderAnnualPlannerHtml(ctx, data) {
   </div>`;
 
   return `${contextBar}
-    <div class="planner-shell ${pickerOpen ? 'is-picker-open' : ''}">
+    <div class="planner-shell">
       ${pickerHtml}
       <div class="planner-board-wrap">
         ${mobileTabs}
         <div class="planner-board">${colsHtml}</div>
-        <p class="hint planner-dnd-hint">Astuce : glissez une notion vers une autre étape pour la <strong>déplacer</strong>, ou maintenez <kbd>Alt</kbd> en glissant pour la <strong>réinvestir en spirale</strong>. Un clic sur un titre ouvre sa portée PDA et ses séances.</p>
+        <p class="planner-legend"><span><strong>○</strong> À voir</span> · <span><strong>◐</strong> Planifiée</span> · <span><strong>✓</strong> Vue</span>${!presco ? ' · <span><strong>É1·É2</strong> En spirale</span>' : ''} — Cliquez une notion pour voir sa portée et planifier une séance. <span class="planner-legend-dnd">Glisser entre étapes · <kbd>Alt</kbd>+glisser pour réinvestir.</span></p>
       </div>
     </div>`;
 }
 
-function renderPickerDrawerHtml(ctx, data, allScopeNotions, { sel, presco, pickerFilter, pickerQuery, unplacedCount }) {
+function renderPickerDrawerHtml(ctx, data, allScopeNotions, { sel, presco, pickerFilter, pickerQuery, pickerTarget }) {
   const doc = ctx.doc();
   const { cat } = ctx;
-  const nv = ctx.ui.niveauId;
   const scoped = sel ? allScopeNotions.filter((n) => n.matiereId === sel) : allScopeNotions;
   const prioCount = scoped.filter((n) => (n.essentiel || n.obligatoireES) && !data.allTargets.has(n.id)).length;
   const scopedUnplaced = scoped.filter((n) => !data.allTargets.has(n.id)).length;
+  const selEntry = sel ? entryOf(cat, doc, sel) : null;
 
-  return `<aside class="planner-picker" aria-label="Notions à placer dans l’année">
+  return `<div class="planner-picker-backdrop" data-toggle-picker aria-hidden="true"></div>
+  <aside class="planner-picker" aria-label="${presco ? 'Axes à placer' : 'Notions à placer'}">
     <div class="planner-picker-head">
-      <strong>${presco ? 'Axes à placer' : 'Notions à placer'}</strong>
+      <strong>${presco ? 'Placer des axes' : 'Placer des notions'}</strong>
+      ${selEntry ? `<button type="button" class="picker-active-subj" data-plan-subj="" title="Retirer le filtre matière" style="--c:${esc(selEntry.couleur || '#4338ca')}"><span class="chip-dot"></span><span>${esc(selEntry.nom)}</span> ×</button>` : ''}
       <button type="button" class="icon-btn btn-sm" data-toggle-picker aria-label="Fermer le tiroir">${icon('close', 'ico ico-sm')}</button>
+    </div>
+    <div class="picker-target-bar seg-control" role="tablist" aria-label="Étape cible">
+      <button type="button" role="tab" data-picker-target="-1" aria-selected="${pickerTarget < 0}">Toutes</button>
+      ${[0, 1, 2].map((ti) => `<button type="button" role="tab" data-picker-target="${ti}" aria-selected="${pickerTarget === ti}">Étape ${ti + 1}</button>`).join('')}
     </div>
     <div class="planner-picker-search">
       ${icon('search', 'ico ico-xs')}
@@ -589,12 +611,12 @@ function renderPickerDrawerHtml(ctx, data, allScopeNotions, { sel, presco, picke
       <button type="button" class="chip" data-picker-filter="all" aria-pressed="${pickerFilter === 'all'}">Toutes (${scoped.length})</button>
     </div>
     <div class="planner-picker-list" data-picker-list>
-      ${renderPickerListInnerHtml(ctx, data, scoped, { presco, pickerFilter, pickerQuery, nv, unplacedCount })}
+      ${renderPickerListInnerHtml(ctx, data, scoped, { presco, pickerFilter, pickerQuery, nv: ctx.ui.niveauId, pickerTarget })}
     </div>
   </aside>`;
 }
 
-export function renderPickerListInnerHtml(ctx, data, scoped, { presco, pickerFilter, pickerQuery, nv }) {
+export function renderPickerListInnerHtml(ctx, data, scoped, { presco, pickerFilter, pickerQuery, nv, pickerTarget = -1 }) {
   const doc = ctx.doc();
   const { cat } = ctx;
   const terms = normalizeText(pickerQuery).split(/\s+/).filter(Boolean);
@@ -609,7 +631,6 @@ export function renderPickerListInnerHtml(ctx, data, scoped, { presco, pickerFil
     return `<p class="hint" style="margin:.4rem 0">${pickerFilter === 'unplaced' ? 'Toutes les notions de ce filtre sont déjà placées ! Passez sur « Toutes » pour ajouter des réinvestissements en spirale.' : 'Aucune notion ne correspond à ce filtre.'}</p>`;
   }
 
-  // Group by Subject -> Category
   const bySubj = new Map();
   for (const n of filtered) {
     if (!bySubj.has(n.matiereId)) bySubj.set(n.matiereId, []);
@@ -623,28 +644,33 @@ export function renderPickerListInnerHtml(ctx, data, scoped, { presco, pickerFil
       <div class="picker-subj-head"><span class="chip-dot"></span><span>${esc(e?.nom || sid)}</span><small class="num">${sList.length}</small></div>
       ${cats.map((g) => {
         const idsStr = g.notions.map((n) => n.id).join(' ');
+        const bulkHtml = pickerTarget >= 0
+          ? `<button type="button" data-bulk-cat="${esc(idsStr)}" data-term="${pickerTarget}">+ Tout à É${pickerTarget + 1}</button>`
+          : `<button type="button" data-bulk-cat="${esc(idsStr)}" data-term="0">+É1</button><button type="button" data-bulk-cat="${esc(idsStr)}" data-term="1">+É2</button><button type="button" data-bulk-cat="${esc(idsStr)}" data-term="2">+É3</button>`;
         return `<div class="picker-cat">
           ${cats.length > 1 && g.categorie ? `<div class="picker-cat-head">
             <span>${esc(g.categorie)}</span>
-            <span class="picker-cat-bulk" title="Placer toute cette catégorie dans une étape">
-              <button type="button" data-bulk-cat="${esc(idsStr)}" data-term="0">+É1</button>
-              <button type="button" data-bulk-cat="${esc(idsStr)}" data-term="1">+É2</button>
-              <button type="button" data-bulk-cat="${esc(idsStr)}" data-term="2">+É3</button>
-            </span>
+            <span class="picker-cat-bulk" title="Placer toute cette catégorie">${bulkHtml}</span>
           </div>` : ''}
           <ul class="picker-items">${g.notions.map((n) => {
             const portee = nv && n.portee?.[nv] ? n.portee[nv] : '';
+            const actionHtml = pickerTarget >= 0
+              ? (() => {
+                  const on = data.targetSets[pickerTarget].has(n.id);
+                  return `<button type="button" class="picker-one-btn ${on ? 'is-on' : ''}" data-plan-toggle="${esc(n.id)}" data-term="${pickerTarget}" aria-pressed="${on}">${on ? `✓ É${pickerTarget + 1}` : `+ É${pickerTarget + 1}`}</button>`;
+                })()
+              : `<div class="term-seg" role="group" aria-label="Placer dans une étape">
+                  ${[0, 1, 2].map((ti) => {
+                    const on = data.targetSets[ti].has(n.id);
+                    return `<button type="button" data-plan-toggle="${esc(n.id)}" data-term="${ti}" aria-pressed="${on}" title="${on ? `Retirer de l’Étape ${ti + 1}` : `Placer à l’Étape ${ti + 1}`}">${ti + 1}</button>`;
+                  }).join('')}
+                </div>`;
             return `<li class="picker-row" draggable="true" data-drag-notion="${esc(n.id)}" data-from-term="-1">
               <div class="picker-row-copy">
                 <span class="picker-row-title">${esc(n.titre)}${n.essentiel && !presco ? '&nbsp;<span class="essential" style="margin-left:0" title="À prioriser"></span>' : ''}${n.obligatoireES ? ' <span class="comp-meta-tag is-es">ÉS</span>' : ''}</span>
                 ${portee ? `<span class="picker-row-portee">${esc(portee)}</span>` : ''}
               </div>
-              <div class="term-mini-btns" role="group" aria-label="Placer dans une étape">
-                ${[0, 1, 2].map((ti) => {
-                  const on = data.targetSets[ti].has(n.id);
-                  return `<button type="button" class="term-mini-btn" data-plan-toggle="${esc(n.id)}" data-term="${ti}" aria-pressed="${on}" title="${on ? `Retirer de l’Étape ${ti + 1}` : `Placer à l’Étape ${ti + 1}`}">É${ti + 1}</button>`;
-                }).join('')}
-              </div>
+              ${actionHtml}
             </li>`;
           }).join('')}</ul>
         </div>`;
@@ -669,12 +695,12 @@ export function bindAnnualPlanner(ctx, el, data) {
           pickerFilter: ctx.ui.annualPickerFilter || 'unplaced',
           pickerQuery: searchIn.value,
           nv: ctx.ui.niveauId,
+          pickerTarget: Number.isInteger(ctx.ui.annualPickerTarget) ? ctx.ui.annualPickerTarget : -1,
         });
       }
     };
   }
 
-  // Drag & drop (notion across columns / into theme, or theme across columns)
   el.ondragstart = (e) => {
     const nEl = e.target.closest('[data-drag-notion]');
     if (nEl) {

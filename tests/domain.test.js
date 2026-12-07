@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildCatalog, competencesFor, trackedSubjects, isPrescolaire, isBulletinEvaluable, bulletinCompetenceId } from '../js/catalog.js';
+import {
+  buildCatalog, competencesFor, trackedSubjects, profileSubjectIds, selectableEntries,
+  entryOf, isPrescolaire, isBulletinEvaluable, bulletinCompetenceId,
+} from '../js/catalog.js';
 import { defaultDoc, normalizeDoc, cloneForNewYear, normalizeLesson, saveDoc, EVAL_TAG } from '../js/storage.js';
 import {
   shiftFrom, shiftDay, moveLesson, swapLessons, duplicateWeek, applyTemplate, createRoutine, updateRoutineSeries,
@@ -12,7 +15,10 @@ import {
   notionStatuses, evaluations, targetNotionSet, targetEvalSet, termSummary, lessonsForNotion,
   lessonsForCompetenceEval, groupCoverageCounts, termCapacity, themesFor, notionTermIndices, missingESNotions,
 } from '../js/coverage.js';
-import { termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, holidayRanges, schoolDayCount, isSchoolDay } from '../js/calendar.js';
+import {
+  termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, holidayRanges,
+  schoolDayCount, isSchoolDay, weekParity, templateCellForDate, cellBlocked,
+} from '../js/calendar.js';
 import { projectSubstitution, substitutionHtml, substitutionText, multiSubstitutionHtml } from '../js/print.js';
 import { createStore } from '../js/store.js';
 import { buildDemoDoc } from '../js/demo.js';
@@ -616,4 +622,77 @@ test('annual planner: annualThemes normalization, multiniveau sharing, termCapac
   assert.equal(kept.annualThemes.length, demo.annualThemes.length);
   assert.equal(kept.lessons.length, 0);
   assert.deepEqual(normalizeDoc(kept, cat).errors, []);
+});
+
+test('taught subjects override, custom specialists, and biweekly template schedule', () => {
+  const doc = baseDoc();
+  doc.year.debut = '2026-08-31'; // Monday (Week A)
+  doc.year.fin = '2027-06-22';
+  doc.year.terms[0].debut = '2026-08-31';
+
+  // Default fallback when profile.subjectIds is empty
+  assert.ok(profileSubjectIds(cat, doc).includes('francais'));
+  assert.ok(trackedSubjects(cat, doc).some((s) => s.id === 'science'));
+
+  // Explicit subjectIds override (e.g., titulaire who only teaches Francais + Math)
+  doc.profile.subjectIds = ['francais', 'mathematique', 'inconnu'];
+  doc.customBlocks = [
+    { id: 'spec_eps', nom: 'Éducation physique', couleur: '#ea580c', verrouillable: true, specialist: true },
+    { id: 'perso_1', nom: 'Club lecture', couleur: '#0d9488', verrouillable: false, specialist: false },
+  ];
+  doc.timetable.template = {
+    '1-p1': { catalogId: 'spec_eps', locked: true, groupId: 'g1', freq: 'biweekly_a', note: 'Gymnase' },
+    '1-p2': { catalogId: 'francais', locked: false, groupId: 'g1', freq: 'biweekly_b' },
+    '2-p1': { catalogId: 'mathematique', locked: false, groupId: 'g1', freq: 'invalid_freq' },
+  };
+
+  const { doc: norm, errors } = normalizeDoc(JSON.parse(JSON.stringify(doc)), cat);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(norm.profile.subjectIds, ['francais', 'mathematique']);
+  assert.deepEqual(profileSubjectIds(cat, norm), ['francais', 'mathematique']);
+  assert.deepEqual(trackedSubjects(cat, norm).map((s) => s.id), ['francais', 'mathematique']);
+  assert.equal(norm.timetable.template['1-p1'].freq, 'biweekly_a');
+  assert.equal(norm.timetable.template['2-p1'].freq, undefined);
+
+  const specEntry = entryOf(cat, norm, 'spec_eps');
+  assert.equal(specEntry.specialist, true);
+  assert.equal(specEntry.couleur, '#ea580c');
+
+  const groups = selectableEntries(cat, norm);
+  assert.deepEqual(groups.find((g) => g.label === 'Matières du profil')?.items.map((x) => x.id), ['francais', 'mathematique']);
+  assert.deepEqual(groups.find((g) => g.label === 'Spécialistes (hors tâche)')?.items.map((x) => x.id), ['spec_eps']);
+  assert.deepEqual(groups.find((g) => g.label === 'Blocs perso')?.items.map((x) => x.id), ['perso_1']);
+
+  // Week A (2026-08-31) vs Week B (2026-09-07, next Monday; note 2026-09-08 is Tuesday, check Monday 2026-09-14 = Week A)
+  const monA = '2026-08-31';
+  const monB = '2026-09-07';
+  const monA2 = '2026-09-14';
+  assert.equal(weekParity(norm, monA), 'A');
+  assert.equal(weekParity(norm, monB), 'B');
+  assert.equal(weekParity(norm, monA2), 'A');
+
+  assert.equal(templateCellForDate(norm, monA, 'p1')?.catalogId, 'spec_eps');
+  assert.equal(templateCellForDate(norm, monB, 'p1'), null);
+  assert.equal(cellBlocked(norm, monA, 'p1'), true);
+  assert.equal(cellBlocked(norm, monB, 'p1'), false);
+
+  assert.equal(templateCellForDate(norm, monA, 'p2'), null);
+  assert.equal(templateCellForDate(norm, monB, 'p2')?.catalogId, 'francais');
+
+  const res = applyTemplate(norm, monA, addDays(monA2, 0));
+  assert.ok(res.ok);
+  // biweekly_b p2 on monB only (monB is a school day since no exceptions in baseDoc)
+  const p2MonA = lessonAt(norm, monA, 'p2');
+  const p2MonB = lessonAt(norm, monB, 'p2');
+  assert.equal(p2MonA, null);
+  assert.equal(p2MonB?.catalogId, 'francais');
+  // locked specialist never gets materialized as an editable lesson
+  assert.equal(lessonAt(norm, monA, 'p1'), null);
+
+  // Substitution sheet includes locked specialist on Week A only, never on Week B
+  const subA = projectSubstitution(norm, cat, monA, { groupId: 'g1' });
+  const subB = projectSubstitution(norm, cat, monB, { groupId: 'g1' });
+  assert.equal(subA.fixes.length, 1);
+  assert.equal(subA.fixes[0].matiere, 'Éducation physique');
+  assert.equal(subB.fixes.length, 0);
 });

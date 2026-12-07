@@ -3,7 +3,7 @@
 import { entryOf, niveauName, shortNiveau } from './catalog.js';
 import {
   lessonsOn, lessonCells, periodById, formatDate, weekDates, isSchoolDay, exceptionOn,
-  templateCell, weekday, teachingPeriods, schoolDays, mondayOf, termWeekInfo,
+  templateCellForDate, teachingPeriods, schoolDays, mondayOf, termWeekInfo,
 } from './calendar.js';
 import { esc, safeUrl } from './util.js';
 
@@ -46,7 +46,7 @@ function classHeaderLabel(doc, cat, groupId = '') {
 
 export function projectSubstitution(doc, cat, date, { groupId = '' } = {}) {
   const fixed = teachingPeriods(doc)
-    .map((p) => ({ p, t: templateCell(doc, weekday(date), p.id) }))
+    .map((p) => ({ p, t: templateCellForDate(doc, date, p.id) }))
     .filter(({ t }) => t && t.locked && t.catalogId)
     .map(({ p, t }) => ({ heure: `${p.debut}–${p.fin}`, matiere: entryOf(cat, doc, t.catalogId)?.nom || '', note: t.note || '', fixe: true }));
   const dayActive = lessonsOn(doc, date).filter((l) => l.statut !== 'annulee' && (!groupId || !l.groupId || l.groupId === groupId));
@@ -180,7 +180,7 @@ export function weekHtml(doc, cat, days, title, memo = '', { groupId = '' } = {}
       : `<tr><td>${p.debut}<br>${p.fin}</td>${days.map((d) => {
           if (!d.school) return `<td class="off">${d.exception ? esc(d.exception.titre || (d.exception.type === 'conge' ? 'Congé' : 'Pédago')) : ''}</td>`;
           const i = d.items.find((x) => x.cells.includes(p.id));
-          const t = templateCell(doc, weekday(d.date), p.id);
+          const t = templateCellForDate(doc, d.date, p.id);
           if (!i) return `<td>${t && t.locked && t.catalogId ? `${esc(entryOf(cat, doc, t.catalogId)?.nom)}${t.note ? `<br><small>${esc(t.note)}</small>` : ''}` : ''}</td>`;
           if (i.slotId !== p.id) return `<td class="${i.statut === 'annulee' ? 'is-cancelled' : ''}" style="border-left:4px solid ${esc(i.couleur)}"><small>↳ suite : ${esc(i.titre || i.matiere)}</small></td>`;
           const tags = i.tags?.length ? `<div>${i.tags.map((tg) => `<span class="print-tag">${esc(tg)}</span>`).join('')}</div>` : '';

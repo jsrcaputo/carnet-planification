@@ -74,9 +74,13 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
   const doubleErr = st.span === 2 ? null : placementError(doc, { ...l, span: 2 }, l.date, l.slotId, new Set([l.id]));
   const canDouble = !doubleErr;
   const showGroupField = doc.groups.length > 1;
+  let pdaOpen = false;
+
   const initEntry = entryOf(cat, doc, st.catalogId);
-  const hasPdaSelection = st.notions.size > 0 || st.comps.size > 0;
-  const hasSecondary = Boolean(l.liens.length || l.locked || routine);
+  const hasPrivateNote = Boolean(l.privateNotes.trim());
+  const hasLinks = l.liens.length > 0;
+  const showMetaRow = showGroupField || allowedNiveaux.length > 1;
+  const dialogTitle = isNew ? 'Nouvelle séance' : isFresh ? 'Planifier la séance' : 'Modifier la séance';
 
   // Split profile subjects (1-click pills) vs other subjects / blocks (compact select)
   const entryGroups = selectableEntries(cat, doc);
@@ -93,10 +97,19 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       + otherGroups.map((g) => `<optgroup label="${esc(g.label)}">${g.items.map((i) => `<option value="${esc(i.id)}" ${i.id === selectedId ? 'selected' : ''}>${esc(i.nom)}</option>`).join('')}</optgroup>`).join('');
   };
 
+  const statutSegHtml = isFresh ? '' : `
+    <div class="seg-control ld-head-statut" role="group" aria-label="Statut de la séance" data-statut-seg>
+      <button type="button" data-statut="planifiee" aria-pressed="${st.statut === 'planifiee'}">Planifiée</button>
+      <button type="button" class="is-done" data-statut="faite" aria-pressed="${st.statut === 'faite'}">${icon('check', 'ico ico-xs')}Faite</button>
+      <button type="button" class="is-cancel" data-statut="annulee" aria-pressed="${st.statut === 'annulee'}">Annulée</button>
+    </div>`;
+
   const headerHtml = `
     <span class="ld-subj-badge" data-head-badge>${subjectIcon(st.catalogId, 'ico ico-lg')}</span>
-    <h2>${isNew ? 'Nouvelle séance' : 'Modifier la séance'}</h2>
+    <h2>${dialogTitle}</h2>
     <span class="dialog-head-pill" data-head-time>${icon('calendar', 'ico ico-xs')}${esc(formatDate(l.date, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(periodLabel(doc, l))}</span>
+    ${canDouble || st.span === 2 ? `<button type="button" class="ld-span-pill" data-toggle-span aria-pressed="${st.span === 2}" title="Basculer en bloc double (2 périodes consécutives)">${icon('span', 'ico ico-xs')}2 pér.</button>` : ''}
+    ${statutSegHtml}
   `;
 
   const body = `
@@ -106,46 +119,38 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
           ${profileItems.map((item, idx) => {
             const active = st.catalogId === item.id;
             const tabIdx = active || (!profileIds.has(st.catalogId) && idx === 0) ? 0 : -1;
-            return `<button type="button" role="radio" class="ld-subj-pill" data-pick-subj="${esc(item.id)}" aria-checked="${active}" tabindex="${tabIdx}" style="--c:${esc(item.couleur)}">
-              ${subjectIcon(item.id, 'ico ico-sm')}<span>${esc(item.nom)}</span>
+            const shortLabel = item.id === 'ccq' ? 'CCQ' : item.nom;
+            return `<button type="button" role="radio" class="ld-subj-pill" data-pick-subj="${esc(item.id)}" aria-checked="${active}" tabindex="${tabIdx}" title="${esc(item.nom)}" aria-label="${esc(item.nom)}" style="--c:${esc(item.couleur)}">
+              ${subjectIcon(item.id, 'ico ico-sm')}<span>${esc(shortLabel)}</span>
             </button>`;
           }).join('')}
         </div>` : ''}
         <select class="ld-other-select" name="otherCatalogId" data-no-enter aria-label="Autres matières ou blocs">${otherSelectHtml(st.catalogId)}</select>
-      </div>
-
-      <div class="ld-continue-bar" data-continue-bar hidden></div>
-
-      <div class="ld-title-row">
-        <label class="field">Titre de la séance
-          <input name="titre" class="ld-title-input" value="${esc(l.titre)}" placeholder="Ex. : Lecture partagée, Atelier fractions…" autocomplete="off" autofocus>
-        </label>
-        <div class="field">
-          <span>Statut</span>
-          <div class="seg-control" role="group" aria-label="Statut de la séance" data-statut-seg>
-            <button type="button" data-statut="planifiee" aria-pressed="${st.statut === 'planifiee'}">Planifiée</button>
-            <button type="button" class="is-done" data-statut="faite" aria-pressed="${st.statut === 'faite'}">${icon('check', 'ico ico-xs')}Faite</button>
-            <button type="button" class="is-cancel" data-statut="annulee" aria-pressed="${st.statut === 'annulee'}">Annulée</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ld-inline-extras" data-inline-extras>
         <div class="chips" data-linked></div>
-        <select class="ld-link-add" name="addLinked" data-no-enter aria-label="Lier une autre matière (interdisciplinaire)"></select>
+        <select class="ld-link-add" name="addLinked" data-no-enter aria-label="Ajouter une matière liée (interdisciplinaire)"></select>
+      </div>
+
+      ${showMetaRow ? `<div class="ld-inline-extras" data-inline-extras>
         ${showGroupField ? `<label class="ld-coverage-row"><span>Groupe :</span><select name="groupId" class="ld-link-add" data-no-enter>${groupOptions(doc, l.groupId)}</select></label>` : ''}
         <div class="ld-coverage-row" data-niveaux-wrap>
           <span>Niveaux :</span>
           <div class="chips" data-niveaux></div>
         </div>
+      </div>` : ''}
+
+      <div class="ld-title-wrap">
+        <label class="field">Titre de la séance
+          <input name="titre" class="ld-title-input" value="${esc(l.titre)}" placeholder="Ex. : Lecture partagée, Atelier fractions…" autocomplete="off" autofocus>
+        </label>
+        <div class="ld-continue-row" data-continue-bar hidden></div>
       </div>
     </div>
 
     <div class="ld-grid">
       <div class="ld-col">
-        <div class="ld-card is-grow">
+        <div class="ld-field-group">
           <div class="ld-trame-bar">
-            <div class="ld-card-title">${icon('note', 'ico ico-sm')}Déroulement et notes</div>
+            <label for="ldNotes" class="ld-sec-label">Déroulement et consignes <small class="hint">(aperçu grille et suppléance)</small></label>
             <select class="ld-trame-select" data-trame data-no-enter aria-label="Insérer une trame de déroulement">
               <option value="">Insérer une trame…</option>
               <option value="explicite">Enseignement explicite</option>
@@ -153,81 +158,66 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
               <option value="evaluation">Évaluation</option>
             </select>
           </div>
-          <label class="field">Déroulement et consignes <small class="hint">(aperçu grille et suppléance)</small>
-            <textarea name="notes" rows="5" placeholder="Ex. : Modelage 10 min, pratique guidée en dyades, retour en grand groupe…">${esc(l.notes)}</textarea>
-          </label>
-          <div class="ld-private">
-            <div class="ld-private-head">
-              <label for="ldPrivateNotes">Notes privées</label>
-              <span class="ld-private-badge">${icon('eyeOff', 'ico ico-xs')}Jamais imprimées</span>
-            </div>
-            <textarea id="ldPrivateNotes" name="privateNotes" rows="3" placeholder="Aide-mémoire personnel (invisible sur la grille et la feuille de suppléance)…">${esc(l.privateNotes)}</textarea>
-          </div>
+          <textarea id="ldNotes" name="notes" rows="5" placeholder="Ex. : Modelage 10 min, pratique guidée en dyades, retour en grand groupe…">${esc(l.notes)}</textarea>
         </div>
 
-        <div class="ld-card">
-          <div class="ld-card-title">${icon('tag', 'ico ico-sm')}Tags</div>
-          <div class="chips" data-tags></div>
-          <div class="ld-eval-assist" data-eval-assist hidden></div>
-        </div>
-      </div>
-
-      <div class="ld-col">
-        <div class="ld-card">
-          <div class="ld-card-title">${icon('package', 'ico ico-sm')}Matériel à préparer</div>
-          <label class="field">Articles <small class="hint">(1 par ligne — alimente « À préparer »)</small>
-            <textarea name="materiel" rows="3" placeholder="Albums jeunesse, fiches, blocs base 10…">${esc(l.materiel.join('\n'))}</textarea>
-          </label>
-        </div>
-
-        <div class="ld-card">
-          <div class="ld-card-title">${icon('settings', 'ico ico-sm')}Options principales</div>
-          <div class="switch-list">
-            ${switchRow({ name: 'includeSubstitution', label: 'Feuille de suppléance', hint: 'Inclure cette séance à l’impression', checked: l.includeSubstitution, ico: 'print' })}
-            ${switchRow({ name: 'span2', label: 'Bloc double (2 périodes)', hint: canDouble ? 'Occupe aussi la période suivante' : (doubleErr || 'Indisponible sur cette période'), checked: st.span === 2, ico: 'span', disabled: !canDouble && st.span !== 2 })}
-          </div>
-        </div>
-
-        <details class="ld-more" data-ld-more ${hasSecondary ? 'open' : ''}>
+        <details class="ld-private-details" ${hasPrivateNote ? 'open' : ''}>
           <summary>
-            <span data-more-summary>Liens, verrou et routine</span>
-            <span class="ld-pda-chev">${icon('chevronDown', 'ico ico-sm')}</span>
+            ${icon('eyeOff', 'ico ico-xs')}
+            <span>Note privée</span>
+            <small>jamais imprimée</small>
           </summary>
-          <div class="ld-more-body">
-            <label class="field">Liens utiles <small class="hint">(1 URL par ligne)</small>
-              <textarea name="liens" rows="2" placeholder="https://…">${esc(l.liens.join('\n'))}</textarea>
-            </label>
-            <div class="ld-links" data-links></div>
-            <div class="switch-list">
-              ${switchRow({ name: 'locked', label: 'Verrouiller la séance', hint: 'Reste en place lors d’un décalage', checked: l.locked, ico: 'lock' })}
-              ${routine
-                ? `${switchRow({ name: 'applySeries', label: 'Appliquer à la série', hint: 'Met à jour les prochaines séances planifiées', ico: 'repeat' })}
-                   ${switchRow({ name: 'stopRoutine', label: 'Arrêter la routine ici', hint: 'Supprime les occurrences futures', ico: 'close' })}`
-                : switchRow({ name: 'makeRoutine', label: 'Répéter chaque semaine', hint: 'Crée une routine sur les semaines libres', ico: 'repeat' })}
-            </div>
+          <div class="ld-private-body">
+            <textarea id="ldPrivateNotes" name="privateNotes" rows="3" aria-label="Note privée (jamais imprimée)" placeholder="Aide-mémoire personnel (invisible sur la grille et la feuille de suppléance)…">${esc(l.privateNotes)}</textarea>
           </div>
         </details>
       </div>
+
+      <div class="ld-col">
+        <label class="field">Matériel à préparer <small class="hint">(1 article par ligne)</small>
+          <textarea name="materiel" rows="3" placeholder="Albums jeunesse, fiches, blocs base 10…">${esc(l.materiel.join('\n'))}</textarea>
+        </label>
+
+        <details class="ld-links-details" ${hasLinks ? 'open' : ''}>
+          <summary>
+            ${icon('externalLink', 'ico ico-xs')}
+            <span data-links-summary>${hasLinks ? `Liens utiles (${l.liens.length})` : '+ Liens utiles'}</span>
+          </summary>
+          <div class="ld-links-body">
+            <textarea name="liens" rows="2" placeholder="https://…" aria-label="Liens utiles (1 URL par ligne)">${esc(l.liens.join('\n'))}</textarea>
+            <div class="ld-links" data-links></div>
+          </div>
+        </details>
+
+        <div class="ld-tags-block">
+          <span class="ld-sec-label">Tags</span>
+          <div class="chips ld-tags-chips" data-tags></div>
+          <div class="ld-eval-assist" data-eval-assist hidden></div>
+        </div>
+      </div>
     </div>
 
-    <details class="ld-pda" data-pda-wrap ${hasPdaSelection ? 'open' : ''}>
-      <summary>
+    <section class="ld-pda-section" data-pda-wrap>
+      <div class="ld-pda-head">
         <span class="ld-pda-summary-left">
           ${icon('book', 'ico ico-sm')}
-          <span>${presco ? 'Domaines et axes du programme (Préscolaire)' : 'Compétences et notions du programme (PDA)'}</span>
-          <span class="ld-pda-count" data-pda-count></span>
+          <span>${presco ? 'Programme (Préscolaire)' : 'Programme (PDA)'}</span>
+          <span class="ld-pda-count" data-pda-count hidden></span>
         </span>
-        <span class="ld-pda-chev">${icon('chevronDown', 'ico ico-sm')}</span>
-      </summary>
-      <div class="ld-pda-pinned" data-pda-pinned></div>
-      <div class="ld-pda-body">
-        <div class="ld-pda-cov-inline" data-cov-wrap hidden>
-          <span data-cov-label>Notions marquées :</span>
-          <div class="seg-control" role="group" aria-label="Impact sur les notions" data-cov-seg>
-            <button type="button" data-cov="vu" aria-pressed="${st.coverageAction !== 'reinvesti'}">Vu</button>
-            <button type="button" data-cov="reinvesti" aria-pressed="${st.coverageAction === 'reinvesti'}">Réinvesti</button>
-          </div>
+        <button type="button" class="ld-pda-toggle" data-pda-toggle aria-expanded="false">
+          <span data-pda-toggle-label>+ Ajouter des ${presco ? 'axes' : 'notions'}</span>
+          <span class="ld-pda-chev">${icon('chevronDown', 'ico ico-sm')}</span>
+        </button>
+      </div>
+      <div class="ld-pda-pinned" data-pda-pinned hidden></div>
+      <div class="ld-pda-cov-inline" data-cov-wrap hidden>
+        <span data-cov-label>Notions marquées :</span>
+        <div class="seg-control" role="group" aria-label="Impact sur les notions" data-cov-seg>
+          <button type="button" data-cov="vu" aria-pressed="${st.coverageAction !== 'reinvesti'}">Vu</button>
+          <button type="button" data-cov="reinvesti" aria-pressed="${st.coverageAction === 'reinvesti'}">Réinvesti</button>
         </div>
+      </div>
+      <div class="ld-pda-panel" data-pda-panel hidden>
         <div class="ld-pda-bar">
           <div class="ld-pda-tabs" data-pda-tabs></div>
           <div class="chips" data-pda-qfilters></div>
@@ -244,6 +234,27 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
             ${Object.entries(cat.legend).map(([k, g]) => `<span class="legend-item"><span class="prog-${esc(k)}">${esc(g.symbole)}</span> ${esc(g.label)}</span>`).join('')}
           </div>
           <span>${presco ? 'Cochez un axe pour suivre le développement continu.' : 'Cocher une notion lie automatiquement sa compétence au suivi.'}</span>
+        </div>
+      </div>
+    </section>
+
+    <details class="ld-more" data-ld-more>
+      <summary>
+        <span class="ld-more-left">
+          ${icon('settings', 'ico ico-sm')}
+          <span>Options avancées</span>
+          <span class="ld-more-chips" data-more-summary></span>
+        </span>
+        <span class="ld-pda-chev">${icon('chevronDown', 'ico ico-sm')}</span>
+      </summary>
+      <div class="ld-more-body">
+        <div class="switch-list">
+          ${switchRow({ name: 'includeSubstitution', label: 'Feuille de suppléance', hint: 'Inclure cette séance à l’impression', checked: l.includeSubstitution, ico: 'print' })}
+          ${switchRow({ name: 'locked', label: 'Verrouiller la séance', hint: 'Reste en place lors d’un décalage', checked: l.locked, ico: 'lock' })}
+          ${routine
+            ? `${switchRow({ name: 'applySeries', label: 'Appliquer à la série', hint: 'Met à jour les prochaines séances planifiées', ico: 'repeat' })}
+               ${switchRow({ name: 'stopRoutine', label: 'Arrêter la routine ici', hint: 'Supprime les occurrences futures', ico: 'close' })}`
+            : switchRow({ name: 'makeRoutine', label: 'Répéter chaque semaine', hint: 'Crée une routine sur les semaines libres', ico: 'repeat' })}
         </div>
       </div>
     </details>
@@ -300,12 +311,13 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
   const renderContinueBar = (form) => {
     const bar = $('[data-continue-bar]', form);
     if (!bar) return;
-    if (!isFresh || st.continuedFrom || !st.catalogId) { bar.hidden = true; return; }
+    if (!isFresh || st.continuedFrom || !st.catalogId) { bar.hidden = true; bar.innerHTML = ''; return; }
     const prev = lastLessonBefore(doc, l.date, l.slotId, st.catalogId, st.groupId);
-    if (!prev) { bar.hidden = true; return; }
+    if (!prev) { bar.hidden = true; bar.innerHTML = ''; return; }
     bar.hidden = false;
-    bar.innerHTML = `<span>Dernière séance (${esc(formatDate(prev.date, { weekday: 'short', day: 'numeric', month: 'short' }))}) : <strong>${esc(lessonTitle(cat, doc, prev))}</strong></span>
-      <button type="button" class="btn btn-sm" data-continue-prev="${esc(prev.id)}">${icon('arrowRight', 'ico ico-xs')}Poursuivre</button>`;
+    bar.innerHTML = `<button type="button" class="ld-continue-chip" data-continue-prev="${esc(prev.id)}">
+      ${icon('arrowRight', 'ico ico-xs')}<span>Poursuivre « ${esc(lessonTitle(cat, doc, prev))} » <small>(${esc(formatDate(prev.date, { day: 'numeric', month: 'short' }))})</small></span>
+    </button>`;
   };
 
   const renderLinked = (form) => {
@@ -320,7 +332,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     }).join('');
     if (form.addLinked) {
       form.addLinked.innerHTML = subjectOptions(cat, doc, '', {
-        empty: '+ Lier une matière…',
+        empty: '+ Matière liée…',
         onlySubjects: true,
         exclude: [st.catalogId, ...st.linked].filter(Boolean),
       });
@@ -333,6 +345,8 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     const options = group && group.niveauIds.length ? group.niveauIds : allowedNiveaux;
     const wrap = $('[data-niveaux-wrap]', form);
     if (wrap) wrap.hidden = options.length <= 1;
+    const extras = $('[data-inline-extras]', form);
+    if (extras) extras.hidden = !showGroupField && options.length <= 1;
     if (options.length <= 1) return;
     const allActive = st.niveauIds.length === 0;
     $('[data-niveaux]', form).innerHTML = `<button type="button" class="chip" data-niveau-all aria-pressed="${allActive}">Tous (${esc(options.map(shortNiveau).join(' + '))})</button>`
@@ -341,7 +355,8 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
 
   const renderTags = (form) => {
     const host = $('[data-tags]', form);
-    host.innerHTML = doc.tagDefs.map((t) => {
+    const ordered = [...doc.tagDefs].sort((a, b) => (a.id === EVAL_TAG ? -1 : b.id === EVAL_TAG ? 1 : 0));
+    host.innerHTML = ordered.map((t) => {
       const on = st.tags.has(t.id);
       return `<button type="button" class="chip ${t.id === EVAL_TAG ? 'is-eval' : ''}" style="--c:${esc(t.couleur)}" data-tag="${esc(t.id)}" aria-pressed="${on}">
         ${on ? icon('check', 'ico ico-xs') : '<span class="chip-dot"></span>'}<span>${esc(t.label || 'Tag')}</span>
@@ -404,12 +419,15 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
   const renderMoreSummary = (form) => {
     const el = $('[data-more-summary]', form);
     if (!el) return;
-    const parts = [];
-    const linkCount = lines(form.liens?.value || '').map((u) => safeUrl(u)).filter(Boolean).length;
-    if (linkCount) parts.push(`${linkCount} lien${linkCount > 1 ? 's' : ''}`);
-    if (form.locked?.checked) parts.push('Verrouillée');
-    if (routine || form.makeRoutine?.checked) parts.push('Routine');
-    el.textContent = parts.length ? `Liens, verrou et routine (${parts.join(' · ')})` : 'Liens, verrou et routine';
+    const chips = [];
+    if (form.includeSubstitution?.checked) {
+      chips.push('<span class="ld-more-pill">Inclus en suppléance</span>');
+    } else {
+      chips.push('<span class="ld-more-pill is-warn">Hors suppléance</span>');
+    }
+    if (form.locked?.checked) chips.push('<span class="ld-more-pill">Verrouillée</span>');
+    if (routine || form.makeRoutine?.checked) chips.push('<span class="ld-more-pill">Routine</span>');
+    el.innerHTML = chips.join('');
   };
 
   const renderLinks = (form) => {
@@ -417,7 +435,26 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     const host = $('[data-links]', form);
     host.hidden = !items.length;
     host.innerHTML = items.map((u) => `<a class="ld-link-pill" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icon('externalLink', 'ico ico-xs')}${esc(u.replace(/^https?:\/\//, '').slice(0, 36))}</a>`).join('');
-    renderMoreSummary(form);
+    const sumEl = $('[data-links-summary]', form);
+    if (sumEl) sumEl.textContent = items.length ? `Liens utiles (${items.length})` : '+ Liens utiles';
+  };
+
+  const syncPdaToggleUi = (form) => {
+    const btn = $('[data-pda-toggle]', form);
+    const lbl = $('[data-pda-toggle-label]', form);
+    const panel = $('[data-pda-panel]', form);
+    const wrap = $('[data-pda-wrap]', form);
+    if (panel) panel.hidden = !pdaOpen;
+    if (wrap) wrap.classList.toggle('is-open', pdaOpen);
+    if (btn) btn.setAttribute('aria-expanded', String(pdaOpen));
+    if (lbl) {
+      const hasSel = st.notions.size + st.comps.size > 0;
+      lbl.textContent = pdaOpen
+        ? 'Masquer'
+        : hasSel
+          ? 'Modifier'
+          : `+ Ajouter des ${presco ? 'axes' : 'notions'}`;
+    }
   };
 
   const renderPdaSummaryAndPinned = (form) => {
@@ -426,11 +463,11 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     const totalSel = st.notions.size + st.comps.size;
     const countEl = $('[data-pda-count]', form);
     if (countEl) {
-      countEl.classList.toggle('is-empty', totalSel === 0);
+      countEl.hidden = totalSel === 0;
       const parts = [];
       if (st.comps.size) parts.push(`${st.comps.size} ${presco ? 'domaine' : 'compétence'}${st.comps.size > 1 ? 's' : ''}`);
       if (st.notions.size) parts.push(`${st.notions.size} ${presco ? 'axe' : 'notion'}${st.notions.size > 1 ? 's' : ''}`);
-      countEl.textContent = parts.length ? parts.join(' · ') : 'Optionnel';
+      countEl.textContent = parts.join(' · ');
     }
 
     const orphanCount = [...st.notions].filter((id) => !subjectSet.has(cat.notionById.get(id)?.matiereId)).length
@@ -442,18 +479,18 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       const mat = entryOf(cat, doc, (n || c)?.matiereId || '');
       const kind = n ? 'notion' : 'comp';
       return `<button type="button" class="chip" aria-pressed="true" style="--c:${esc(mat?.couleur || '#4338ca')}" data-unpin-${kind}="${esc(id)}" title="Cliquer pour retirer">
-        <span class="chip-dot"></span><span>${c ? 'Comp. : ' : ''}${esc(n?.titre || c?.nom || id)}</span>${icon('close', 'ico ico-xs')}
+        <span class="chip-dot"></span><span>${c ? 'Comp. : ' : ''}${esc(n?.titre || c?.nom || id)}</span>${n?.obligatoireES ? '<span class="comp-meta-tag is-es">ÉS</span>' : ''}${icon('close', 'ico ico-xs')}
       </button>`;
     });
 
     const pinnedHost = $('[data-pda-pinned]', form);
-    pinnedHost.innerHTML = (pinned.length
-      ? pinned.join('')
-      : `<span class="ld-pda-pinned-empty">Aucune sélection — cochez les ${presco ? 'axes' : 'notions'} ci-dessous pour le suivi annuel.</span>`)
+    pinnedHost.hidden = pinned.length === 0 && orphanCount === 0;
+    pinnedHost.innerHTML = pinned.join('')
       + (orphanCount
         ? `<div class="ld-pda-orphan"><span>${orphanCount} sélection(s) d’une autre matière</span><button type="button" class="btn btn-sm btn-ghost" data-prune-orphans>Retirer</button></div>`
         : '');
 
+    syncPdaToggleUi(form);
     renderCovInline(form);
     renderEvalAssist(form);
   };
@@ -699,7 +736,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     materiel: form.materiel.value,
     liens: form.liens.value,
     includeSubstitution: form.includeSubstitution.checked,
-    span: form.span2.checked ? 2 : 1,
+    span: st.span,
     locked: form.locked.checked,
     makeRoutine: Boolean(form.makeRoutine?.checked),
     applySeries: Boolean(form.applySeries?.checked),
@@ -723,7 +760,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
     liens: lines(form.liens.value),
     tagIds: [...st.tags],
     includeSubstitution: form.includeSubstitution.checked,
-    span: form.span2.checked ? 2 : 1,
+    span: st.span,
     locked: form.locked.checked,
   });
 
@@ -755,9 +792,9 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
   const skipAutoFocus = Boolean(window.matchMedia?.('(pointer: coarse)').matches && !isNew && l.titre.trim());
 
   const result = await formDialog({
-    title: isNew ? 'Nouvelle séance' : 'Modifier la séance',
+    title: dialogTitle,
     headerHtml,
-    footHint: isFresh ? 'Alt+Entrée : suivant' : 'Ctrl+Entrée pour enregistrer',
+    footHint: isFresh ? 'Alt+Entrée : suivante' : 'Ctrl+Entrée pour enregistrer',
     body,
     wide: true,
     className: 'lesson-dialog',
@@ -767,7 +804,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       ...(isNew ? [] : [{ label: 'Supprimer', value: 'delete', danger: true, ghost: true, left: true, icon: icon('trash', 'ico ico-sm') }]),
       ...(!isNew && !l.locked ? [{ label: 'Reporter…', value: 'report', ghost: true, left: true, icon: icon('forward', 'ico ico-sm') }] : []),
       { label: 'Annuler', value: 'cancel' },
-      ...(isFresh ? [{ label: 'Suivant', value: 'save_next', icon: icon('arrowRight', 'ico ico-sm') }] : []),
+      ...(isFresh ? [{ label: 'Enregistrer + suivante', value: 'save_next', icon: icon('arrowRight', 'ico ico-sm') }] : []),
       { label: isNew ? 'Ajouter la séance' : 'Enregistrer', value: 'save', primary: true, icon: icon('check', 'ico ico-sm') },
     ],
     onMount(form, dlg) {
@@ -781,6 +818,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       renderTags(form);
       renderPda(form);
       renderLinks(form);
+      renderMoreSummary(form);
       initialSnapshot = snapshot(form);
 
       const selectSubject = (id) => {
@@ -839,6 +877,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       });
 
       form.liens.addEventListener('input', () => renderLinks(form));
+      form.includeSubstitution.addEventListener('change', () => renderMoreSummary(form));
       form.locked.addEventListener('change', () => renderMoreSummary(form));
       form.makeRoutine?.addEventListener('change', () => renderMoreSummary(form));
 
@@ -871,15 +910,17 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
         renderPda(form, { preserveFocusKey: `[data-pda-tab="${CSS.escape(st.pdaSubjectTab)}"]` });
       });
 
-      form.span2.addEventListener('change', () => {
-        st.span = form.span2.checked ? 2 : 1;
-        syncAccent(dlg);
-      });
-
       form.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b) return;
-        if (b.dataset.pickSubj) {
+        if (b.dataset.toggleSpan != null) {
+          st.span = st.span === 2 ? 1 : 2;
+          b.setAttribute('aria-pressed', String(st.span === 2));
+          syncAccent(dlg);
+        } else if (b.dataset.pdaToggle != null) {
+          pdaOpen = !pdaOpen;
+          syncPdaToggleUi(form);
+        } else if (b.dataset.pickSubj) {
           selectSubject(b.dataset.pickSubj);
         } else if (b.dataset.continuePrev) {
           const prev = doc.lessons.find((x) => x.id === b.dataset.continuePrev);

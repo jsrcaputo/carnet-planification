@@ -11,7 +11,7 @@ import { icon } from './ui/icons.js';
 import { openLessonDialog } from './ui/lesson-dialog.js';
 import { openSettings } from './ui/settings.js';
 import { renderSidePanel, pendingPrepCount } from './ui/side-panel.js';
-import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo, setLandingDropHandler } from './ui/landing.js';
+import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo } from './ui/landing.js';
 import { openJsonFile, saveJsonFile, attachFileHandle, hasLinkedFile, linkedFileName, clearLinkedFile } from './ui/file-save.js';
 import { applyTemplateDialog, duplicateWeekDialog, pickFromBackupDialog, shortcutsHelpDialog } from './ui/actions.js';
 import { CLOUD_CONFIG, isCloudConfigured } from './cloud-config.js';
@@ -132,6 +132,9 @@ async function boot() {
       render('chrome');
       await cloudSync.reconcile();
       render('chrome');
+      if (isLandingOpen() && cloudSync.getState().state !== 'conflict') {
+        enterApp();
+      }
     },
     onSignedOut: async ({ clearLocal = false } = {}) => {
       await cloudClient.signOut();
@@ -204,7 +207,9 @@ async function boot() {
     annualSubject: '',
     annualFilter: 'all',
     annualHideSeen: false,
-    annualPickerOpen: undefined,
+    annualPickerOpen: false,
+    annualPickerTarget: -1,
+    annualPrioOnly: false,
     annualPickerFilter: '',
     annualPickerQuery: '',
     annualMobileTerm: undefined,
@@ -566,57 +571,111 @@ async function boot() {
   }
 
   function renderLandingInfo(d) {
-    const tw = termWeekInfo(d, today);
-    const termLabel = tw ? `Étape ${tw.termIndex} · Sem. ${tw.week}/${tw.total}` : '';
-    const landAcc = $('#btnLandingAccount');
-    const landCloud = $('#btnLandingCloud');
-    const landCloudLbl = $('#btnLandingCloudLabel');
     const authed = cloudClient.isAuthenticated();
     const configured = cloudClient.isConfigured();
-    if (landAcc) {
-      landAcc.hidden = !showCloudUi;
-      landAcc.textContent = !configured
-        ? 'Synchro (à configurer)'
-        : authed
-          ? `Compte · ${cloudClient.getUser()?.email || ''}`
-          : 'Connexion';
-    }
-    if (landCloud) {
-      landCloud.hidden = !showCloudUi || !configured || authed;
-      if (landCloudLbl) landCloudLbl.textContent = 'Se connecter / Synchroniser';
-    }
+    const isDemo = store.isDemo();
+    const hasData = hasUserData(d);
+    const modesEl = $('#landingModes');
+    const cardCloud = $('#landingCardCloud');
+    const cardLocal = $('#landingCardLocal');
+    const cardSingle = $('#landingCardSingle');
+    const leadEl = $('#landingLead');
+    const demoBtn = $('#btnLandingDemo');
+    if (demoBtn) demoBtn.hidden = isDemo;
 
-    if (store.isDemo()) {
-      setLandingInfo({ year: d.year.libelle || '', info: 'Mode démo actif (rien n’est enregistré)', ctaLabel: 'Continuer la démo', termLabel });
-      return;
-    }
-    const cloudInfo = syncStatusInfo(cloudSync.getState(), {
+    const cloudState = cloudSync.getState();
+    const cloudInfo = syncStatusInfo(cloudState, {
       isConfigured: configured,
       isAuthenticated: authed,
-      isDemo: false,
+      isDemo,
     });
-    if (hasUserData(d)) {
-      const tail = authed
-        ? ` · ${cloudInfo.label}`
-        : d.preferences.lastExportAt
-          ? ` · fichier sauvegardé le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}`
-          : ' · pensez à enregistrer en .json';
-      setLandingInfo({
-        year: d.year.libelle || '',
-        info: `${authed ? 'Planification' : 'Cache navigateur'} : ${d.lessons.length} séance(s)${tail}`,
-        ctaLabel: 'Ouvrir ma planification',
-        termLabel,
-      });
-    } else {
-      setLandingInfo({
-        year: d.year.libelle || '',
-        info: authed
-          ? `Connecté (${cloudClient.getUser()?.email || ''}) · ${cloudInfo.label}`
-          : 'Ouvrez votre fichier .json ou configurez une nouvelle année.',
-        ctaLabel: 'Configurer mon année',
-        termLabel,
-      });
+
+    const singleMode = isDemo || !showCloudUi || !configured || authed;
+    if (modesEl) modesEl.classList.toggle('is-single', singleMode);
+    if (cardCloud) cardCloud.hidden = singleMode;
+    if (cardLocal) cardLocal.hidden = singleMode;
+    if (cardSingle) cardSingle.hidden = !singleMode;
+
+    if (singleMode) {
+      const statusEl = $('#landingSingleStatus');
+      const titleEl = $('#landingSingleTitle');
+      const descEl = $('#landingSingleDesc');
+      const enterLbl = $('#btnEnterSingleLabel');
+      const altBtn = $('#btnLandingSingleAlt');
+
+      if (isDemo) {
+        if (leadEl) leadEl.textContent = 'Vous explorez actuellement une planification fictive.';
+        if (statusEl) statusEl.innerHTML = '<span class="landing-status-dot is-muted"></span><span>Mode démonstration</span>';
+        if (titleEl) titleEl.textContent = 'Planification de démonstration';
+        if (descEl) descEl.textContent = 'Données fictives : rien n’est enregistré sur votre appareil ni dans un compte.';
+        if (enterLbl) enterLbl.textContent = 'Continuer la démo';
+        if (altBtn) {
+          altBtn.hidden = false;
+          altBtn.textContent = 'Revenir à ma planification';
+        }
+      } else if (authed) {
+        const email = cloudClient.getUser()?.email || '';
+        const dotCls = cloudInfo.tone === 'danger' ? 'is-danger' : cloudInfo.tone === 'warn' ? 'is-warn' : '';
+        if (leadEl) leadEl.textContent = 'Bon retour. Votre planification est prête et se met à jour sur tous vos appareils.';
+        if (statusEl) {
+          statusEl.innerHTML = `<span class="landing-status-dot ${dotCls}"></span><span>${esc(email ? `${email} · ${cloudInfo.short}` : cloudInfo.label)}</span>`;
+        }
+        if (titleEl) titleEl.textContent = 'Ma planification';
+        if (descEl) {
+          descEl.textContent = hasData
+            ? `Votre planification (${d.lessons.length} séance(s)) est prête sur cet appareil.`
+            : 'Votre compte est prêt. Configurez votre horaire et votre année scolaire en quelques minutes.';
+        }
+        if (enterLbl) enterLbl.textContent = hasData ? 'Ouvrir ma planification' : 'Configurer mon année';
+        if (altBtn) {
+          altBtn.hidden = false;
+          altBtn.textContent = cloudState.state === 'expired' ? 'Se reconnecter' : 'Gérer mon compte';
+        }
+      } else {
+        if (leadEl) leadEl.textContent = 'Horaire, notions du programme et suivi annuel réunis au même endroit. Prenez le contrôle de votre planif.';
+        if (statusEl) statusEl.innerHTML = '<span class="landing-status-dot is-muted"></span><span>Sur cet appareil</span>';
+        if (titleEl) titleEl.textContent = 'Ma planification';
+        if (descEl) {
+          descEl.textContent = hasData
+            ? `Votre planification vous attend sur cet appareil (${d.lessons.length} séance(s)).`
+            : 'Configurez votre horaire et votre année scolaire directement sur cet appareil.';
+        }
+        if (enterLbl) enterLbl.textContent = hasData ? 'Ouvrir ma planification' : 'Configurer mon année';
+        if (altBtn) altBtn.hidden = true;
+      }
+      setLandingInfo({ year: d.year.libelle || '', info: '' });
+      return;
     }
+
+    if (leadEl) leadEl.textContent = 'Horaire, notions du programme et suivi annuel réunis au même endroit. Prenez le contrôle de votre planif.';
+    cardCloud?.classList.toggle('is-featured', !hasData);
+    cardLocal?.classList.toggle('is-featured', hasData);
+    $('#btnLandingCloud')?.classList.toggle('landing-button-primary', !hasData);
+    $('#btnEnter')?.classList.toggle('landing-button-primary', hasData);
+
+    const cloudBadge = $('#landingCloudBadge');
+    const cloudDesc = $('#landingCloudDesc');
+    if (cloudBadge) cloudBadge.textContent = hasData ? 'Optionnel' : 'Synchronisé';
+    if (cloudDesc) {
+      cloudDesc.textContent = hasData
+        ? 'Envie d’accéder à votre planification à l’école et à la maison ? Connectez-vous pour synchroniser vos données sur tous vos appareils.'
+        : 'Retrouvez votre planification à l’école comme à la maison. Tout s’enregistre automatiquement, avec votre compte Google personnel ou votre courriel.';
+    }
+
+    const localDesc = $('#landingLocalDesc');
+    const enterLbl = $('#btnEnterLabel');
+    if (localDesc) {
+      if (hasData) {
+        const expTail = d.preferences.lastExportAt
+          ? ` Dernière copie enregistrée le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}.`
+          : ' Vous pourrez enregistrer une copie en fichier à tout moment.';
+        localDesc.textContent = `Votre planification vous attend sur cet appareil (${d.lessons.length} séance(s)).${expTail}`;
+      } else {
+        localDesc.textContent = 'Utilisez l’outil tout de suite, même sans Internet. Votre planification reste sur cet appareil et vous pourrez en enregistrer une copie en fichier dans l’application.';
+      }
+    }
+    if (enterLbl) enterLbl.textContent = hasData ? 'Ouvrir ma planification' : 'Commencer sans compte';
+    setLandingInfo({ year: d.year.libelle || '', info: '' });
   }
 
   function render(scope = 'all') {
@@ -897,15 +956,17 @@ async function boot() {
   });
 
   // Landing & Header events
-  $('#btnLandingImport').disabled = false;
-  $('#btnLandingImport').onclick = async () => {
-    if (await importJson()) enterApp({ immediate: true });
-  };
-  setLandingDropHandler(async (file) => {
-    if (await importJson(file)) enterApp({ immediate: true });
-  });
   $('#btnLandingDemo').disabled = false;
   $('#btnLandingDemo').onclick = () => { enterApp({ immediate: true }); startDemo(); };
+  $('#btnLandingSignup')?.addEventListener('click', () => {
+    if (!cloudClient.isConfigured()) return openCloudSetupDialog();
+    return openAuthDialog(cloudCtx, { initialMode: 'signup' });
+  });
+  $('#btnLandingSingleAlt')?.addEventListener('click', () => {
+    if (store.isDemo()) { exitDemo(); toast('Retour à votre planification.'); return; }
+    if (cloudSync.getState().state === 'expired') return openAuthDialog(cloudCtx, { initialMode: 'login' });
+    return openCloudAction();
+  });
 
   document.addEventListener('pointerdown', (e) => {
     document.querySelectorAll('.actions-disclosure[open]').forEach((details) => {
@@ -938,8 +999,10 @@ async function boot() {
   $('#singleGroupBtn')?.addEventListener('click', () => openSettings(ctx, 'profil'));
   $('#btnSidebarAccount')?.addEventListener('click', openCloudAction);
   $('#btnAccount')?.addEventListener('click', openCloudAction);
-  $('#btnLandingAccount')?.addEventListener('click', openCloudAction);
-  $('#btnLandingCloud')?.addEventListener('click', openCloudAction);
+  $('#btnLandingCloud')?.addEventListener('click', () => {
+    if (!cloudClient.isConfigured()) return openCloudSetupDialog();
+    return openAuthDialog(cloudCtx, { initialMode: 'login' });
+  });
   $('#btnSidebarSave')?.addEventListener('click', () => exportJson());
   $('#btnSidebarSettings')?.addEventListener('click', () => openSettings(ctx));
   $('#btnSidebarTheme')?.addEventListener('click', toggleTheme);
@@ -1123,6 +1186,16 @@ async function boot() {
     if ((e.ctrlKey || e.metaKey) && !typing) {
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); ctx.undo(); return; }
       if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); ctx.redo(); return; }
+    }
+    if (e.key === 'Escape' && ui.view === 'year' && ui.annualPickerOpen) {
+      if (e.target.matches?.('[data-picker-search]') && e.target.value) {
+        e.target.value = '';
+        e.target.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      e.preventDefault();
+      ctx.setUI({ annualPickerOpen: false });
+      return;
     }
     if (typing) return;
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && k === 'k')) {

@@ -109,19 +109,20 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
   const result = await formDialog({
     title: 'Synchroniser ma planification',
     className: 'auth-dialog',
-    body: `<div class="auth-tabs seg-control" role="tablist" aria-label="Mode de connexion">
-        <button type="button" role="tab" data-auth-tab="login" aria-selected="true">Connexion</button>
-        <button type="button" role="tab" data-auth-tab="signup" aria-selected="false">Créer un compte</button>
-      </div>
-
-      <div data-auth-oauth>
+    body: `<div data-auth-oauth>
+        <p class="auth-oauth-lead">Connexion rapide avec Google — connecte ou crée automatiquement votre compte.</p>
         <div class="auth-gis-slot" data-google-gis-slot hidden></div>
         <button type="button" class="btn auth-google-btn" data-google-login>
           ${GOOGLE_G_SVG}
           <span>Continuer avec Google</span>
         </button>
         <p class="auth-warn-box">${icon('alert', 'ico ico-sm')}<span><strong>Utilisez votre compte Google personnel</strong> (ex. <code>@gmail.com</code>). Les comptes scolaires <code>.ggl</code> bloquent souvent les applications externes.</span></p>
-        <div class="auth-sep" role="presentation"><span>ou par courriel</span></div>
+        <div class="auth-sep" role="presentation"><span>ou par courriel et mot de passe</span></div>
+      </div>
+
+      <div class="auth-tabs seg-control" role="tablist" aria-label="Mode par courriel">
+        <button type="button" role="tab" data-auth-tab="login" aria-selected="true">Connexion</button>
+        <button type="button" role="tab" data-auth-tab="signup" aria-selected="false">Créer un compte</button>
       </div>
 
       <div data-auth-confirm class="auth-confirm-box" hidden></div>
@@ -130,7 +131,7 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
         <p class="hint" data-forgot-intro hidden style="margin:0">Entrez votre courriel pour recevoir un lien de réinitialisation de mot de passe.</p>
         <label class="field">
           <span>Courriel personnel</span>
-          <input type="email" name="email" autocomplete="email" placeholder="prenom.nom@gmail.com" required>
+          <input type="email" name="email" autocomplete="email" placeholder="prenom.nom@exemple.ca" required>
         </label>
         <p class="auth-school-warn" data-school-warn hidden>${icon('info', 'ico ico-sm')}<span>Conseil : utilisez plutôt votre courriel personnel afin de garder accès à vos planifications si vous changez d’école ou de CSS.</span></p>
 

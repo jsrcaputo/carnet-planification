@@ -1,7 +1,7 @@
 import { esc } from '../util.js';
 import { entryOf } from '../catalog.js';
 import {
-  formatDate, isSchoolDay, exceptionOn, inYear, templateCell, weekday,
+  formatDate, isSchoolDay, exceptionOn, inYear, templateCellForDate, weekday,
   lessonIndex, lessonCells, periodById, schoolDays, addDays, mondayOf, lessonsOn,
 } from '../calendar.js';
 import { substitutionTemplateFor, EVAL_TAG } from '../storage.js';
@@ -58,9 +58,11 @@ export function renderDay(ctx, el) {
           </label>
         </div></li>`;
     }
-    const t = templateCell(doc, weekday(date), p.id);
+    const t = templateCellForDate(doc, date, p.id);
     if (t && t.locked) {
-      return `<li class="day-row">${head}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entryOf(cat, doc, t.catalogId)?.nom || 'Verrouillé')}</strong>${t.note ? `<small>${esc(t.note)}</small>` : ''}</span></li>`;
+      const bw = t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? `1/2 sem. (${t.freq === 'biweekly_a' ? 'A' : 'B'})` : '';
+      const subTxt = [t.note, bw].filter(Boolean).join(' · ');
+      return `<li class="day-row">${head}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entryOf(cat, doc, t.catalogId)?.nom || 'Verrouillé')}</strong>${subTxt ? `<small>${esc(subTxt)}</small>` : ''}</span></li>`;
     }
     return `<li class="day-row">${head}<div class="cell" data-date="${date}" data-slot="${p.id}"><button type="button" class="cell-empty" data-new>${icon('plus', 'ico ico-sm')}<span>Ajouter une séance${t?.catalogId ? ` (${esc(entryOf(cat, doc, t.catalogId)?.nom)})` : ''}</span></button></div></li>`;
   }).filter(Boolean);

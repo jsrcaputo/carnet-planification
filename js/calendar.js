@@ -183,6 +183,22 @@ export function periodById(doc, id) {
 export function templateCell(doc, jour, periodId) {
   return doc.timetable.template[`${jour}-${periodId}`] || null;
 }
+/** Alternates 'A' / 'B' weeks relative to the school-year start Monday. */
+export function weekParity(doc, iso) {
+  const startMon = mondayOf(doc?.year?.debut || iso);
+  const w = Math.floor(diffDays(startMon, mondayOf(iso)) / 7);
+  return ((w % 2) + 2) % 2 === 0 ? 'A' : 'B';
+}
+export function hasBiweeklyTemplate(doc) {
+  return Object.values(doc?.timetable?.template || {}).some((t) => t && (t.freq === 'biweekly_a' || t.freq === 'biweekly_b'));
+}
+export function templateCellForDate(doc, iso, periodId) {
+  const t = templateCell(doc, weekday(iso), periodId);
+  if (!t) return null;
+  if (t.freq === 'biweekly_a' && weekParity(doc, iso) !== 'A') return null;
+  if (t.freq === 'biweekly_b' && weekParity(doc, iso) !== 'B') return null;
+  return t;
+}
 /** Next period only if it is directly adjacent (no break in between). */
 export function nextAdjacentPeriodId(doc, periodId) {
   const list = doc.timetable.periods;
@@ -195,7 +211,7 @@ export function cellBlocked(doc, iso, periodId) {
   if (!isSchoolDay(doc, iso)) return true;
   const p = periodById(doc, periodId);
   if (!p || p.type !== 'periode') return true;
-  const t = templateCell(doc, weekday(iso), periodId);
+  const t = templateCellForDate(doc, iso, periodId);
   return Boolean(t && t.locked);
 }
 export function lessonCells(doc, lesson) {
