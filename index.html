@@ -27,8 +27,10 @@
     <header class="landing-header">
       <div class="landing-brand"><div class="landing-brand-heading"><span class="brand-title">Ma planif</span><span id="landingYear" class="year-pill num"></span></div><span class="landing-edition">Un outil de Carnet de notes</span></div>
       <nav class="landing-links" aria-label="Informations">
+        <button type="button" class="landing-about landing-account-link" id="btnLandingAccount" hidden>Connexion</button>
         <button type="button" class="landing-about" id="btnLandingAbout">À propos</button>
         <button type="button" class="landing-about" id="btnLandingSources">Sources pédagogiques</button>
+        <a class="landing-about" href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a>
       </nav>
     </header>
     <div class="landing-content">
@@ -42,7 +44,10 @@
             </div>
             <h2>Ma planification</h2>
             <p id="landingPrimaryDesc">Retrouvez votre horaire ou configurez votre année.</p>
-            <button type="button" class="landing-button landing-button-primary" id="btnEnter"><span id="btnEnterLabel">Ouvrir ma planification</span> <span class="landing-arrow" aria-hidden="true">→</span></button>
+            <div class="landing-primary-actions">
+              <button type="button" class="landing-button landing-button-primary" id="btnEnter"><span id="btnEnterLabel">Ouvrir ma planification</span> <span class="landing-arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="landing-button landing-button-cloud" id="btnLandingCloud" hidden><span id="btnLandingCloudLabel">Se connecter</span></button>
+            </div>
           </div>
           <div class="mini-week" aria-hidden="true">
             <div class="mw-col"><span class="mw-day">L</span><span class="mw-slot is-brand is-done"></span><span class="mw-slot is-accent is-done"></span><span class="mw-slot is-brand"></span><span class="mw-slot"></span></div>
@@ -89,6 +94,7 @@
           <button type="button" data-view="day"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Quotidienne</button>
         </nav>
         <div class="sidebar-foot">
+          <button type="button" class="sidebar-foot-btn sidebar-account-btn" id="btnSidebarAccount" hidden title="Compte et synchronisation cloud"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 10.5Z"/></svg><span id="sidebarAccountLabel">Se connecter</span><span class="sync-dot" id="sidebarSyncDot" hidden></span></button>
           <button type="button" class="sidebar-foot-btn sidebar-save-btn" id="btnSidebarSave" title="Enregistrer votre fichier .json (Ctrl+S)"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span id="sidebarSaveLabel">Enregistrer (.json)</span><span class="unsaved-dot" id="unsavedDot" hidden title="Modifications non enregistrées dans votre fichier .json"></span></button>
           <button type="button" class="sidebar-foot-btn" id="btnSidebarSettings" title="Paramètres de l’année et de l’horaire"><svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg><span>Paramètres</span></button>
           <button type="button" class="sidebar-foot-btn" id="btnSidebarTheme" title="Changer le thème clair / sombre"></button>
@@ -114,6 +120,7 @@
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
         </button>
         <button type="button" class="icon-btn panel-toggle-btn" id="btnPanel" title="Panneau Outils (mémo, idées, matériel)" aria-label="Afficher le panneau d'outils" aria-expanded="false"></button>
+        <button type="button" class="icon-btn topbar-account-btn" id="btnAccount" hidden title="Compte et synchronisation cloud" aria-label="Compte et synchronisation"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 10.5Z"/></svg><span class="sync-dot" id="topbarSyncDot" hidden></span></button>
         <span class="topbar-sep" aria-hidden="true"></span>
         <button type="button" class="btn btn-ghost btn-menu" id="btnMenu" aria-haspopup="menu" aria-expanded="false">
           <span>Menu</span>

@@ -10,8 +10,9 @@ let dropHandler = null;
 export function openAbout() {
   return formDialog({
     title: 'À propos',
-    body: `<p>Ma planif est un outil indépendant de planification scolaire primaire au Québec, sans compte ni serveur.</p>
-      <p class="hint" style="margin:0"><strong>Travailler à l’école et à la maison (portables CSS) :</strong> le navigateur garde un cache temporaire, mais votre vraie copie de sécurité est votre fichier <code>.json</code> enregistré sur OneDrive, Google Drive ou clé USB. Utilisez <strong>Enregistrer (.json)</strong> (<code>Ctrl+S</code>) régulièrement — sur Chrome et Edge, le même fichier est mis à jour en un clic. Évitez d’y inscrire des renseignements personnels sur les élèves.</p>`,
+    body: `<p>Ma planif est un outil indépendant de planification scolaire primaire au Québec, utilisable localement sans compte ou avec une synchronisation cloud optionnelle.</p>
+      <p class="hint"><strong>Mode local (.json) :</strong> le navigateur garde un cache local, et votre fichier <code>.json</code> enregistré sur OneDrive, Google Drive ou clé USB sert de copie de sécurité. Utilisez <strong>Enregistrer (.json)</strong> (<code>Ctrl+S</code>) régulièrement.</p>
+      <p class="hint" style="margin:0"><strong>Synchronisation cloud (optionnelle) :</strong> connexion par Google personnel ou courriel/mot de passe, données hébergées au Canada sans aucun dossier d’élève, avec export <code>.json</code> et suppression de compte possibles en tout temps (<a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a>).</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
 }
