@@ -27,57 +27,74 @@
     <header class="landing-header">
       <div class="landing-brand"><div class="landing-brand-heading"><span class="brand-title">Ma planif</span><span id="landingYear" class="year-pill num"></span></div><span class="landing-edition">Un outil de Carnet de notes</span></div>
       <nav class="landing-links" aria-label="Informations">
-        <button type="button" class="landing-about landing-account-link" id="btnLandingAccount" hidden>Connexion</button>
         <button type="button" class="landing-about" id="btnLandingAbout">À propos</button>
         <button type="button" class="landing-about" id="btnLandingSources">Sources pédagogiques</button>
         <a class="landing-about" href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a>
       </nav>
     </header>
     <div class="landing-content">
-      <h1 id="landingTitle">Planifiez votre année scolaire</h1>
-      <div class="landing-cards">
-        <article class="landing-card landing-card-primary">
-          <div class="landing-primary-copy">
-            <div class="landing-card-head">
-              <span class="landing-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg></span>
-              <span id="landingTermPill" class="landing-term-pill num"></span>
-            </div>
-            <h2>Ma planification</h2>
-            <p id="landingPrimaryDesc">Retrouvez votre horaire ou configurez votre année.</p>
-            <div class="landing-primary-actions">
-              <button type="button" class="landing-button landing-button-primary" id="btnEnter"><span id="btnEnterLabel">Ouvrir ma planification</span> <span class="landing-arrow" aria-hidden="true">→</span></button>
-              <button type="button" class="landing-button landing-button-cloud" id="btnLandingCloud" hidden><span id="btnLandingCloudLabel">Se connecter</span></button>
-            </div>
+      <div class="landing-hero">
+        <div class="landing-hero-copy">
+          <h1 id="landingTitle">Planifiez votre année scolaire</h1>
+          <p id="landingLead" class="landing-lead">Horaire, notions du programme et suivi annuel réunis au même endroit. Prenez le contrôle de votre planif.</p>
+        </div>
+        <div class="mini-week" aria-hidden="true">
+          <div class="mw-fx" aria-hidden="true"></div>
+          <div class="mw-col" data-dow="1"><span class="mw-day">L</span><span class="mw-slot is-brand"></span><span class="mw-slot is-accent"></span><span class="mw-slot is-brand"></span><span class="mw-slot"></span></div>
+          <div class="mw-col" data-dow="2"><span class="mw-day">M</span><span class="mw-slot is-accent"></span><span class="mw-slot is-brand"></span><span class="mw-slot"></span><span class="mw-slot is-brand"></span></div>
+          <div class="mw-col" data-dow="3"><span class="mw-day">M</span><span class="mw-slot is-brand"></span><span class="mw-slot is-brand"></span><span class="mw-slot is-accent"></span><span class="mw-slot"></span></div>
+          <div class="mw-col" data-dow="4"><span class="mw-day">J</span><span class="mw-slot is-accent"></span><span class="mw-slot"></span><span class="mw-slot is-brand"></span><span class="mw-slot is-accent"></span></div>
+          <div class="mw-col" data-dow="5"><span class="mw-day">V</span><span class="mw-slot is-brand"></span><span class="mw-slot"></span><span class="mw-slot is-accent"></span><span class="mw-slot"></span></div>
+        </div>
+      </div>
+
+      <div class="landing-modes" id="landingModes">
+        <article class="landing-card is-featured" id="landingCardCloud">
+          <div class="landing-mode-head">
+            <span class="landing-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 10.5Z"/></svg></span>
+            <span class="landing-mode-badge" id="landingCloudBadge">Synchronisé</span>
           </div>
-          <div class="mini-week" aria-hidden="true">
-            <div class="mw-col"><span class="mw-day">L</span><span class="mw-slot is-brand is-done"></span><span class="mw-slot is-accent is-done"></span><span class="mw-slot is-brand"></span><span class="mw-slot"></span></div>
-            <div class="mw-col"><span class="mw-day">M</span><span class="mw-slot is-accent is-done"></span><span class="mw-slot is-brand is-done"></span><span class="mw-slot is-accent"></span><span class="mw-slot is-brand"></span></div>
-            <div class="mw-col is-today"><span class="mw-day">M</span><span class="mw-slot is-brand is-double"></span><span class="mw-slot is-accent"></span><span class="mw-slot"></span></div>
-            <div class="mw-col"><span class="mw-day">J</span><span class="mw-slot is-accent"></span><span class="mw-slot is-brand"></span><span class="mw-slot"></span><span class="mw-slot is-accent"></span></div>
-            <div class="mw-col"><span class="mw-day">V</span><span class="mw-slot is-brand"></span><span class="mw-slot"></span><span class="mw-slot is-accent"></span><span class="mw-slot"></span></div>
+          <h2>Avec un compte</h2>
+          <p id="landingCloudDesc">Retrouvez votre planification à l’école comme à la maison. Tout s’enregistre automatiquement, avec votre compte Google personnel ou votre courriel.</p>
+          <div class="landing-card-actions">
+            <button type="button" class="landing-button landing-button-primary" id="btnLandingCloud">Se connecter</button>
+            <button type="button" class="landing-link-btn" id="btnLandingSignup">Créer un compte</button>
           </div>
         </article>
-        <article class="landing-card landing-card-secondary landing-card-import" id="landingDropZone">
-          <div class="landing-card-sec-head">
-            <span class="landing-icon landing-icon-muted" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2"/><path d="M3 19l3-9h16l-3 9Z"/></svg></span>
-            <h2>Ouvrir une sauvegarde</h2>
+
+        <article class="landing-card" id="landingCardLocal">
+          <div class="landing-mode-head">
+            <span class="landing-icon landing-icon-muted" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg></span>
+            <span class="landing-mode-badge" id="landingLocalBadge">Sur cet appareil · Hors ligne</span>
           </div>
-          <p id="landingDropHint">Ouvrez ou glissez votre fichier .json ici (OneDrive, clé USB, ordinateur).</p>
-          <button type="button" class="landing-button" id="btnLandingImport" disabled>Ouvrir un fichier <span class="landing-arrow" aria-hidden="true">→</span></button>
+          <h2>Sans compte</h2>
+          <p id="landingLocalDesc">Utilisez l’outil tout de suite, même sans Internet. Votre planification reste sur cet appareil et vous pourrez en enregistrer une copie en fichier dans l’application.</p>
+          <div class="landing-card-actions">
+            <button type="button" class="landing-button" id="btnEnter"><span id="btnEnterLabel">Commencer sans compte</span> <span class="landing-arrow" aria-hidden="true">→</span></button>
+          </div>
         </article>
-        <article class="landing-card landing-card-secondary">
-          <div class="landing-card-sec-head">
-            <span class="landing-icon landing-icon-muted" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m10 8 6 4-6 4Z"/></svg></span>
-            <h2>Explorer la démonstration</h2>
+
+        <article class="landing-card landing-card-single is-featured" id="landingCardSingle" hidden>
+          <div class="landing-mode-head">
+            <span class="landing-icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg></span>
+            <span class="landing-single-status" id="landingSingleStatus"></span>
           </div>
-          <p>Essayez des données fictives, sans rien enregistrer.</p>
-          <button type="button" class="landing-button" id="btnLandingDemo" disabled>Essayer la démo <span class="landing-arrow" aria-hidden="true">→</span></button>
+          <h2 id="landingSingleTitle">Ma planification</h2>
+          <p id="landingSingleDesc">Votre planification est prête sur cet appareil.</p>
+          <div class="landing-card-actions">
+            <button type="button" class="landing-button landing-button-primary" id="btnEnterSingle"><span id="btnEnterSingleLabel">Ouvrir ma planification</span> <span class="landing-arrow" aria-hidden="true">→</span></button>
+            <button type="button" class="landing-button" id="btnLandingSingleAlt" hidden>Gérer mon compte</button>
+          </div>
         </article>
       </div>
+
       <p id="landingInfo" class="landing-info" aria-live="polite"></p>
-      <label class="landing-skip"><input type="checkbox" id="landingSkip"> Ouvrir directement mon carnet la prochaine fois</label>
+      <div class="landing-util-bar">
+        <label class="landing-skip"><input type="checkbox" id="landingSkip"> Ouvrir directement ma planification la prochaine fois</label>
+        <button type="button" class="landing-demo-btn" id="btnLandingDemo" disabled title="Essayez des données fictives, sans rien enregistrer">Explorer la démonstration <span class="landing-arrow" aria-hidden="true">→</span></button>
+      </div>
     </div>
-    <footer class="landing-footer">Projet indépendant québécois · Sans compte : sauvegardez votre fichier .json (OneDrive, ordinateur) pour le retrouver sur tout appareil. Aucune donnée personnelle d’élève.</footer>
+    <footer class="landing-footer">Projet indépendant pour le primaire · Avec compte synchronisé ou sans compte sur cet appareil · Aucune donnée personnelle d’élève.</footer>
   </section>
   <a class="skip-link" href="#view">Aller au contenu</a>
   <header class="topbar no-print" id="topbar">

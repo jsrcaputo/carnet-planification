@@ -89,6 +89,14 @@ export function roleOf(cat, doc) {
   return cat.roles.find((r) => r.id === doc.profile.roleId) || cat.roles[0];
 }
 
+export function profileSubjectIds(cat, doc) {
+  const picked = Array.isArray(doc?.profile?.subjectIds)
+    ? doc.profile.subjectIds.filter((id) => cat.subjectById.has(id))
+    : [];
+  if (picked.length) return picked;
+  return roleOf(cat, doc)?.matieresParDefaut || [];
+}
+
 export function isPrescolaire(cat, doc) {
   if (roleOf(cat, doc)?.modeSuivi === 'prescolaire') return true;
   return doc.profile.niveauIds.length > 0 && doc.profile.niveauIds.every((nv) => nv.startsWith('presco'));
@@ -125,7 +133,16 @@ export function entryOf(cat, doc, id) {
   const b = cat.blockById.get(id);
   if (b) return { id, nom: b.nom, couleur: doc.colors[id] || b.couleur, kind: 'bloc', verrouillable: !!b.verrouillable };
   const c = doc.customBlocks.find((x) => x.id === id);
-  if (c) return { id, nom: c.nom || 'Bloc perso', couleur: doc.colors[id] || c.couleur || '#64748b', kind: 'perso', verrouillable: !!c.verrouillable };
+  if (c) {
+    return {
+      id,
+      nom: c.nom || (c.specialist ? 'Spécialiste' : 'Bloc perso'),
+      couleur: doc.colors[id] || c.couleur || '#64748b',
+      kind: 'perso',
+      verrouillable: !!c.verrouillable,
+      specialist: !!c.specialist,
+    };
+  }
   return { id, nom: 'Référence inconnue', couleur: '#94a3b8', kind: 'inconnu' };
 }
 export function colorOf(cat, doc, id) {
@@ -138,7 +155,7 @@ const DAY_ONLY = (b) => b.journeeEntiere || b.separateur;
 export function selectableEntries(cat, doc, { onlySubjects = false } = {}) {
   const role = roleOf(cat, doc);
   const allowed = new Set(doc.profile.niveauIds.length ? doc.profile.niveauIds : role?.niveauxDisponibles || []);
-  const defaults = new Set(role?.matieresParDefaut || []);
+  const defaults = new Set(profileSubjectIds(cat, doc));
   const profile = cat.subjects.filter((s) => defaults.has(s.id));
   const others = cat.subjects.filter((s) => !defaults.has(s.id) && s.niveaux.some((n) => allowed.has(n)));
   const groups = [
@@ -148,7 +165,8 @@ export function selectableEntries(cat, doc, { onlySubjects = false } = {}) {
   if (!onlySubjects) {
     groups.push(
       { label: 'Blocs', items: cat.blocks.filter((b) => !DAY_ONLY(b)).map((b) => entryOf(cat, doc, b.id)) },
-      { label: 'Blocs perso', items: doc.customBlocks.map((b) => entryOf(cat, doc, b.id)) },
+      { label: 'Spécialistes (hors tâche)', items: doc.customBlocks.filter((b) => b.specialist).map((b) => entryOf(cat, doc, b.id)) },
+      { label: 'Blocs perso', items: doc.customBlocks.filter((b) => !b.specialist).map((b) => entryOf(cat, doc, b.id)) },
     );
   }
   return groups.filter((g) => g.items.length);
@@ -156,7 +174,7 @@ export function selectableEntries(cat, doc, { onlySubjects = false } = {}) {
 
 /** Subjects relevant for coverage: profile defaults + any subject used in planning (plus optional extraId). */
 export function trackedSubjects(cat, doc, extraId = '') {
-  const ids = new Set(roleOf(cat, doc)?.matieresParDefaut || []);
+  const ids = new Set(profileSubjectIds(cat, doc));
   for (const l of doc.lessons) {
     for (const id of [l.catalogId, ...l.linkedCatalogIds]) if (cat.subjectById.has(id)) ids.add(id);
   }

@@ -1,5 +1,5 @@
 import { esc, uid } from '../util.js';
-import { roleOf, shortNiveau, entryOf, isPrescolaire, cycleOfNiveau } from '../catalog.js';
+import { roleOf, shortNiveau, entryOf, isPrescolaire, cycleOfNiveau, profileSubjectIds } from '../catalog.js';
 import {
   DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours,
   quebecHolidays, holidayRanges, schoolDayCount, periodById,
@@ -20,6 +20,14 @@ const TABS = [
 ];
 
 const ONBOARD_FLOW = ['profil', 'conges', 'horaire'];
+
+const SPECIALIST_PRESETS = [
+  { nom: 'Éducation physique', couleur: '#ea580c' },
+  { nom: 'Anglais', couleur: '#0ea5e9' },
+  { nom: 'Musique', couleur: '#9333ea' },
+  { nom: 'Arts plastiques', couleur: '#db2777' },
+  { nom: 'Bibliothèque', couleur: '#0d9488' },
+];
 
 function setPath(obj, path, value) {
   const keys = path.split('.');
@@ -70,11 +78,12 @@ function templateHoursHtml(cat, w) {
     for (let j = 1; j <= 5; j++) {
       const t = w.timetable.template[`${j}-${p.id}`];
       if (!t?.catalogId) continue;
-      if (t.locked) { fixedMins += mins; continue; }
-      plannedMins += mins;
-      totals.set(t.catalogId, (totals.get(t.catalogId) || 0) + mins);
+      const effMins = Math.round(mins * (t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? 0.5 : 1));
+      if (t.locked) { fixedMins += effMins; continue; }
+      plannedMins += effMins;
+      totals.set(t.catalogId, (totals.get(t.catalogId) || 0) + effMins);
       if (w.groups.length > 1 && t.groupId) {
-        groupTotals.set(t.groupId, (groupTotals.get(t.groupId) || 0) + mins);
+        groupTotals.set(t.groupId, (groupTotals.get(t.groupId) || 0) + effMins);
       }
     }
   }
@@ -134,6 +143,14 @@ function tabHtml(ctx, w, tab) {
   if (tab === 'profil') {
     const role = roleOf(cat, w);
     const singleGroup = w.groups.length === 1 && !role?.multiGroupes;
+    const activeNiv = new Set(w.profile.niveauIds.length ? w.profile.niveauIds : role?.niveauxDisponibles || []);
+    const activeSubjIds = new Set(profileSubjectIds(cat, w));
+    const hasCustomSubjects = Array.isArray(w.profile.subjectIds) && w.profile.subjectIds.length > 0;
+    const availSubjects = cat.subjects.filter((s) => s.niveaux.some((n) => activeNiv.has(n)) || activeSubjIds.has(s.id));
+    const specialists = w.customBlocks.map((b, i) => ({ b, i })).filter(({ b }) => b.specialist);
+    const existingSpecNames = new Set(w.customBlocks.map((b) => b.nom.trim().toLowerCase()));
+    const availPresets = SPECIALIST_PRESETS.filter((p) => !existingSpecNames.has(p.nom.toLowerCase()));
+
     return `<div class="section-card">
       <div class="ld-card-title">${icon('users', 'ico ico-sm')}Profil enseignant</div>
       <div class="form-grid">
@@ -142,7 +159,28 @@ function tabHtml(ctx, w, tab) {
         <fieldset class="field span-2"><legend>Niveau(x) enseigné(s)</legend><div class="chips">
           ${(role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="profile-niveau" data-v="${esc(nv)}" aria-pressed="${w.profile.niveauIds.includes(nv)}">${esc(cat.niveaux.find((n) => n.id === nv)?.nom || nv)}</button>`).join('')}
         </div></fieldset>
+        <fieldset class="field span-2">
+          <legend>Matières que j’enseigne ${hasCustomSubjects ? `<button type="button" class="link-btn" style="font-size:.75rem;margin-left:.45rem" data-op="profile-subjects-reset">Réinitialiser selon le profil</button>` : ''}</legend>
+          <div class="chips">
+            ${availSubjects.map((s) => {
+              const e = entryOf(cat, w, s.id);
+              const on = activeSubjIds.has(s.id);
+              return `<button type="button" class="chip" data-op="profile-subject" data-v="${esc(s.id)}" aria-pressed="${on}" style="--c:${esc(e?.couleur || s.couleur)}"><span class="chip-dot"></span><span>${esc(s.nom)}</span></button>`;
+            }).join('')}
+          </div>
+          <small class="hint">Cliquez pour activer ou retirer les matières de votre tâche (sélecteurs et suivi annuel).</small>
+        </fieldset>
       </div>
+    </div>
+    <div class="section-card">
+      <div class="ld-card-title">${icon('lock', 'ico ico-sm')}Spécialistes (hors de ma tâche)</div>
+      <p class="hint" style="margin:0">Ajoutez à la main les spécialistes que vous n’enseignez pas pour l’année, avec leur couleur. Placez-les ensuite dans l’onglet <strong>Horaire</strong> (chaque semaine ou 1 semaine sur 2).</p>
+      ${availPresets.length ? `<div class="chips">${availPresets.map((p) => `<button type="button" class="chip" data-op="spec-preset" data-name="${esc(p.nom)}" data-col="${esc(p.couleur)}" style="--c:${esc(p.couleur)}"><span class="chip-dot"></span><span>+ ${esc(p.nom)}</span></button>`).join('')}</div>` : ''}
+      <ul class="edit-list">${specialists.map(({ b, i }) => `<li>
+        <input type="color" data-bind="customBlocks.${i}.couleur" value="${esc(b.couleur)}" aria-label="Couleur du spécialiste">
+        <input data-bind="customBlocks.${i}.nom" value="${esc(b.nom)}" placeholder="Ex. : Éducation physique, Anglais…" aria-label="Nom du spécialiste">
+        <button type="button" class="icon-btn btn-sm is-danger" data-op="block-del" data-i="${i}" aria-label="Supprimer le spécialiste">${icon('trash', 'ico ico-sm')}</button></li>`).join('') || '<li class="hint">Aucun spécialiste hors tâche ajouté.</li>'}</ul>
+      <div><button type="button" class="btn btn-ghost btn-sm" data-op="spec-add">${icon('plus', 'ico ico-sm')}Ajouter un spécialiste</button></div>
     </div>
     <div class="section-card">
       <div class="ld-card-title">${icon('users', 'ico ico-sm')}Groupes ${role?.multiGroupes ? '(spécialiste : 1 groupe par classe visitée)' : ''}</div>
@@ -163,7 +201,7 @@ function tabHtml(ctx, w, tab) {
     const usedPeriods = new Set([...w.lessons.map((l) => l.slotId), ...w.routines.map((r) => r.slotId)]);
     let n = 0;
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
-        <p class="hint" style="margin:0">${count} période(s) — de ${MIN_PERIODS} à ${MAX_PERIODS}. Cliquez le cadenas pour verrouiller un bloc fixe (ex. spécialiste).</p>
+        <p class="hint" style="margin:0">${count} période(s) — de ${MIN_PERIODS} à ${MAX_PERIODS}. Verrouillez un bloc fixe (ex. spécialiste) et choisissez <strong>1/2 sem. (A/B)</strong> pour les spécialistes aux 2 semaines (Sem. A dès la rentrée).</p>
         <div class="toolbar-actions">
           <button type="button" class="btn ${hasTpl ? 'btn-ghost' : 'btn-primary'} btn-sm" data-op="tpl-suggest">${icon('sparkles', 'ico ico-sm')}Suggérer un horaire-type</button>
           <button type="button" class="btn btn-ghost btn-sm" data-op="tpl-copy-mon" title="Copie les matières du lundi vers mardi–vendredi">${icon('copy', 'ico ico-sm')}Lundi → mar–ven</button>
@@ -192,6 +230,11 @@ function tabHtml(ctx, w, tab) {
                 <select data-tpl="${k}" data-field="catalogId" aria-label="${DAY_NAMES[j - 1]} ${label}">${subjectOptions(cat, w, t.catalogId || '', { empty: '—' })}</select>
                 <button type="button" class="tt-lock ${t.locked ? 'is-locked' : ''}" data-op="tpl-lock" data-v="${k}" aria-pressed="${!!t.locked}" title="${t.locked ? 'Bloc fixe verrouillé — cliquer pour déverrouiller' : 'Verrouiller cette case (bloc fixe)'}">${icon(t.locked ? 'lock' : 'unlock', 'ico ico-xs')}</button>
               </div>
+              ${t.catalogId ? `<select class="tt-freq-sel" data-tpl="${k}" data-field="freq" aria-label="Fréquence ${DAY_NAMES[j - 1]} ${label}">
+                <option value="weekly" ${t.freq !== 'biweekly_a' && t.freq !== 'biweekly_b' ? 'selected' : ''}>Chaque sem.</option>
+                <option value="biweekly_a" ${t.freq === 'biweekly_a' ? 'selected' : ''}>1/2 sem. (A)</option>
+                <option value="biweekly_b" ${t.freq === 'biweekly_b' ? 'selected' : ''}>1/2 sem. (B)</option>
+              </select>` : ''}
               ${t.locked ? `<input class="tt-note-in" data-tpl="${k}" data-field="note" value="${esc(t.note || '')}" placeholder="Note fixe (ex. local 104)" aria-label="Note bloc fixe ${DAY_NAMES[j - 1]} ${label}">` : ''}
               ${multiGroup && !t.locked ? `<select class="tt-group-sel" data-tpl="${k}" data-field="groupId" aria-label="Groupe ${DAY_NAMES[j - 1]} ${label}"><option value="">Tous groupes</option>${w.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === t.groupId ? 'selected' : ''}>${esc(g.nom || 'Groupe')}</option>`).join('')}</select>` : ''}
             </div></td>`;
@@ -250,8 +293,8 @@ function tabHtml(ctx, w, tab) {
       </div>`;
   }
   if (tab === 'perso') {
-    const role = roleOf(cat, w);
-    const ids = [...new Set([...(role?.matieresParDefaut || []), ...cat.subjects.filter((s) => s.niveaux.some((n) => w.profile.niveauIds.includes(n))).map((s) => s.id), ...cat.blocks.filter((b) => !b.separateur).map((b) => b.id)])];
+    const ids = [...new Set([...profileSubjectIds(cat, w), ...cat.subjects.filter((s) => s.niveaux.some((n) => w.profile.niveauIds.includes(n))).map((s) => s.id), ...cat.blocks.filter((b) => !b.separateur).map((b) => b.id)])];
+    const otherBlocks = w.customBlocks.map((b, i) => ({ b, i })).filter(({ b }) => !b.specialist);
     return `<div class="section-card">
         <div class="ld-card-title">${icon('palette', 'ico ico-sm')}Couleurs par matière et bloc</div>
         <div class="color-grid">${ids.map((id) => { const e = entryOf(cat, w, id); return `<label class="color-item" style="--c:${esc(e.couleur)}"><input type="color" data-color="${esc(id)}" value="${esc(e.couleur)}"> <span>${esc(e.nom)}</span><span class="color-hex">${esc(e.couleur)}</span></label>`; }).join('')}</div>
@@ -259,11 +302,12 @@ function tabHtml(ctx, w, tab) {
       </div>
       <div class="section-card">
         <div class="ld-card-title">${icon('grid', 'ico ico-sm')}Blocs personnalisés</div>
-        <ul class="edit-list">${w.customBlocks.map((b, i) => `<li>
+        <ul class="edit-list">${otherBlocks.map(({ b, i }) => `<li>
           <input type="color" data-bind="customBlocks.${i}.couleur" value="${esc(b.couleur)}" aria-label="Couleur">
           <input data-bind="customBlocks.${i}.nom" value="${esc(b.nom)}" placeholder="Nom du bloc" aria-label="Nom du bloc">
           <button type="button" class="icon-btn btn-sm is-danger" data-op="block-del" data-i="${i}" aria-label="Supprimer le bloc">${icon('trash', 'ico ico-sm')}</button></li>`).join('') || '<li class="hint">Aucun bloc personnalisé.</li>'}</ul>
         <div><button type="button" class="btn btn-ghost btn-sm" data-op="block-add">${icon('plus', 'ico ico-sm')}Ajouter un bloc perso</button></div>
+        <p class="hint" style="margin:0">Les spécialistes hors tâche se gèrent dans l’onglet <strong>Profil et groupes</strong>.</p>
       </div>
       <div class="section-card">
         <div class="ld-card-title">${icon('tag', 'ico ico-sm')}Tags</div>
@@ -352,11 +396,25 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
         }
         if (t.dataset.tpl) {
           const cell = w.timetable.template[t.dataset.tpl] || { catalogId: '', locked: false, groupId: '' };
-          cell[t.dataset.field] = t.type === 'checkbox' ? t.checked : t.value;
+          const prevCatalog = cell.catalogId;
+          const val = t.type === 'checkbox' ? t.checked : t.value;
+          if (t.dataset.field === 'freq') {
+            if (val === 'weekly') delete cell.freq;
+            else cell.freq = val;
+          } else {
+            cell[t.dataset.field] = val;
+          }
           w.timetable.template[t.dataset.tpl] = cell;
           if (t.dataset.field === 'catalogId') {
-            const td = t.closest('td');
             const eSub = cell.catalogId ? entryOf(ctx.cat, w, cell.catalogId) : null;
+            if (eSub?.specialist && !cell.locked) cell.locked = true;
+            if (Boolean(prevCatalog) !== Boolean(cell.catalogId) || eSub?.specialist) {
+              const key = t.dataset.tpl;
+              render(form);
+              form.querySelector(`[data-tpl="${CSS.escape(key)}"][data-field="catalogId"]`)?.focus({ preventScroll: true });
+              return;
+            }
+            const td = t.closest('td');
             if (td) {
               td.classList.toggle('has-subj', Boolean(eSub));
               if (eSub) td.style.setProperty('--c', eSub.couleur);
@@ -369,6 +427,7 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
       form.addEventListener('change', (e) => {
         if (e.target.dataset.rerender !== undefined) {
           const role = roleOf(ctx.cat, w);
+          w.profile.subjectIds = [];
           w.profile.niveauIds = w.profile.niveauIds.filter((n) => role.niveauxDisponibles.includes(n));
           if (!w.profile.niveauIds.length && role.niveauxDisponibles.length) w.profile.niveauIds = [role.niveauxDisponibles[0]];
           syncProfileGroups(w);
@@ -389,6 +448,34 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
             w.profile.niveauIds = tog(w.profile.niveauIds, v);
             syncProfileGroups(w);
             break;
+          case 'profile-subject': {
+            const cur = profileSubjectIds(ctx.cat, w);
+            const next = tog(cur, v);
+            if (!next.length) {
+              showError('Gardez au moins une matière enseignée dans votre profil.');
+              return;
+            }
+            w.profile.subjectIds = next;
+            break;
+          }
+          case 'profile-subjects-reset':
+            w.profile.subjectIds = [];
+            break;
+          case 'spec-preset':
+            w.customBlocks.push({
+              id: uid('spec'),
+              nom: b.dataset.name || 'Spécialiste',
+              couleur: b.dataset.col || '#ea580c',
+              verrouillable: true,
+              specialist: true,
+            });
+            break;
+          case 'spec-add': {
+            w.customBlocks.push({ id: uid('spec'), nom: '', couleur: '#ea580c', verrouillable: true, specialist: true });
+            render(form);
+            form.querySelector(`[data-bind="customBlocks.${w.customBlocks.length - 1}.nom"]`)?.focus();
+            return;
+          }
           case 'group-niveau': w.groups[i].niveauIds = tog(w.groups[i].niveauIds, v); break;
           case 'group-add': {
             w.groups.push({ id: uid('g'), nom: '', niveauIds: w.profile.niveauIds.length === 1 ? [...w.profile.niveauIds] : [] });
@@ -531,7 +618,7 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
           }
           case 'ex-del': w.calendarExceptions.splice(i, 1); break;
           case 'colors-reset': w.colors = {}; break;
-          case 'block-add': w.customBlocks.push({ id: uid('perso'), nom: '', couleur: '#64748b', verrouillable: true }); break;
+          case 'block-add': w.customBlocks.push({ id: uid('perso'), nom: '', couleur: '#64748b', verrouillable: true, specialist: false }); break;
           case 'block-del': w.customBlocks.splice(i, 1); break;
           case 'tag-add': w.tagDefs.push({ id: uid('tag'), label: '', couleur: '#64748b' }); break;
           case 'tag-del': w.tagDefs.splice(i, 1); break;

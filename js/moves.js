@@ -1,7 +1,7 @@
 // Placement commands. Each mutates the given draft document and returns { ok, error?, ... }.
 import {
   addDays, inYear, weekday, exceptionOn, cellBlocked, nextAdjacentPeriodId, lessonAt,
-  lessonCells, teachingPeriods, schoolDays, compareCells, templateCell, lessonIndex,
+  lessonCells, teachingPeriods, schoolDays, compareCells, templateCellForDate, lessonIndex,
 } from './calendar.js';
 import { cycleOfNiveau, roleOf } from './catalog.js';
 import { normalizeLesson, routineModel } from './storage.js';
@@ -106,7 +106,7 @@ export function moveLesson(doc, id, date, slotId, { copy = false, swap = false }
   const error = placementError(doc, lesson, date, slotId, copy ? new Set() : new Set([id]));
   if (error) return { ok: false, error };
   if (copy) {
-    const tpl = templateCell(doc, weekday(date), slotId);
+    const tpl = templateCellForDate(doc, date, slotId);
     const targetGroup = tpl?.groupId && doc.groups.some((g) => g.id === tpl.groupId) ? tpl.groupId : lesson.groupId;
     const c = { ...structuredClone(lesson), id: uid('s'), date, slotId, groupId: targetGroup, statut: 'planifiee', routineId: '', locked: false };
     doc.lessons.push(c);
@@ -139,7 +139,7 @@ export function nextFreeCell(doc, lesson, date = lesson.date, slotId = lesson.sl
     if (placementError(doc, lesson, c.date, c.slotId, ignore)) continue;
     if (!fallback) fallback = c;
     if (preferSameSubject && lesson.catalogId) {
-      const tpl = templateCell(doc, weekday(c.date), c.slotId);
+      const tpl = templateCellForDate(doc, c.date, c.slotId);
       if (tpl && !tpl.locked && tpl.catalogId === lesson.catalogId && (!lesson.groupId || !tpl.groupId || tpl.groupId === lesson.groupId)) {
         return c;
       }
@@ -259,7 +259,7 @@ export function shiftFrom(doc, date, slotId, { sameSubject = false } = {}) {
     if (!filterSubj) return true;
     if (other) return sameLane(other);
     if (!hasTemplateForSubject) return true;
-    const tpl = templateCell(doc, weekday(c.date), c.slotId);
+    const tpl = templateCellForDate(doc, c.date, c.slotId);
     return Boolean(tpl && !tpl.locked && tpl.catalogId === start.catalogId && (!start.groupId || !tpl.groupId || tpl.groupId === start.groupId));
   };
   const fits = (k, span) => {
@@ -446,9 +446,8 @@ export function applyTemplate(doc, fromDate = doc.year.debut, toDate = doc.year.
   const { byCell } = lessonIndex(doc);
   const tPeriods = teachingPeriods(doc);
   for (const date of schoolDays(doc, fromDate, toDate)) {
-    const j = weekday(date);
     for (const p of tPeriods) {
-      const t = doc.timetable.template[`${j}-${p.id}`];
+      const t = templateCellForDate(doc, date, p.id);
       if (!t || !t.catalogId || t.locked) continue;
       const k = `${date}|${p.id}`;
       if (byCell.has(k)) continue;
@@ -566,7 +565,7 @@ export function stopRoutine(doc, routineId, fromDate) {
 export function ideaToLesson(doc, ideaId, date, slotId, groupId, { keepIdea = false } = {}) {
   const idea = doc.ideas.find((i) => i.id === ideaId);
   if (!idea) return { ok: false, error: 'Idée introuvable.' };
-  const tpl = templateCell(doc, weekday(date), slotId);
+  const tpl = templateCellForDate(doc, date, slotId);
   const catalogId = idea.catalogId || (!tpl?.locked ? tpl?.catalogId : '') || '';
   const lesson = normalizeLesson({
     id: uid('s'),
@@ -585,7 +584,7 @@ export function ideaToLesson(doc, ideaId, date, slotId, groupId, { keepIdea = fa
 }
 
 export function newLesson(doc, date, slotId, fields = {}) {
-  const t = doc.timetable.template[`${weekday(date)}-${slotId}`];
+  const t = templateCellForDate(doc, date, slotId);
   return normalizeLesson({
     id: uid('s'),
     date,

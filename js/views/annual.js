@@ -481,17 +481,26 @@ export function renderAnnual(ctx, el) {
     const mob = e.target.closest('[data-mobile-term]');
     if (mob) { ctx.setUI({ annualMobileTerm: Number(mob.dataset.mobileTerm) }); return; }
     if (e.target.closest('[data-toggle-picker]')) {
-      const allN = scopeNotions(data.subjects, nv);
-      const curOpen = ctx.ui.annualPickerOpen ?? (allN.filter((n) => data.allTargets.has(n.id)).length === 0);
-      ctx.setUI({ annualPickerOpen: !curOpen });
+      const curOpen = Boolean(ctx.ui.annualPickerOpen);
+      ctx.setUI({ annualPickerOpen: !curOpen, annualPickerTarget: -1 });
+      return;
+    }
+    const openTermPicker = e.target.closest('[data-open-picker-term]');
+    if (openTermPicker) {
+      ctx.setUI({ annualPickerOpen: true, annualPickerTarget: Number(openTermPicker.dataset.openPickerTerm) });
+      return;
+    }
+    const pickTarget = e.target.closest('[data-picker-target]');
+    if (pickTarget) {
+      ctx.setUI({ annualPickerTarget: Number(pickTarget.dataset.pickerTarget) });
       return;
     }
     if (e.target.closest('[data-picker-prio]')) {
-      ctx.setUI({ annualPickerOpen: true, annualPickerFilter: 'prio', annualSubject: '' });
+      ctx.setUI({ annualPickerOpen: true, annualPickerFilter: 'prio', annualPickerTarget: -1, annualSubject: '' });
       return;
     }
-    if (e.target.closest('[data-toggle-hide-seen]')) {
-      ctx.setUI({ annualHideSeen: !ctx.ui.annualHideSeen });
+    if (e.target.closest('[data-toggle-prio-only]')) {
+      ctx.setUI({ annualPrioOnly: !ctx.ui.annualPrioOnly });
       return;
     }
     const pf = e.target.closest('[data-picker-filter]');
@@ -529,7 +538,7 @@ export function renderAnnual(ctx, el) {
     const st = e.target.closest('[data-shift-theme]');
     if (st) { shiftThemeToTerm(ctx, st.dataset.shiftTheme, Number(st.dataset.toTerm)); return; }
     const ete = e.target.closest('[data-edit-term-evals]');
-    if (ete) { openTermEvalsPicker(ctx, Number(ete.dataset.editTermEvals)); return; }
+    if (ete) { e.preventDefault(); openTermEvalsPicker(ctx, Number(ete.dataset.editTermEvals)); return; }
 
     const f = e.target.closest('[data-filter]');
     if (f) { ctx.setUI({ annualFilter: f.dataset.filter }); return; }

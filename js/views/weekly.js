@@ -1,8 +1,8 @@
 import { esc } from '../util.js';
 import { entryOf } from '../catalog.js';
 import {
-  mondayOf, weekDates, formatDate, isSchoolDay, exceptionOn, inYear, templateCell, weekday,
-  lessonIndex, cellBlocked, todayISO, lessonCells, lessonsOn,
+  mondayOf, weekDates, formatDate, isSchoolDay, exceptionOn, inYear, templateCellForDate,
+  hasBiweeklyTemplate, weekParity, lessonIndex, cellBlocked, todayISO, lessonCells, lessonsOn,
 } from '../calendar.js';
 import { moveLesson, ideaToLesson, newLesson, isBlankLesson, markDayDone } from '../moves.js';
 import { cardHtml, lessonTitle } from '../ui/render.js';
@@ -151,10 +151,11 @@ export function renderWeek(ctx, el) {
         cells.push(`<div class="cell has-card ${other ? 'is-other' : ''} ${isTodayCol}" style="grid-row:${row} / span ${span};grid-column:${col}" data-date="${date}" data-slot="${p.id}">${cardHtml(cat, doc, lesson)}</div>`);
         return;
       }
-      const t = templateCell(doc, weekday(date), p.id);
+      const t = templateCellForDate(doc, date, p.id);
       if (t && t.locked) {
         const e = t.catalogId ? entryOf(cat, doc, t.catalogId) : null;
-        cells.push(`<div class="cell fixed ${isTodayCol}" style="grid-row:${row};grid-column:${col};--c:${esc(e?.couleur || '#64748b')}" title="Bloc fixe de l'horaire">${icon('lock', 'ico ico-xs')}<span>${esc(e?.nom || 'Verrouillé')}</span>${t.note ? `<small>${esc(t.note)}</small>` : ''}</div>`);
+        const bwTag = t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? `1/2 sem. (${t.freq === 'biweekly_a' ? 'A' : 'B'})` : '';
+        cells.push(`<div class="cell fixed ${isTodayCol}" style="grid-row:${row};grid-column:${col};--c:${esc(e?.couleur || '#64748b')}" title="Bloc fixe de l'horaire">${icon('lock', 'ico ico-xs')}<span>${esc(e?.nom || 'Verrouillé')}</span>${t.note ? `<small>${esc(t.note)}</small>` : ''}${bwTag ? `<small class="tt-biweekly-tag">${bwTag}</small>` : ''}</div>`);
         return;
       }
       const ghost = t?.catalogId ? entryOf(cat, doc, t.catalogId) : null;
@@ -175,8 +176,10 @@ export function renderWeek(ctx, el) {
   const pending = pastPendingLessons(doc, ctx.ui.groupId, today);
   const mobileDate = days.includes(ctx.ui.date) ? ctx.ui.date : days[0];
 
+  const parityTag = hasBiweeklyTemplate(doc) ? ` · Sem. ${weekParity(doc, monday)}` : '';
+
   el.innerHTML = `<div class="view-toolbar">
-      ${ctx.viewHeaderNavHtml(`Semaine du ${formatDate(monday, { day: 'numeric', month: 'long' })}`)}
+      ${ctx.viewHeaderNavHtml(`Semaine du ${formatDate(monday, { day: 'numeric', month: 'long' })}${parityTag}`)}
       <div class="toolbar-actions">
         <button type="button" class="btn btn-ghost btn-sm" data-act="template">${icon('grid', 'ico ico-sm')}Remplir semaine</button>
         <details class="actions-disclosure"><summary class="btn btn-ghost btn-sm">Plus d’actions ${icon('chevronDown', 'ico ico-xs')}</summary><div class="actions-list">
@@ -245,9 +248,12 @@ function mobileDayHtml(ctx, date, byCell) {
       const other = ctx.ui.groupId && lesson.groupId && lesson.groupId !== ctx.ui.groupId;
       return `<li class="day-row has-lesson ${lesson.statut === 'faite' ? 'is-done' : ''} ${other ? 'is-other' : ''}" style="--c:${esc(e?.couleur || '#64748b')}">${time}<div class="cell has-card" data-date="${date}" data-slot="${esc(p.id)}">${cardHtml(ctx.cat, doc, lesson, { showDetails: true })}</div></li>`;
     }
-    const template = templateCell(doc, weekday(date), p.id);
+    const template = templateCellForDate(doc, date, p.id);
     const entry = template?.catalogId ? entryOf(ctx.cat, doc, template.catalogId) : null;
-    if (template?.locked) return `<li class="day-row">${time}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entry?.nom || 'Verrouillé')}</strong>${template.note ? `<small>${esc(template.note)}</small>` : ''}</span></li>`;
+    if (template?.locked) {
+      const bw = template.freq === 'biweekly_a' || template.freq === 'biweekly_b' ? ` · 1/2 sem. (${template.freq === 'biweekly_a' ? 'A' : 'B'})` : '';
+      return `<li class="day-row">${time}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entry?.nom || 'Verrouillé')}</strong>${template.note || bw ? `<small>${esc([template.note, bw.replace(/^ · /, '')].filter(Boolean).join(' · '))}</small>` : ''}</span></li>`;
+    }
     return `<li class="day-row">${time}<div class="cell" data-date="${date}" data-slot="${esc(p.id)}"><button type="button" class="cell-empty" data-new>${icon('plus', 'ico ico-sm')}<span>Ajouter une séance${entry ? ` (${esc(entry.nom)})` : ''}</span></button></div></li>`;
   }).join('');
   return `<ol class="day-list">${rows}</ol>`;

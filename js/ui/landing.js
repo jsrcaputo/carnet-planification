@@ -5,14 +5,14 @@ const SKIP_KEY = 'maplanif.accueil';
 const LEAVE_MS = 380;
 
 const root = document.documentElement;
-let dropHandler = null;
+let ambientTimer = null;
 
 export function openAbout() {
   return formDialog({
     title: 'À propos',
-    body: `<p>Ma planif est un outil indépendant de planification scolaire primaire au Québec, utilisable localement sans compte ou avec une synchronisation cloud optionnelle.</p>
-      <p class="hint"><strong>Mode local (.json) :</strong> le navigateur garde un cache local, et votre fichier <code>.json</code> enregistré sur OneDrive, Google Drive ou clé USB sert de copie de sécurité. Utilisez <strong>Enregistrer (.json)</strong> (<code>Ctrl+S</code>) régulièrement.</p>
-      <p class="hint" style="margin:0"><strong>Synchronisation cloud (optionnelle) :</strong> connexion par Google personnel ou courriel/mot de passe, données hébergées au Canada sans aucun dossier d’élève, avec export <code>.json</code> et suppression de compte possibles en tout temps (<a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a>).</p>`,
+    body: `<p>Ma planif est un outil indépendant de planification scolaire au primaire, utilisable sans compte sur cet appareil ou avec une synchronisation entre appareils.</p>
+      <p class="hint"><strong>Sans compte :</strong> votre planification reste enregistrée sur cet appareil, et vous pouvez en sauvegarder une copie en fichier (<code>.json</code>) dans le menu à tout moment.</p>
+      <p class="hint" style="margin:0"><strong>Avec un compte (optionnel) :</strong> connexion par Google personnel ou courriel/mot de passe, données hébergées au Canada sans aucun dossier d’élève, avec export et suppression de compte possibles en tout temps (<a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a>).</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
 }
@@ -41,6 +41,115 @@ function writeSkip(skip) {
   } catch { /* stockage indisponible : préférence non conservée */ }
 }
 
+/** Surligne la vraie journée de la semaine (lundi=1 à vendredi=5); aucune colonne la fin de semaine. */
+export function syncMiniWeekToday(rootEl = document, now = new Date()) {
+  const dow = now.getDay();
+  const isSchoolDay = dow >= 1 && dow <= 5;
+  rootEl.querySelectorAll('.mini-week .mw-col[data-dow]').forEach((col) => {
+    const colDow = Number(col.dataset.dow);
+    col.classList.toggle('is-today', isSchoolDay && colDow === dow);
+    col.classList.toggle('is-past', isSchoolDay && colDow < dow);
+  });
+}
+
+function slotState(slot) {
+  if (slot.classList.contains('is-brand')) return 'is-brand';
+  if (slot.classList.contains('is-accent')) return 'is-accent';
+  return '';
+}
+
+function applySlotState(slot, state) {
+  slot.classList.remove('is-brand', 'is-accent');
+  if (state) slot.classList.add(state);
+}
+
+function spawnVapor(fxLayer, miniRect, slot, state) {
+  const r = slot.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const cx = r.left - miniRect.left + r.width / 2;
+  const top = r.top - miniRect.top;
+  const colorVar = state === 'is-accent' ? 'var(--accent)' : 'var(--brand-fg)';
+
+  const vapor = document.createElement('span');
+  vapor.className = 'mw-vapor';
+  vapor.style.left = `${cx}px`;
+  vapor.style.top = `${top - 3}px`;
+  vapor.style.width = `${Math.max(22, r.width * 1.15)}px`;
+  vapor.style.height = `${r.height + 8}px`;
+  vapor.style.setProperty('--vc', colorVar);
+  vapor.addEventListener('animationend', () => vapor.remove(), { once: true });
+  setTimeout(() => vapor.remove(), 1400);
+  fxLayer.append(vapor);
+
+  for (let i = 0; i < 4; i++) {
+    const spark = document.createElement('span');
+    spark.className = 'mw-spark';
+    const size = (2 + Math.random() * 1.3).toFixed(1);
+    const px = r.left - miniRect.left + r.width * (0.18 + i * 0.21);
+    const py = top + r.height * (0.25 + Math.random() * 0.45);
+    const dx = ((Math.random() - 0.5) * 10).toFixed(1);
+    const dy = (-13 - Math.random() * 11).toFixed(1);
+    spark.style.width = `${size}px`;
+    spark.style.height = `${size}px`;
+    spark.style.left = `${px}px`;
+    spark.style.top = `${py}px`;
+    spark.style.setProperty('--vc', colorVar);
+    spark.style.setProperty('--dx', `${dx}px`);
+    spark.style.setProperty('--dy', `${dy}px`);
+    spark.style.setProperty('--dur', `${940 + Math.round(Math.random() * 300)}ms`);
+    spark.style.setProperty('--delay', `${i * 70}ms`);
+    spark.addEventListener('animationend', () => spark.remove(), { once: true });
+    setTimeout(() => spark.remove(), 1500);
+    fxLayer.append(spark);
+  }
+}
+
+function startMiniWeekAmbient() {
+  if (ambientTimer) return;
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return;
+
+  const tick = () => {
+    ambientTimer = setTimeout(tick, 3400 + Math.round(Math.random() * 700));
+    if (!isLandingOpen() || document.hidden) return;
+    const mini = document.querySelector('.mini-week');
+    const fx = mini?.querySelector('.mw-fx');
+    if (!mini || !fx) return;
+    const slots = [...mini.querySelectorAll('.mw-slot')].filter((s) => !s.classList.contains('is-morph-out') && !s.classList.contains('is-morph-in'));
+    const filled = slots.filter((s) => slotState(s));
+    if (!filled.length) return;
+    const a = filled[Math.floor(Math.random() * filled.length)];
+    const colA = a.closest('.mw-col');
+    const stateA = slotState(a);
+    const candidates = slots.filter((s) => s !== a && s.closest('.mw-col') !== colA && slotState(s) !== stateA);
+    if (!candidates.length) return;
+    const b = candidates[Math.floor(Math.random() * candidates.length)];
+    const stateB = slotState(b);
+    const miniRect = mini.getBoundingClientRect();
+    if (!miniRect.width) return;
+
+    a.classList.add('is-morph-out');
+    b.classList.add('is-morph-out');
+    spawnVapor(fx, miniRect, a, stateA);
+    if (stateB) spawnVapor(fx, miniRect, b, stateB);
+
+    setTimeout(() => {
+      applySlotState(a, stateB);
+      applySlotState(b, stateA);
+      a.classList.remove('is-morph-out');
+      b.classList.remove('is-morph-out');
+      a.classList.add('is-morph-in');
+      b.classList.add('is-morph-in');
+      setTimeout(() => {
+        a.classList.remove('is-morph-in');
+        b.classList.remove('is-morph-in');
+      }, 560);
+    }, 460);
+  };
+
+  ambientTimer = setTimeout(tick, 2200);
+}
+
 export function enterApp({ immediate = false } = {}) {
   if (!isLandingOpen() || root.classList.contains('landing-leaving')) return;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -61,23 +170,30 @@ export function enterApp({ immediate = false } = {}) {
 export function showLanding() {
   root.classList.remove('landing-leaving');
   root.classList.add('landing-on');
+  syncMiniWeekToday();
   window.scrollTo(0, 0);
-  document.getElementById('btnEnter')?.focus();
+  focusPrimaryLandingAction();
 }
 
-export function setLandingInfo({ year = '', info = '', ctaLabel = '', termLabel = '' } = {}) {
+function focusPrimaryLandingAction() {
+  const single = document.getElementById('landingCardSingle');
+  if (single && !single.hidden) {
+    document.getElementById('btnEnterSingle')?.focus();
+    return;
+  }
+  const localCard = document.getElementById('landingCardLocal');
+  if (localCard?.classList.contains('is-featured')) {
+    document.getElementById('btnEnter')?.focus();
+  } else {
+    document.getElementById('btnLandingCloud')?.focus();
+  }
+}
+
+export function setLandingInfo({ year = '', info = '' } = {}) {
   const y = document.getElementById('landingYear');
   const i = document.getElementById('landingInfo');
-  const lbl = document.getElementById('btnEnterLabel');
-  const pill = document.getElementById('landingTermPill');
   if (y) y.textContent = year;
   if (i) i.textContent = info;
-  if (lbl && ctaLabel) lbl.textContent = ctaLabel;
-  if (pill) pill.textContent = termLabel;
-}
-
-export function setLandingDropHandler(fn) {
-  dropHandler = typeof fn === 'function' ? fn : null;
 }
 
 export function initLanding() {
@@ -87,35 +203,22 @@ export function initLanding() {
     skip.addEventListener('change', () => writeSkip(skip.checked));
   }
   document.getElementById('btnEnter')?.addEventListener('click', () => enterApp());
+  document.getElementById('btnEnterSingle')?.addEventListener('click', () => enterApp());
   document.getElementById('btnLandingAbout')?.addEventListener('click', openAbout);
   document.getElementById('btnLandingSources')?.addEventListener('click', openSources);
   document.getElementById('btnHome')?.addEventListener('click', showLanding);
 
-  // Drag & drop a .json backup directly onto the Import card
-  const dropZone = document.getElementById('landingDropZone');
-  if (dropZone) {
-    const setOver = (on) => dropZone.classList.toggle('is-dragover', on);
-    dropZone.addEventListener('dragover', (e) => {
-      if (!dropHandler) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-      setOver(true);
-    });
-    dropZone.addEventListener('dragleave', (e) => {
-      if (!dropZone.contains(e.relatedTarget)) setOver(false);
-    });
-    dropZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      setOver(false);
-      const file = e.dataTransfer?.files?.[0];
-      if (file && dropHandler) dropHandler(file);
-    });
-  }
+  syncMiniWeekToday();
+  startMiniWeekAmbient();
 
   document.addEventListener('keydown', (e) => {
     if (!isLandingOpen() || document.querySelector('dialog[open]') || e.key !== 'Enter' || e.target.closest?.('input, button, a, summary, select, textarea')) return;
-    e.preventDefault();
-    enterApp();
+    const single = document.getElementById('landingCardSingle');
+    const localCard = document.getElementById('landingCardLocal');
+    if ((single && !single.hidden) || localCard?.classList.contains('is-featured')) {
+      e.preventDefault();
+      enterApp();
+    }
   });
-  if (isLandingOpen()) document.getElementById('btnEnter')?.focus();
+  if (isLandingOpen()) focusPrimaryLandingAction();
 }
