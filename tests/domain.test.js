@@ -17,7 +17,8 @@ import {
 } from '../js/coverage.js';
 import {
   termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, holidayRanges,
-  schoolDayCount, isSchoolDay, weekParity, templateCellForDate, cellBlocked, weekday, quebecSchoolYear,
+  schoolDayCount, isSchoolDay, weekParity, templateCellForDate, templateRecurrenceBadge,
+  cellBlocked, weekday, quebecSchoolYear, firstWeekdayOnOrAfter,
 } from '../js/calendar.js';
 import { projectSubstitution, substitutionHtml, substitutionText, multiSubstitutionHtml } from '../js/print.js';
 import { createStore } from '../js/store.js';
@@ -740,4 +741,93 @@ test('quebecSchoolYear & defaultYear avoid weekends/orphan days and ideaToLesson
   // Refuses replacing locked lesson even with replace: true
   doc.ideas.push({ id: 'id3', titre: 'Autre', catalogId: 'francais', notes: '' });
   assert.equal(ideaToLesson(doc, 'id3', MON, 'p3', 'g1', { replace: true }).ok, false);
+});
+
+test('date-anchored biweekly recurrence, mid-year transition, bounds, and cloneForNewYear shift', () => {
+  const doc = baseDoc();
+  doc.year.debut = '2026-08-27';
+  doc.year.fin = '2027-06-22';
+  doc.year.terms[0].debut = '2026-08-27';
+  doc.year.terms[2].fin = '2027-06-22';
+  doc.customBlocks = [
+    { id: 'spec_art', nom: 'Arts plastiques', couleur: '#db2777', verrouillable: true, specialist: true },
+  ];
+  doc.timetable.template = {
+    // Weekly until week of Dec 14, then every 2 weeks starting Dec 14 (Mon -> Dec 14, Dec 28, Jan 11...)
+    '1-p1': { catalogId: 'spec_art', locked: true, groupId: 'g1', freq: 'biweekly', anchorDate: '2026-12-14', beforeAnchor: 'weekly' },
+    // Biweekly starting only on Wed Jan 13 onward through Feb 26
+    '3-p2': { catalogId: 'spec_art', locked: true, groupId: 'g1', freq: 'biweekly', anchorDate: '2027-01-13', beforeAnchor: 'none', toDate: '2027-02-26' },
+    // Bounded weekly (dates only)
+    '5-p1': { catalogId: 'francais', locked: false, groupId: 'g1', fromDate: '2026-12-01', toDate: '2027-01-29' },
+  };
+
+  const { doc: norm, errors } = normalizeDoc(JSON.parse(JSON.stringify(doc)), cat);
+  assert.deepEqual(errors, []);
+  assert.equal(norm.timetable.template['1-p1'].freq, 'biweekly');
+  assert.equal(norm.timetable.template['1-p1'].anchorDate, '2026-12-14');
+  assert.equal(norm.timetable.template['1-p1'].beforeAnchor, 'weekly');
+  assert.equal(norm.timetable.template['3-p2'].beforeAnchor, 'none');
+  assert.equal(norm.timetable.template['3-p2'].toDate, '2027-02-26');
+  assert.equal(norm.timetable.template['5-p1'].fromDate, '2026-12-01');
+
+  // 1-p1: active every Monday before 2026-12-14, then alternating from 2026-12-14
+  assert.equal(templateCellForDate(norm, '2026-11-30', 'p1')?.catalogId, 'spec_art');
+  assert.equal(templateCellForDate(norm, '2026-12-07', 'p1')?.catalogId, 'spec_art');
+  assert.equal(templateRecurrenceBadge(norm, norm.timetable.template['1-p1'], '2026-12-07'), '');
+  assert.equal(templateCellForDate(norm, '2026-12-14', 'p1')?.catalogId, 'spec_art');
+  assert.equal(templateRecurrenceBadge(norm, norm.timetable.template['1-p1'], '2026-12-14'), '1 sem. sur 2');
+  assert.equal(templateCellForDate(norm, '2026-12-21', 'p1'), null);
+  assert.equal(templateCellForDate(norm, '2026-12-28', 'p1')?.catalogId, 'spec_art');
+
+  // 3-p2: inactive before 2027-01-13, active alternating Jan 13 / Jan 27, inactive Jan 20 & after Feb 26
+  assert.equal(templateCellForDate(norm, '2027-01-06', 'p2'), null);
+  assert.equal(templateCellForDate(norm, '2027-01-13', 'p2')?.catalogId, 'spec_art');
+  assert.equal(templateCellForDate(norm, '2027-01-20', 'p2'), null);
+  assert.equal(templateCellForDate(norm, '2027-01-27', 'p2')?.catalogId, 'spec_art');
+  assert.equal(templateCellForDate(norm, '2027-03-10', 'p2'), null);
+
+  // 5-p1: active only between 2026-12-01 and 2027-01-29
+  assert.equal(templateCellForDate(norm, '2026-11-27', 'p1'), null);
+  assert.equal(templateCellForDate(norm, '2026-12-04', 'p1')?.catalogId, 'francais');
+  assert.equal(templateCellForDate(norm, '2027-02-05', 'p1'), null);
+
+  // Helper check
+  assert.equal(firstWeekdayOnOrAfter('2026-12-14', 3), '2026-12-16'); // Wed of Dec 14 week
+
+  // cloneForNewYear shifts anchorDate, fromDate, toDate forward by +1 year
+  const cloned = cloneForNewYear(norm);
+  assert.equal(cloned.timetable.template['1-p1'].anchorDate, '2027-12-14');
+  assert.equal(cloned.timetable.template['3-p2'].anchorDate, '2028-01-13');
+  assert.equal(cloned.timetable.template['3-p2'].toDate, '2028-02-26');
+  assert.equal(cloned.timetable.template['5-p1'].fromDate, '2027-12-01');
+  assert.equal(cloned.timetable.template['5-p1'].toDate, '2028-01-29');
+});
+
+test('suggestedTemplate completes only empty slots, preserves locked specialists/placed cells and taught subjects', () => {
+  const doc = baseDoc();
+  doc.profile.subjectIds = ['francais', 'mathematique', 'science', 'univers_social', 'ccq']; // Arts plastiques excluded
+  doc.customBlocks = [
+    { id: 'spec_eps', nom: 'Éducation physique', couleur: '#ea580c', verrouillable: true, specialist: true },
+  ];
+  doc.timetable.template = {
+    '1-p1': { catalogId: 'spec_eps', locked: true, groupId: 'g1', freq: 'biweekly', anchorDate: '2026-12-14', note: 'Gymnase' },
+    '2-p2': { catalogId: 'francais', locked: false, groupId: 'g1', note: '' },
+    '3-p4': { catalogId: '', locked: true, groupId: '', note: 'Surveillance' }, // locked empty slot
+  };
+
+  const completed = suggestedTemplate(cat, doc);
+  // Preserves locked specialist, existing unlocked cell, and locked empty cell untouched
+  assert.deepEqual(completed['1-p1'], doc.timetable.template['1-p1']);
+  assert.equal(completed['2-p2'].catalogId, 'francais');
+  assert.deepEqual(completed['3-p4'], doc.timetable.template['3-p4']);
+
+  // Fills all other Mon–Fri open slots cleanly without unchecked subjects (no arts_plastiques)
+  const values = Object.values(completed);
+  assert.ok(values.some((c) => c.catalogId === 'mathematique'));
+  assert.ok(values.some((c) => c.catalogId === 'science'));
+  assert.ok(!values.some((c) => c.catalogId === 'arts_plastiques'));
+
+  // Morning open slots prefer core subjects (Francais / Math)
+  assert.ok(['francais', 'mathematique'].includes(completed['2-p1']?.catalogId));
+  assert.ok(['francais', 'mathematique'].includes(completed['4-p1']?.catalogId));
 });

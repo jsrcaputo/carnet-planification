@@ -1,7 +1,7 @@
 import { esc } from '../util.js';
 import { entryOf } from '../catalog.js';
 import {
-  formatDate, isSchoolDay, exceptionOn, inYear, templateCellForDate, weekday,
+  formatDate, isSchoolDay, exceptionOn, inYear, templateCellForDate, templateRecurrenceBadge, weekday,
   lessonIndex, lessonCells, periodById, schoolDays, addDays, mondayOf, lessonsOn,
 } from '../calendar.js';
 import { substitutionTemplateFor, EVAL_TAG } from '../storage.js';
@@ -60,7 +60,7 @@ export function renderDay(ctx, el) {
     }
     const t = templateCellForDate(doc, date, p.id);
     if (t && t.locked) {
-      const bw = t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? `1/2 sem. (${t.freq === 'biweekly_a' ? 'A' : 'B'})` : '';
+      const bw = templateRecurrenceBadge(doc, t, date);
       const subTxt = [t.note, bw].filter(Boolean).join(' · ');
       return `<li class="day-row">${head}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entryOf(cat, doc, t.catalogId)?.nom || 'Verrouillé')}</strong>${subTxt ? `<small>${esc(subTxt)}</small>` : ''}</span></li>`;
     }

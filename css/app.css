@@ -1439,9 +1439,10 @@ html.theme-dark .pda-cov-pill { color: color-mix(in srgb, var(--st) 42%, #fff); 
 .edit-list li > input:not([type=color]):not([type=checkbox]), .edit-list li > select { flex: 1 1 120px; width: auto; }
 
 .tt-table { border-collapse: collapse; width: 100%; min-width: 740px; font-size: .78rem; table-layout: fixed; }
-.tt-table th, .tt-table td { border: 1px solid var(--line); padding: .26rem .24rem; text-align: center; vertical-align: middle; }
+.tt-table th, .tt-table td { border: 1px solid var(--line); padding: .28rem .26rem; text-align: center; vertical-align: middle; }
+.tt-table td:nth-child(n+3):nth-child(-n+7) { vertical-align: top; }
 .tt-table thead th { background: var(--surface-2); font-weight: 700; color: var(--muted); font-size: .75rem; padding: .34rem .24rem; }
-.tt-table tr.pause td { background: var(--surface-2); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); padding: .18rem .3rem; color: var(--muted); font-size: .74rem; }
+.tt-table tr.pause td { background: var(--surface-2); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); padding: .18rem .3rem; color: var(--muted); font-size: .74rem; vertical-align: middle; }
 .tt-table td.has-subj { background: color-mix(in srgb, var(--c, var(--brand-bg)) 6%, var(--surface)); box-shadow: inset 3px 0 0 var(--c, var(--brand-bg)); }
 .tt-table td.is-locked { background: color-mix(in srgb, var(--c, var(--muted)) 8%, var(--surface-2)); }
 .tt-col-label { width: 48px; }
@@ -1449,7 +1450,7 @@ html.theme-dark .pda-cov-pill { color: color-mix(in srgb, var(--st) 42%, #fff); 
 .tt-col-del { width: 34px; }
 .tt-time-stack { display: grid; gap: 2px; }
 .tt-table td input[type=time] { min-height: 25px; padding: .05rem .24rem; font-size: .73rem; font-variant-numeric: tabular-nums; }
-.tt-cell-stack { display: grid; gap: 2px; }
+.tt-cell-stack { display: grid; gap: 3px; }
 .tt-cell-top { display: flex; align-items: center; }
 .tt-cell-top select {
   min-height: 26px; padding: .06rem .2rem; font-size: .75rem; font-weight: 600; width: 100%; min-width: 0;
@@ -1457,33 +1458,87 @@ html.theme-dark .pda-cov-pill { color: color-mix(in srgb, var(--st) 42%, #fff); 
 }
 .tt-cell-top select:hover, .tt-cell-top select:focus { background: var(--surface); border-color: var(--line-strong); }
 .tt-cell-tools {
-  display: flex; align-items: center; justify-content: space-between; gap: 3px; min-height: 22px;
+  display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 24px;
   opacity: 0; transition: opacity var(--t) var(--ease);
 }
 .tt-table td:hover .tt-cell-tools,
 .tt-table td:focus-within .tt-cell-tools,
 .tt-cell-tools.is-active { opacity: 1; }
 .tt-lock {
-  display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 24px; height: 24px; padding: 0; margin: 0; line-height: 1;
   border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
   color: var(--muted); cursor: pointer;
+  transition: border-color var(--t) var(--ease), color var(--t) var(--ease), background var(--t) var(--ease);
 }
+.tt-lock .ico { display: block; vertical-align: 0; }
+.tt-lock:hover { border-color: var(--brand-fg); color: var(--brand-deep); }
 .tt-lock.is-locked { background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand-fg) 45%, var(--line)); color: var(--brand-deep); }
 .tt-freq-pill {
-  flex: none; min-height: 22px; padding: 0 .4rem; border-radius: 999px;
+  flex: none; max-width: calc(100% - 28px); min-height: 22px; padding: 0 .44rem; border-radius: 999px;
   border: 1px solid var(--line); background: var(--surface); color: var(--muted);
-  font-size: .68rem; font-weight: 700; cursor: pointer;
+  font-size: .68rem; font-weight: 700; line-height: 1.2; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tt-freq-pill:hover { border-color: var(--brand-fg); color: var(--brand-deep); }
-.tt-freq-pill[data-freq="biweekly_a"], .tt-freq-pill[data-freq="biweekly_b"] {
+.tt-freq-pill[data-custom="1"], .tt-freq-pill[data-freq="biweekly_a"], .tt-freq-pill[data-freq="biweekly_b"] {
   background: var(--brand-soft); color: var(--brand-deep);
   border-color: color-mix(in srgb, var(--brand-fg) 38%, var(--line));
 }
 .tt-group-sel, .tt-note-in { min-height: 23px; padding: .05rem .22rem; font-size: .71rem; width: 100%; min-width: 0; background: var(--surface); }
 .tt-biweekly-tag { font-size: .68rem; font-weight: 700; opacity: .88; }
-.meq-hint-details { font-size: .78rem; color: var(--muted); }
-.meq-hint-details summary { cursor: pointer; color: var(--brand-fg); font-weight: 600; display: inline-flex; align-items: center; gap: .3rem; }
-.meq-hint-details p { margin: .3rem 0 0; }
+
+dialog.dialog.tt-recur-dialog { width: min(520px, calc(100vw - var(--dlg-edge))); }
+.tt-recur-body { display: grid; gap: .78rem; }
+.tt-recur-target {
+  display: flex; align-items: center; gap: .42rem; flex-wrap: wrap;
+  padding: .45rem .65rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--line); font-size: .86rem;
+}
+.tt-recur-label { font-size: .82rem; font-weight: 700; color: var(--ink-2); }
+.tt-recur-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tt-recur-seg [role="radio"] {
+  border: 0; background: transparent; padding: .34rem .5rem; border-radius: 7px;
+  cursor: pointer; font-size: .83rem; font-weight: 600; color: var(--muted); min-height: 32px;
+}
+.tt-recur-seg [role="radio"][aria-checked="true"] {
+  background: var(--surface); color: var(--brand-deep); font-weight: 700; box-shadow: var(--shadow);
+}
+html.theme-dark .tt-recur-seg [role="radio"][aria-checked="true"] {
+  background: var(--brand-soft); color: var(--brand-deep); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 38%, transparent);
+}
+.tt-recur-anchor-row, .tt-recur-end-row { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.tt-recur-anchor-row input[type=date], .tt-recur-end-row input[type=date] { flex: 1 1 170px; width: auto; }
+.tt-recur-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.tt-recur-before { display: grid; gap: .36rem; }
+.tt-recur-opt {
+  display: flex; align-items: flex-start; gap: .5rem; padding: .44rem .62rem;
+  border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface);
+  cursor: pointer; transition: border-color var(--t) var(--ease), background var(--t) var(--ease);
+}
+.tt-recur-opt:hover { border-color: var(--brand-fg); background: color-mix(in srgb, var(--brand-soft) 32%, var(--surface)); }
+.tt-recur-opt:has(input:checked) {
+  background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--brand-fg) 48%, var(--line));
+}
+.tt-recur-opt input[type=radio] { width: 15px; height: 15px; margin-top: 2px; accent-color: var(--brand-bg); flex: none; }
+.tt-recur-opt span { display: grid; gap: 1px; font-size: .82rem; line-height: 1.3; }
+.tt-recur-opt small { color: var(--muted); font-size: .74rem; }
+.tt-recur-preview {
+  display: grid; gap: .45rem; padding: .55rem .68rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.tt-recur-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .28rem; font-size: .8rem; color: var(--ink-2); }
+.tt-recur-chips { display: flex; flex-wrap: wrap; gap: .26rem; max-height: 112px; overflow-y: auto; }
+.tt-recur-chip {
+  font-size: .72rem; font-weight: 600; padding: .1rem .44rem; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.tt-recur-chip.is-anchor {
+  background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand-fg) 42%, var(--line));
+  color: var(--brand-deep); font-weight: 700;
+}
 .school-days-pill {
   display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; font-weight: 700;
   padding: .18rem .58rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2);
@@ -1516,7 +1571,7 @@ html.theme-dark .pda-cov-pill { color: color-mix(in srgb, var(--st) 42%, #fff); 
   }
   .settings-nav .tab { width: auto; padding: .38rem .68rem; }
   .settings-body { padding: .85rem 1rem 1.05rem; }
-  .st-profile-row, .st-year-grid, .st-perso-split { grid-template-columns: 1fr; }
+  .st-profile-row, .st-year-grid, .st-perso-split, .tt-recur-dates { grid-template-columns: 1fr; }
   .st-perso-split > .st-section + .st-section { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: .95rem; }
   .st-term-row { grid-template-columns: 1fr; }
 }
