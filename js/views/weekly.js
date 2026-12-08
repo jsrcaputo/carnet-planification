@@ -1,7 +1,7 @@
 import { esc } from '../util.js';
 import { entryOf } from '../catalog.js';
 import {
-  mondayOf, weekDates, formatDate, isSchoolDay, exceptionOn, inYear, templateCellForDate,
+  mondayOf, weekDates, formatDate, isSchoolDay, exceptionOn, inYear, templateCellForDate, templateRecurrenceBadge,
   hasBiweeklyTemplate, weekParity, lessonIndex, lessonAt, cellBlocked, todayISO, lessonCells, lessonsOn,
 } from '../calendar.js';
 import { moveLesson, ideaToLesson, newLesson, isBlankLesson, markDayDone, shiftFrom } from '../moves.js';
@@ -154,7 +154,7 @@ export function renderWeek(ctx, el) {
       const t = templateCellForDate(doc, date, p.id);
       if (t && t.locked) {
         const e = t.catalogId ? entryOf(cat, doc, t.catalogId) : null;
-        const bwTag = t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? `1/2 sem. (${t.freq === 'biweekly_a' ? 'A' : 'B'})` : '';
+        const bwTag = templateRecurrenceBadge(doc, t, date);
         cells.push(`<div class="cell fixed ${isTodayCol}" style="grid-row:${row};grid-column:${col};--c:${esc(e?.couleur || '#64748b')}" title="Bloc fixe de l'horaire">${icon('lock', 'ico ico-xs')}<span>${esc(e?.nom || 'Verrouillé')}</span>${t.note ? `<small>${esc(t.note)}</small>` : ''}${bwTag ? `<small class="tt-biweekly-tag">${bwTag}</small>` : ''}</div>`);
         return;
       }
@@ -251,8 +251,8 @@ function mobileDayHtml(ctx, date, byCell) {
     const template = templateCellForDate(doc, date, p.id);
     const entry = template?.catalogId ? entryOf(ctx.cat, doc, template.catalogId) : null;
     if (template?.locked) {
-      const bw = template.freq === 'biweekly_a' || template.freq === 'biweekly_b' ? ` · 1/2 sem. (${template.freq === 'biweekly_a' ? 'A' : 'B'})` : '';
-      return `<li class="day-row">${time}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entry?.nom || 'Verrouillé')}</strong>${template.note || bw ? `<small>${esc([template.note, bw.replace(/^ · /, '')].filter(Boolean).join(' · '))}</small>` : ''}</span></li>`;
+      const bw = templateRecurrenceBadge(doc, template, date);
+      return `<li class="day-row">${time}<span class="fixed-inline">${icon('lock', 'ico ico-sm')}<strong>${esc(entry?.nom || 'Verrouillé')}</strong>${template.note || bw ? `<small>${esc([template.note, bw].filter(Boolean).join(' · '))}</small>` : ''}</span></li>`;
     }
     return `<li class="day-row">${time}<div class="cell" data-date="${date}" data-slot="${esc(p.id)}"><button type="button" class="cell-empty" data-new>${icon('plus', 'ico ico-sm')}<span>Ajouter une séance${entry ? ` (${esc(entry.nom)})` : ''}</span></button></div></li>`;
   }).join('');

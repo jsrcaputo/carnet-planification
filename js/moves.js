@@ -1,9 +1,9 @@
 // Placement commands. Each mutates the given draft document and returns { ok, error?, ... }.
 import {
   addDays, inYear, weekday, exceptionOn, cellBlocked, nextAdjacentPeriodId, lessonAt,
-  lessonCells, teachingPeriods, schoolDays, compareCells, templateCellForDate, lessonIndex,
+  lessonCells, teachingPeriods, schoolDays, compareCells, templateCellForDate, lessonIndex, periodMinutes,
 } from './calendar.js';
-import { cycleOfNiveau, roleOf } from './catalog.js';
+import { cycleOfNiveau, roleOf, profileSubjectIds } from './catalog.js';
 import { normalizeLesson, routineModel } from './storage.js';
 import { uid } from './util.js';
 
@@ -460,56 +460,155 @@ export function applyTemplate(doc, fromDate = doc.year.debut, toDate = doc.year.
   return { ok: true, created };
 }
 
-/** Generates a balanced starter Mon–Fri timetable template (no ÉPS) adapted to the active role & cycle. */
-export function suggestedTemplate(cat, doc) {
+/**
+ * Smart non-destructive timetable completion: preserves all already-placed and locked cells
+ * (including locked empty cells & specialists) and fills empty Mon–Fri slots using the
+ * teacher's checked subjects, MEQ cycle proportions, and morning/afternoon ergonomics.
+ */
+export function suggestedTemplate(cat, doc, { preserveExisting = true } = {}) {
   const role = roleOf(cat, doc);
+  const allPeriods = doc.timetable?.periods || [];
   const periods = teachingPeriods(doc);
+  const tpl = preserveExisting ? structuredClone(doc.timetable?.template || {}) : {};
+  if (!periods.length) return tpl;
+
   const gId = doc.groups.length === 1 ? doc.groups[0].id : '';
   const nv = doc.profile.niveauIds[0] || '';
   const cyc = cycleOfNiveau(nv);
-  let plan;
-  if (role?.id === 'prescolaire' || cyc === 'presco') {
-    plan = {
-      1: ['routine', 'jeu_libre', 'presco_langagier', 'detente_pre', 'presco_physique'],
-      2: ['routine', 'jeu_libre', 'presco_cognitif', 'detente_pre', 'presco_affectif'],
-      3: ['routine', 'jeu_libre', 'presco_langagier', 'detente_pre', 'presco_social'],
-      4: ['routine', 'jeu_libre', 'presco_cognitif', 'detente_pre', 'presco_physique'],
-      5: ['routine', 'jeu_libre', 'presco_langagier', 'presco_social', 'jeu_libre'],
-    };
-  } else if (role?.id?.startsWith('specialiste')) {
-    const sub = role.matieresParDefaut?.[0] || 'als';
-    plan = { 1: [sub, sub, sub, sub, 'periode_libre_prof'], 2: [sub, sub, sub, sub, sub], 3: [sub, sub, 'periode_libre_prof', sub, sub], 4: [sub, sub, sub, sub, sub], 5: [sub, sub, sub, 'tampon', 'periode_libre_prof'] };
-  } else if (cyc === 'c1') {
-    plan = {
-      1: ['francais', 'mathematique', 'francais', 'lecture_quotidienne', 'arts_plastiques'],
-      2: ['francais', 'mathematique', 'francais', 'science', 'als'],
-      3: ['francais', 'mathematique', 'biblio_info', 'francais', 'ccq'],
-      4: ['francais', 'mathematique', 'francais', 'plan_travail', 'musique'],
-      5: ['francais', 'mathematique', 'plan_travail', 'arts_plastiques', 'temps_libre_eleves'],
-    };
-  } else {
-    plan = {
-      1: ['francais', 'mathematique', 'francais', 'science', 'arts_plastiques'],
-      2: ['mathematique', 'francais', 'univers_social', 'ccq', 'als'],
-      3: ['francais', 'mathematique', 'biblio_info', 'science', 'plan_travail'],
-      4: ['mathematique', 'francais', 'francais', 'univers_social', 'musique'],
-      5: ['francais', 'mathematique', 'plan_travail', 'als', 'tampon'],
-    };
-  }
-  const tpl = {};
+  const dinerIdx = allPeriods.findIndex((p) => p.type === 'diner');
+  const morningIds = new Set((dinerIdx >= 0 ? allPeriods.slice(0, dinerIdx) : []).filter((p) => p.type === 'periode').map((p) => p.id));
+
+  const existingMins = {};
+  const dayCounts = { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} };
+  const emptySlots = [];
+  let totalTeachableMins = 0;
+
   for (let j = 1; j <= 5; j++) {
     periods.forEach((p, idx) => {
-      const cid = plan[j][idx];
-      if (!cid) return;
-      const isSpec = !role?.id?.startsWith('specialiste') && ['als', 'musique', 'biblio_info'].includes(cid);
-      tpl[`${j}-${p.id}`] = {
-        catalogId: cid,
-        locked: isSpec,
-        groupId: gId,
-        ...(isSpec ? { note: cid === 'biblio_info' ? 'Bibliothèque' : 'Spécialiste' } : {}),
-      };
+      const key = `${j}-${p.id}`;
+      const cell = tpl[key];
+      const mins = periodMinutes(p) || 60;
+      const morning = dinerIdx >= 0 ? morningIds.has(p.id) : idx < Math.ceil(periods.length / 2);
+
+      if (cell?.locked || cell?.catalogId) {
+        if (cell.catalogId) {
+          dayCounts[j][cell.catalogId] = (dayCounts[j][cell.catalogId] || 0) + 1;
+          if (!cell.locked) {
+            const isHalf = cell.freq === 'biweekly_a' || cell.freq === 'biweekly_b' || (cell.freq === 'biweekly' && cell.beforeAnchor !== 'weekly');
+            const effMins = mins * (isHalf ? 0.5 : 1);
+            existingMins[cell.catalogId] = (existingMins[cell.catalogId] || 0) + effMins;
+            totalTeachableMins += effMins;
+          }
+        }
+        return;
+      }
+      totalTeachableMins += mins;
+      emptySlots.push({ key, j, p, idx, mins, morning });
     });
   }
+
+  if (!emptySlots.length) return tpl;
+
+  const taught = profileSubjectIds(cat, doc);
+
+  if (role?.id === 'prescolaire' || cyc === 'presco') {
+    const domains = taught.length ? taught : ['presco_langagier', 'presco_cognitif', 'presco_physique', 'presco_affectif', 'presco_social'];
+    const domCounts = Object.fromEntries(domains.map((id) => [id, existingMins[id] ? 1 : 0]));
+    for (const slot of emptySlots) {
+      let sid;
+      if (slot.idx === 0 && !dayCounts[slot.j].routine) {
+        sid = 'routine';
+      } else {
+        const candidates = domains.filter((id) => !dayCounts[slot.j][id]);
+        if (candidates.length) {
+          candidates.sort((a, b) => (domCounts[a] || 0) - (domCounts[b] || 0));
+          sid = candidates[0];
+        } else {
+          sid = !slot.morning && !dayCounts[slot.j].detente_pre ? 'detente_pre' : 'jeu_libre';
+        }
+      }
+      tpl[slot.key] = { catalogId: sid, locked: false, groupId: gId };
+      dayCounts[slot.j][sid] = (dayCounts[slot.j][sid] || 0) + 1;
+      if (sid in domCounts) domCounts[sid]++;
+    }
+    return tpl;
+  }
+
+  if (role?.id?.startsWith('specialiste')) {
+    const pool = taught.length ? taught : (role.matieresParDefaut?.length ? role.matieresParDefaut : ['als']);
+    const counts = Object.fromEntries(pool.map((id) => [id, existingMins[id] || 0]));
+    for (const slot of emptySlots) {
+      const sid = [...pool].sort((a, b) => counts[a] - counts[b])[0];
+      tpl[slot.key] = { catalogId: sid, locked: false, groupId: gId };
+      counts[sid] += slot.mins;
+    }
+    return tpl;
+  }
+
+  const subjects = taught.length ? taught : ['francais', 'mathematique'];
+  const grid = cat.grilleMatieresIndicative?.[cyc || 'c2'] || {};
+  const weights = {};
+  let sumWeights = 0;
+  for (const sid of subjects) {
+    const wVal = Number(grid[sid]) || 1;
+    weights[sid] = wVal;
+    sumWeights += wVal;
+  }
+
+  const targetMins = {};
+  const remainingMins = {};
+  const placedMins = {};
+  for (const sid of subjects) {
+    targetMins[sid] = sumWeights > 0 ? totalTeachableMins * (weights[sid] / sumWeights) : 0;
+    const used = existingMins[sid] || 0;
+    placedMins[sid] = used;
+    remainingMins[sid] = Math.max(0, targetMins[sid] - used);
+  }
+
+  const CORE = new Set(['francais', 'mathematique']);
+  emptySlots.sort((a, b) => {
+    if (a.morning !== b.morning) return a.morning ? -1 : 1;
+    if (a.idx !== b.idx) return a.idx - b.idx;
+    return a.j - b.j;
+  });
+
+  for (const slot of emptySlots) {
+    const prevId = slot.idx > 0 ? tpl[`${slot.j}-${periods[slot.idx - 1].id}`]?.catalogId : '';
+    const nextId = slot.idx < periods.length - 1 ? tpl[`${slot.j}-${periods[slot.idx + 1].id}`]?.catalogId : '';
+    const anyDeficit = subjects.some((sid) => remainingMins[sid] > 0.5);
+
+    let bestSid = subjects[0];
+    let bestScore = -Infinity;
+
+    for (const sid of subjects) {
+      let score = anyDeficit
+        ? remainingMins[sid] / slot.mins
+        : weights[sid] / (((placedMins[sid] || 0) + slot.mins) / 60);
+
+      if (slot.morning && CORE.has(sid)) {
+        score += 1.2;
+        if (sid === 'francais' && ((slot.j + slot.idx) % 2 === 1)) score += 0.15;
+        if (sid === 'mathematique' && ((slot.j + slot.idx) % 2 === 0)) score += 0.15;
+      } else if (!slot.morning && !CORE.has(sid)) {
+        score += 1.1;
+      }
+
+      const dayCnt = dayCounts[slot.j][sid] || 0;
+      if (dayCnt >= 1) score -= CORE.has(sid) ? 0.9 * dayCnt : 3.0 * dayCnt;
+      if (sid === prevId || sid === nextId) score -= 0.6;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestSid = sid;
+      }
+    }
+
+    tpl[slot.key] = { catalogId: bestSid, locked: false, groupId: gId };
+    remainingMins[bestSid] = Math.max(0, remainingMins[bestSid] - slot.mins);
+    placedMins[bestSid] = (placedMins[bestSid] || 0) + slot.mins;
+    dayCounts[slot.j][bestSid] = (dayCounts[slot.j][bestSid] || 0) + 1;
+  }
+
   return tpl;
 }
 

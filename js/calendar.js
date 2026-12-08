@@ -225,12 +225,42 @@ export function weekParity(doc, iso) {
 export function hasBiweeklyTemplate(doc) {
   return Object.values(doc?.timetable?.template || {}).some((t) => t && (t.freq === 'biweekly_a' || t.freq === 'biweekly_b'));
 }
+export function firstWeekdayOnOrAfter(iso, jour) {
+  if (!isValidISO(iso) || !(jour >= 1 && jour <= 7)) return iso;
+  const offset = (jour - weekday(iso) + 7) % 7;
+  return addDays(iso, offset);
+}
+export function templateCellActiveOn(doc, t, iso) {
+  if (!t) return false;
+  if (t.toDate && isValidISO(t.toDate) && iso > t.toDate) return false;
+  if (t.fromDate && isValidISO(t.fromDate) && iso < t.fromDate) return false;
+  if (t.freq === 'biweekly_a') return weekParity(doc, iso) === 'A';
+  if (t.freq === 'biweekly_b') return weekParity(doc, iso) === 'B';
+  if (t.freq === 'biweekly') {
+    const anchor = isValidISO(t.anchorDate) ? t.anchorDate : (doc?.year?.debut || iso);
+    const weeksDiff = Math.floor(diffDays(mondayOf(anchor), mondayOf(iso)) / 7);
+    if (weeksDiff < 0) {
+      if (t.beforeAnchor === 'none') return false;
+      if (t.beforeAnchor === 'weekly') return true;
+    }
+    return ((weeksDiff % 2) + 2) % 2 === 0;
+  }
+  return true;
+}
 export function templateCellForDate(doc, iso, periodId) {
   const t = templateCell(doc, weekday(iso), periodId);
-  if (!t) return null;
-  if (t.freq === 'biweekly_a' && weekParity(doc, iso) !== 'A') return null;
-  if (t.freq === 'biweekly_b' && weekParity(doc, iso) !== 'B') return null;
-  return t;
+  return templateCellActiveOn(doc, t, iso) ? t : null;
+}
+export function templateRecurrenceBadge(doc, t, iso) {
+  if (!t) return '';
+  if (t.freq === 'biweekly') {
+    if (t.beforeAnchor === 'weekly' && isValidISO(t.anchorDate) && mondayOf(iso) < mondayOf(t.anchorDate)) return '';
+    return '1 sem. sur 2';
+  }
+  if (t.freq === 'biweekly_a' || t.freq === 'biweekly_b') {
+    return `1/2 sem. (${t.freq === 'biweekly_a' ? 'A' : 'B'})`;
+  }
+  return '';
 }
 /** Next period only if it is directly adjacent (no break in between). */
 export function nextAdjacentPeriodId(doc, periodId) {

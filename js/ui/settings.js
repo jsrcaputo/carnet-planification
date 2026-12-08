@@ -1,8 +1,9 @@
 import { esc, uid } from '../util.js';
-import { roleOf, shortNiveau, entryOf, isPrescolaire, cycleOfNiveau, profileSubjectIds } from '../catalog.js';
+import { roleOf, shortNiveau, entryOf, profileSubjectIds } from '../catalog.js';
 import {
   DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours, formatDate,
   quebecHolidays, holidayRanges, schoolDayCount, periodById,
+  mondayOf, todayISO, schoolDays, templateCellActiveOn, weekParity, firstWeekdayOnOrAfter,
 } from '../calendar.js';
 import { normalizeDoc, MAX_PERIODS, MIN_PERIODS, substitutionTemplateFor } from '../storage.js';
 import { generateRoutine, stopRoutine, suggestedTemplate } from '../moves.js';
@@ -28,13 +29,285 @@ const SPECIALIST_PRESETS = [
   { nom: 'Bibliothèque', couleur: '#0d9488' },
 ];
 
-const FREQ_CYCLE = ['weekly', 'biweekly_a', 'biweekly_b'];
-const FREQ_LABELS = { weekly: 'Sem.', biweekly_a: '1/2 A', biweekly_b: '1/2 B' };
-const FREQ_TITLES = {
-  weekly: 'Chaque semaine — cliquer pour alterner aux 2 semaines (Semaine A)',
-  biweekly_a: 'Semaines A seulement (1 sem. sur 2 dès la rentrée) — cliquer pour passer en Semaine B',
-  biweekly_b: 'Semaines B seulement (1 sem. sur 2) — cliquer pour remettre chaque semaine',
-};
+const shortDateLabel = (iso) => (isValidISO(iso) ? formatDate(iso, { day: 'numeric', month: 'short' }) : '');
+
+function hasCustomRecurrence(t) {
+  return Boolean(t && (t.freq === 'biweekly' || t.freq === 'biweekly_a' || t.freq === 'biweekly_b' || t.fromDate || t.toDate));
+}
+
+function recurrencePillInfo(t) {
+  if (!t || !hasCustomRecurrence(t)) {
+    return {
+      label: 'Sem.',
+      title: 'Chaque semaine — cliquer pour régler (1 sem. sur 2, dates de début/fin…)',
+      custom: false,
+    };
+  }
+  if (t.freq === 'biweekly') {
+    const anchorTxt = shortDateLabel(t.anchorDate);
+    const endTxt = t.toDate ? ` jusqu’au ${shortDateLabel(t.toDate)}` : '';
+    if (t.beforeAnchor === 'weekly') {
+      return {
+        label: 'Sem. → 1/2',
+        title: `Chaque semaine, puis 1 sem. sur 2 dès le ${anchorTxt || 'début'}${endTxt} — cliquer pour modifier`,
+        custom: true,
+      };
+    }
+    if (t.beforeAnchor === 'none') {
+      return {
+        label: anchorTxt ? `1/2 · ${anchorTxt}` : '1/2 sem.',
+        title: `1 sem. sur 2 à partir du ${anchorTxt || 'début'}${endTxt} — cliquer pour modifier`,
+        custom: true,
+      };
+    }
+    return {
+      label: '1/2 sem.',
+      title: `1 sem. sur 2${anchorTxt ? ` (repère : ${anchorTxt})` : ''}${endTxt} — cliquer pour modifier`,
+      custom: true,
+    };
+  }
+  if (t.freq === 'biweekly_a' || t.freq === 'biweekly_b') {
+    const ab = t.freq === 'biweekly_a' ? 'A' : 'B';
+    return {
+      label: `1/2 ${ab}`,
+      title: `Semaines ${ab} seulement (1 sem. sur 2) — cliquer pour choisir une date repère`,
+      custom: true,
+    };
+  }
+  const fromTxt = shortDateLabel(t.fromDate);
+  const toTxt = shortDateLabel(t.toDate);
+  const label = fromTxt && toTxt ? 'Dates' : fromTxt ? `Dès ${fromTxt}` : `→ ${toTxt}`;
+  const title = fromTxt && toTxt
+    ? `Chaque semaine du ${fromTxt} au ${toTxt}`
+    : fromTxt
+      ? `Chaque semaine à partir du ${fromTxt}`
+      : `Chaque semaine jusqu’au ${toTxt}`;
+  return { label, title: `${title} — cliquer pour modifier`, custom: true };
+}
+
+async function openCellRecurrenceDialog(w, key, entry, periodLabel) {
+  const jour = Number(key.split('-')[0]) || 1;
+  const dayName = DAY_NAMES[jour - 1] || 'Jour';
+  const cur = w.timetable.template[key] || { catalogId: '', locked: false, groupId: '' };
+  const yearStart = w.year.debut;
+  const yearEnd = w.year.fin;
+  const today = todayISO();
+  const baseDate = today >= yearStart && today <= yearEnd ? today : yearStart;
+  const defaultAnchor = firstWeekdayOnOrAfter(baseDate, jour);
+
+  let initFreq = 'weekly';
+  let initAnchor = defaultAnchor;
+  let initBefore = 'biweekly';
+  if (cur.freq === 'biweekly') {
+    initFreq = 'biweekly';
+    if (isValidISO(cur.anchorDate)) initAnchor = cur.anchorDate;
+    initBefore = cur.beforeAnchor === 'weekly' || cur.beforeAnchor === 'none' ? cur.beforeAnchor : 'biweekly';
+  } else if (cur.freq === 'biweekly_a' || cur.freq === 'biweekly_b') {
+    initFreq = 'biweekly';
+    const want = cur.freq === 'biweekly_a' ? 'A' : 'B';
+    let cand = firstWeekdayOnOrAfter(yearStart, jour);
+    if (weekParity(w, cand) !== want) cand = addDays(cand, 7);
+    initAnchor = cand;
+    initBefore = 'biweekly';
+  }
+
+  const draft = {
+    freq: initFreq,
+    anchorDate: initAnchor,
+    beforeAnchor: initBefore,
+    fromDate: isValidISO(cur.fromDate) ? cur.fromDate : '',
+    toDate: isValidISO(cur.toDate) ? cur.toDate : '',
+  };
+
+  const toDraftCell = () => ({
+    catalogId: cur.catalogId,
+    locked: cur.locked,
+    groupId: cur.groupId,
+    freq: draft.freq === 'biweekly' ? 'biweekly' : undefined,
+    ...(draft.freq === 'biweekly' && isValidISO(draft.anchorDate) ? { anchorDate: draft.anchorDate } : {}),
+    ...(draft.freq === 'biweekly' && draft.beforeAnchor !== 'biweekly' ? { beforeAnchor: draft.beforeAnchor } : {}),
+    ...(draft.freq === 'weekly' && isValidISO(draft.fromDate) ? { fromDate: draft.fromDate } : {}),
+    ...(isValidISO(draft.toDate) ? { toDate: draft.toDate } : {}),
+  });
+
+  const renderBody = () => {
+    const draftCell = toDraftCell();
+    const allDays = schoolDays(w).filter((d) => weekday(d) === jour && templateCellActiveOn(w, draftCell, d));
+    const anchorValid = isValidISO(draft.anchorDate);
+    const anchorMon = anchorValid ? mondayOf(draft.anchorDate) : '';
+    const alignedDay = anchorValid ? firstWeekdayOnOrAfter(anchorMon, jour) : '';
+    const showAlignedNote = anchorValid && weekday(draft.anchorDate) !== jour && alignedDay;
+
+    let previewHtml = '';
+    if (!allDays.length) {
+      previewHtml = '<p class="hint" style="margin:0">Aucune journée de classe ne correspond à cette plage.</p>';
+    } else if (draft.freq === 'biweekly' && draft.beforeAnchor === 'weekly' && anchorMon) {
+      const beforeList = allDays.filter((d) => d < anchorMon);
+      const biList = allDays.filter((d) => d >= anchorMon);
+      previewHtml = `
+        <div class="tt-recur-summary">
+          <strong>${allDays.length}</strong> ${dayName.toLowerCase()}${allDays.length > 1 ? 's' : ''} actif${allDays.length > 1 ? 's' : ''} :
+          <span>${beforeList.length} chaque semaine avant, puis <strong>${biList.length}</strong> en 1 sem. sur 2</span>
+        </div>
+        ${biList.length ? `<div class="tt-recur-chips" aria-label="Dates 1 semaine sur 2">${biList.map((d) => `<span class="tt-recur-chip${mondayOf(d) === anchorMon ? ' is-anchor' : ''}">${esc(shortDateLabel(d))}</span>`).join('')}</div>` : ''}`;
+    } else {
+      const modeText = draft.freq === 'biweekly' ? ' (1 sem. sur 2)' : (draft.fromDate || draft.toDate ? ' sur la plage choisie' : ' toute l’année');
+      previewHtml = `
+        <div class="tt-recur-summary">
+          <strong>${allDays.length}</strong> ${dayName.toLowerCase()}${allDays.length > 1 ? 's' : ''}${modeText}
+        </div>
+        <div class="tt-recur-chips" aria-label="Dates prévues">${allDays.map((d) => `<span class="tt-recur-chip${anchorMon && draft.freq === 'biweekly' && mondayOf(d) === anchorMon ? ' is-anchor' : ''}">${esc(shortDateLabel(d))}</span>`).join('')}</div>`;
+    }
+
+    return `<div class="tt-recur-body">
+      <div class="tt-recur-target">
+        ${entry ? `<span class="chip-dot" style="--c:${esc(entry.couleur)}"></span><strong>${esc(entry.nom)}</strong>` : '<strong>Période</strong>'}
+        <span class="hint" style="margin:0">· ${esc(dayName)} (${esc(periodLabel)})</span>
+      </div>
+      <div class="field">
+        <span class="tt-recur-label">Rythme</span>
+        <div class="seg tt-recur-seg" role="radiogroup" aria-label="Rythme de la période">
+          <button type="button" role="radio" aria-checked="${draft.freq === 'weekly'}" data-rfreq="weekly">Chaque semaine</button>
+          <button type="button" role="radio" aria-checked="${draft.freq === 'biweekly'}" data-rfreq="biweekly">1 semaine sur 2</button>
+        </div>
+      </div>
+      ${draft.freq === 'biweekly' ? `
+        <div class="field">
+          <label for="ttRecurAnchor">Date repère (1 semaine où elle a lieu)</label>
+          <div class="tt-recur-anchor-row" data-no-enter>
+            <input id="ttRecurAnchor" type="date" name="anchorDate" value="${esc(draft.anchorDate)}" min="${esc(yearStart)}" max="${esc(yearEnd)}">
+            <button type="button" class="btn btn-ghost btn-sm" data-rshift="-7" title="Décaler à la semaine précédente">−1 sem.</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-rshift="7" title="Décaler à la semaine suivante">+1 sem.</button>
+          </div>
+          <small class="hint">${showAlignedNote ? `Semaine du ${esc(shortDateLabel(anchorMon))} → ${esc(dayName.toLowerCase())} ${esc(shortDateLabel(alignedDay))}. ` : ''}Choisissez une date où cette période a lieu : plus besoin de deviner Semaine A ou B.</small>
+        </div>
+        <div class="field">
+          <span class="tt-recur-label">Avant cette date</span>
+          <div class="tt-recur-before" role="radiogroup" aria-label="Comportement avant la date repère">
+            <label class="tt-recur-opt"><input type="radio" name="beforeAnchor" value="biweekly" ${draft.beforeAnchor === 'biweekly' ? 'checked' : ''}><span><strong>Aussi 1 sem. sur 2</strong><small>Toute l’année en alternance</small></span></label>
+            <label class="tt-recur-opt"><input type="radio" name="beforeAnchor" value="weekly" ${draft.beforeAnchor === 'weekly' ? 'checked' : ''}><span><strong>Chaque semaine</strong><small>Puis 1 sem. sur 2 dès cette date</small></span></label>
+            <label class="tt-recur-opt"><input type="radio" name="beforeAnchor" value="none" ${draft.beforeAnchor === 'none' ? 'checked' : ''}><span><strong>Ne commence qu’à cette date</strong><small>Rien avant</small></span></label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ttRecurTo">Jusqu’au (facultatif)</label>
+          <div class="tt-recur-end-row" data-no-enter>
+            <input id="ttRecurTo" type="date" name="toDate" value="${esc(draft.toDate)}" min="${esc(yearStart)}" max="${esc(yearEnd)}">
+            ${draft.toDate ? '<button type="button" class="btn btn-ghost btn-sm" data-rclear="toDate">Effacer</button>' : ''}
+          </div>
+        </div>
+      ` : `
+        <div class="tt-recur-dates">
+          <label class="field">À partir du (facultatif)
+            <input type="date" name="fromDate" value="${esc(draft.fromDate)}" min="${esc(yearStart)}" max="${esc(yearEnd)}">
+          </label>
+          <label class="field">Jusqu’au (facultatif)
+            <input type="date" name="toDate" value="${esc(draft.toDate)}" min="${esc(yearStart)}" max="${esc(yearEnd)}">
+          </label>
+        </div>
+        <p class="hint" style="margin:-.25rem 0 0">Laissez vide pour répéter toute l’année scolaire.</p>
+      `}
+      <div class="tt-recur-preview">${previewHtml}</div>
+    </div>`;
+  };
+
+  const res = await formDialog({
+    title: 'Récurrence de la période',
+    className: 'tt-recur-dialog',
+    body: '<div data-recur-host></div>',
+    actions: [
+      { label: 'Annuler', value: 'cancel' },
+      { label: 'Appliquer', value: 'ok', primary: true, icon: icon('check', 'ico ico-sm') },
+    ],
+    onMount(form, _dlg, showError) {
+      const host = $('[data-recur-host]', form);
+      const repaint = (focusSel) => {
+        host.innerHTML = renderBody();
+        if (focusSel) form.querySelector(focusSel)?.focus({ preventScroll: true });
+      };
+      repaint();
+      form.addEventListener('click', (e) => {
+        const rb = e.target.closest('[data-rfreq]');
+        if (rb) {
+          showError('');
+          draft.freq = rb.dataset.rfreq === 'biweekly' ? 'biweekly' : 'weekly';
+          if (draft.freq === 'biweekly' && !isValidISO(draft.anchorDate)) draft.anchorDate = defaultAnchor;
+          repaint(`[data-rfreq="${draft.freq}"]`);
+          return;
+        }
+        const sb = e.target.closest('[data-rshift]');
+        if (sb) {
+          showError('');
+          const curA = isValidISO(draft.anchorDate) ? draft.anchorDate : defaultAnchor;
+          let nextA = addDays(curA, Number(sb.dataset.rshift));
+          if (nextA < yearStart) nextA = firstWeekdayOnOrAfter(yearStart, jour);
+          if (nextA > yearEnd) nextA = curA;
+          draft.anchorDate = nextA;
+          repaint();
+          return;
+        }
+        const cb = e.target.closest('[data-rclear]');
+        if (cb) {
+          showError('');
+          draft[cb.dataset.rclear] = '';
+          repaint();
+        }
+      });
+      form.addEventListener('change', (e) => {
+        const t = e.target;
+        showError('');
+        if (t.name === 'beforeAnchor') {
+          draft.beforeAnchor = t.value;
+          repaint(`input[name="beforeAnchor"][value="${t.value}"]`);
+        } else if (t.name === 'anchorDate') {
+          draft.anchorDate = t.value;
+          repaint('#ttRecurAnchor');
+        } else if (t.name === 'fromDate') {
+          draft.fromDate = t.value;
+          repaint('input[name="fromDate"]');
+        } else if (t.name === 'toDate') {
+          draft.toDate = t.value;
+          repaint('input[name="toDate"]');
+        }
+      });
+    },
+    onSubmit() {
+      if (draft.freq === 'biweekly' && !isValidISO(draft.anchorDate)) {
+        return 'Choisissez une date repère valide.';
+      }
+      if (draft.toDate) {
+        if (!isValidISO(draft.toDate)) return 'Choisissez une date de fin valide.';
+        if (draft.freq === 'biweekly' && draft.beforeAnchor === 'none' && draft.toDate < mondayOf(draft.anchorDate)) {
+          return 'La date de fin doit être postérieure à la date repère.';
+        }
+        if (draft.freq === 'weekly' && draft.fromDate && isValidISO(draft.fromDate) && draft.toDate < draft.fromDate) {
+          return 'La date de fin doit être postérieure ou égale à la date de début.';
+        }
+      }
+      if (draft.fromDate && !isValidISO(draft.fromDate)) return 'Choisissez une date de début valide.';
+      return true;
+    },
+  });
+
+  if (res?.action !== 'ok') return false;
+  const cell = w.timetable.template[key] || { catalogId: '', locked: false, groupId: '' };
+  delete cell.freq;
+  delete cell.anchorDate;
+  delete cell.beforeAnchor;
+  delete cell.fromDate;
+  delete cell.toDate;
+  if (draft.freq === 'biweekly') {
+    cell.freq = 'biweekly';
+    cell.anchorDate = draft.anchorDate;
+    if (draft.beforeAnchor === 'weekly' || draft.beforeAnchor === 'none') cell.beforeAnchor = draft.beforeAnchor;
+    if (isValidISO(draft.toDate)) cell.toDate = draft.toDate;
+  } else {
+    if (isValidISO(draft.fromDate)) cell.fromDate = draft.fromDate;
+    if (isValidISO(draft.toDate)) cell.toDate = draft.toDate;
+  }
+  w.timetable.template[key] = cell;
+  return true;
+}
 
 function setPath(obj, path, value) {
   const keys = path.split('.');
@@ -57,23 +330,6 @@ function addExceptionRange(w, from, to, type, titre) {
   return added;
 }
 
-function meqHintHtml(cat, w) {
-  if (isPrescolaire(cat, w)) return '';
-  const nv = w.profile.niveauIds[0] || '';
-  const cyc = cycleOfNiveau(nv) || 'c2';
-  const grid = cat.grilleMatieresIndicative?.[cyc];
-  if (!grid) return '';
-  const cycleLabel = cyc === 'c1' ? '1er cycle (1re–2e)' : cyc === 'c2' ? '2e cycle (3e–4e)' : '3e cycle (5e–6e)';
-  const parts = Object.entries(grid).map(([sid, hrs]) => {
-    const e = entryOf(cat, w, sid);
-    return `${e?.nom || sid} ~${hrs} h`;
-  });
-  return `<details class="meq-hint-details">
-    <summary>${icon('info', 'ico ico-xs')}Repères indicatifs MEQ (${esc(cycleLabel)})</summary>
-    <p>Grille-matières indicative du Régime pédagogique (hors spécialités non suivies ici) : ${esc(parts.join(' · '))}. À titre informatif uniquement — chaque école ajuste sa grille locale.</p>
-  </details>`;
-}
-
 function templateHoursHtml(cat, w) {
   const totals = new Map();
   const groupTotals = new Map();
@@ -85,7 +341,8 @@ function templateHoursHtml(cat, w) {
     for (let j = 1; j <= 5; j++) {
       const t = w.timetable.template[`${j}-${p.id}`];
       if (!t?.catalogId) continue;
-      const effMins = Math.round(mins * (t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? 0.5 : 1));
+      const isHalf = t.freq === 'biweekly_a' || t.freq === 'biweekly_b' || (t.freq === 'biweekly' && t.beforeAnchor !== 'weekly');
+      const effMins = Math.round(mins * (isHalf ? 0.5 : 1));
       if (t.locked) { fixedMins += effMins; continue; }
       plannedMins += effMins;
       totals.set(t.catalogId, (totals.get(t.catalogId) || 0) + effMins);
@@ -95,7 +352,7 @@ function templateHoursHtml(cat, w) {
     }
   }
   const totalAll = plannedMins + fixedMins;
-  if (!totalAll) return meqHintHtml(cat, w);
+  if (!totalAll) return '';
   const items = [...totals.entries()].sort((a, b) => b[1] - a[1]);
   const groupLine = groupTotals.size
     ? `<div class="tt-hours-groups">
@@ -113,7 +370,7 @@ function templateHoursHtml(cat, w) {
       return `<span class="tt-hour-pill"><span class="chip-dot" style="--c:${esc(e.couleur)}"></span>${esc(e.nom)} · ${esc(formatHours(m))}</span>`;
     }).join('')}
     ${groupLine}
-  </div>${meqHintHtml(cat, w)}`;
+  </div>`;
 }
 
 function syncProfileGroups(w) {
@@ -280,6 +537,12 @@ function tabHtml(ctx, w, tab, uiState) {
 
   if (tab === 'horaire') {
     const count = w.timetable.periods.filter((p) => p.type === 'periode').length;
+    const emptyTplCount = w.timetable.periods
+      .filter((p) => p.type === 'periode')
+      .reduce((acc, p) => acc + [1, 2, 3, 4, 5].filter((j) => {
+        const cell = w.timetable.template[`${j}-${p.id}`];
+        return !cell?.catalogId && !cell?.locked;
+      }).length, 0);
     const multiGroup = w.groups.length > 1;
     const hasTpl = Object.values(w.timetable.template).some((t) => t?.catalogId);
     const monHasAny = w.timetable.periods.some((p) => p.type === 'periode' && w.timetable.template[`1-${p.id}`]?.catalogId);
@@ -290,15 +553,15 @@ function tabHtml(ctx, w, tab, uiState) {
       <div class="st-section-head">
         <div>
           <h3>${icon('clock', 'ico ico-sm')}Horaire-type et périodes <small class="hint num">(${count}/${MAX_PERIODS})</small></h3>
-          <p class="hint" style="margin:.18rem 0 0">Pré-remplit lun–ven selon votre cycle, sans toucher à vos séances déjà placées.</p>
+          <p class="hint" style="margin:.18rem 0 0">Complète les cases vides selon vos matières enseignées (proportions du Régime pédagogique) sans toucher aux périodes déjà placées ni aux spécialistes verrouillés.</p>
         </div>
         <div class="toolbar-actions">
-          <button type="button" class="btn ${hasTpl ? 'btn-ghost' : 'btn-primary'} btn-sm" data-op="tpl-suggest" title="Génère un exemple d’horaire-type adapté à votre cycle">${icon('sparkles', 'ico ico-sm')}Remplir un exemple d’horaire</button>
+          <button type="button" class="btn ${hasTpl ? 'btn-ghost' : 'btn-primary'} btn-sm" data-op="tpl-suggest" ${emptyTplCount === 0 ? 'disabled title="Toutes les cases de l’horaire sont déjà remplies"' : 'title="Complète uniquement les cases vides selon vos matières enseignées et votre cycle (sans toucher aux cases déjà remplies ni aux spécialistes verrouillés)"'}>${icon('sparkles', 'ico ico-sm')}Compléter automatiquement</button>
           <button type="button" class="btn btn-ghost btn-sm" data-op="tpl-copy-mon" ${monHasAny ? 'title="Copie les matières du lundi vers mardi–vendredi"' : 'disabled title="Remplissez d’abord au moins une case du lundi"'}>${icon('copy', 'ico ico-sm')}Lundi → mar–ven</button>
         </div>
       </div>
       <div data-tt-hours-wrap>${templateHoursHtml(cat, w)}</div>
-      <p class="hint" style="margin:0">Survolez une case pour la <strong>verrouiller</strong> (cadenas) ou passer en <strong>1/2 sem. A/B</strong> (Sem. A = 1re semaine de classe). Cliquez la pastille pour alterner.</p>
+      <p class="hint" style="margin:0">Survolez une case pour la <strong>verrouiller</strong> (cadenas) ou régler sa <strong>récurrence</strong> (1 sem. sur 2, date de début/fin).</p>
       <div class="table-scroll"><table class="tt-table">
         <colgroup><col class="tt-col-label"><col class="tt-col-time"><col><col><col><col><col><col class="tt-col-del"></colgroup>
         <thead><tr><th>Ligne</th><th>Horaire</th>${DAY_NAMES.map((d) => `<th>${d}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -314,17 +577,17 @@ function tabHtml(ctx, w, tab, uiState) {
           ${p.type === 'periode' ? [1, 2, 3, 4, 5].map((j) => {
             const k = `${j}-${p.id}`;
             const t = w.timetable.template[k] || {};
-            const freq = t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? t.freq : 'weekly';
+            const recur = recurrencePillInfo(t);
             const e = t.catalogId ? entryOf(cat, w, t.catalogId) : null;
             const tdCls = [e && 'has-subj', t.locked && 'is-locked'].filter(Boolean).join(' ');
-            const toolsActive = Boolean(t.locked || freq !== 'weekly');
+            const toolsActive = Boolean(t.locked || recur.custom);
             return `<td class="${tdCls}" ${e ? `style="--c:${esc(e.couleur)}"` : ''}><div class="tt-cell-stack">
               <div class="tt-cell-top">
                 <select data-tpl="${k}" data-field="catalogId" aria-label="${DAY_NAMES[j - 1]} ${label}">${subjectOptions(cat, w, t.catalogId || '', { empty: '—' })}</select>
               </div>
               <div class="tt-cell-tools ${toolsActive ? 'is-active' : ''}">
                 <button type="button" class="tt-lock ${t.locked ? 'is-locked' : ''}" data-op="tpl-lock" data-v="${k}" aria-pressed="${!!t.locked}" title="${t.locked ? 'Bloc fixe verrouillé — cliquer pour déverrouiller' : 'Verrouiller cette case (bloc fixe)'}">${icon(t.locked ? 'lock' : 'unlock', 'ico ico-xs')}</button>
-                ${t.catalogId ? `<button type="button" class="tt-freq-pill" data-op="tpl-freq" data-v="${k}" data-freq="${freq}" title="${esc(FREQ_TITLES[freq])}">${FREQ_LABELS[freq]}</button>` : ''}
+                ${t.catalogId ? `<button type="button" class="tt-freq-pill" data-op="tpl-freq" data-v="${k}" data-period="${esc(label)}" data-custom="${recur.custom ? '1' : '0'}" title="${esc(recur.title)}">${esc(recur.label)}</button>` : ''}
               </div>
               ${t.locked ? `<input class="tt-note-in" data-tpl="${k}" data-field="note" value="${esc(t.note || '')}" placeholder="Note fixe (ex. local 104)" aria-label="Note bloc fixe ${DAY_NAMES[j - 1]} ${label}">` : ''}
               ${multiGroup && !t.locked ? `<select class="tt-group-sel" data-tpl="${k}" data-field="groupId" aria-label="Groupe ${DAY_NAMES[j - 1]} ${label}"><option value="">Tous groupes</option>${w.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === t.groupId ? 'selected' : ''}>${esc(g.nom || 'Groupe')}</option>`).join('')}</select>` : ''}
@@ -506,7 +769,13 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
           if (t.dataset.field === 'catalogId') {
             const eSub = cell.catalogId ? entryOf(ctx.cat, w, cell.catalogId) : null;
             if (eSub?.specialist && !cell.locked) cell.locked = true;
-            if (!cell.catalogId) delete cell.freq;
+            if (!cell.catalogId) {
+              delete cell.freq;
+              delete cell.anchorDate;
+              delete cell.beforeAnchor;
+              delete cell.fromDate;
+              delete cell.toDate;
+            }
             if (Boolean(prevCatalog) !== Boolean(cell.catalogId) || eSub?.specialist) {
               const key = t.dataset.tpl;
               render(form);
@@ -611,26 +880,25 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
           }
           case 'tpl-freq': {
             const cell = w.timetable.template[v] || { catalogId: '', locked: false, groupId: '' };
-            const cur = cell.freq === 'biweekly_a' || cell.freq === 'biweekly_b' ? cell.freq : 'weekly';
-            const next = FREQ_CYCLE[(FREQ_CYCLE.indexOf(cur) + 1) % FREQ_CYCLE.length];
-            if (next === 'weekly') delete cell.freq;
-            else cell.freq = next;
-            w.timetable.template[v] = cell;
+            const changed = await openCellRecurrenceDialog(w, v, cell.catalogId ? entryOf(ctx.cat, w, cell.catalogId) : null, b.dataset.period || 'Période');
+            if (!changed) return;
             render(form);
             form.querySelector(`[data-op="tpl-freq"][data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
             return;
           }
           case 'tpl-suggest': {
-            const hasExisting = Object.values(w.timetable.template).some((t) => t?.catalogId);
-            if (hasExisting) {
-              const ok = await confirmDialog('Remplacer votre horaire-type actuel par un exemple adapté à votre profil ?', {
-                title: 'Remplir un exemple d’horaire', ok: 'Remplacer l’horaire-type',
-                details: '<p class="hint">Vos séances déjà placées dans le calendrier ne sont pas touchées.</p>',
-              });
-              if (!ok) return;
-            }
+            const countFilled = () => w.timetable.periods
+              .filter((p) => p.type === 'periode')
+              .reduce((acc, p) => acc + [1, 2, 3, 4, 5].filter((j) => {
+                const cell = w.timetable.template[`${j}-${p.id}`];
+                return cell?.catalogId || cell?.locked;
+              }).length, 0);
+            const beforeFilled = countFilled();
             w.timetable.template = suggestedTemplate(ctx.cat, w);
-            ctx.toast('Exemple d’horaire rempli — ajustez-le selon votre école.');
+            const added = countFilled() - beforeFilled;
+            ctx.toast(added > 0
+              ? `${added} case(s) vide(s) complétée(s) selon vos matières (cases déjà remplies et spécialistes conservés).`
+              : 'Toutes les cases de l’horaire sont déjà remplies.');
             break;
           }
           case 'tpl-copy-mon': {

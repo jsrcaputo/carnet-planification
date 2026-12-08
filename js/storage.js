@@ -1,4 +1,4 @@
-import { isValidISO, isValidTime, quebecSchoolYear, lessonCells, weekday } from './calendar.js';
+import { isValidISO, isValidTime, quebecSchoolYear, lessonCells, weekday, addYears } from './calendar.js';
 import { resolveCompetenceId } from './catalog.js';
 import { uid } from './util.js';
 
@@ -227,13 +227,20 @@ export function normalizeDoc(raw, cat) {
         ? Object.fromEntries(
             Object.entries(raw.timetable.template)
               .filter(([, v]) => isObj(v))
-              .map(([k, v]) => [k, {
-                catalogId: str(v.catalogId),
-                locked: !!v.locked,
-                groupId: str(v.groupId),
-                ...(v.freq === 'biweekly_a' || v.freq === 'biweekly_b' ? { freq: v.freq } : {}),
-                ...(str(v.note).trim() ? { note: str(v.note).trim() } : {}),
-              }]),
+              .map(([k, v]) => {
+                const freq = v.freq === 'biweekly' || v.freq === 'biweekly_a' || v.freq === 'biweekly_b' ? v.freq : '';
+                return [k, {
+                  catalogId: str(v.catalogId),
+                  locked: !!v.locked,
+                  groupId: str(v.groupId),
+                  ...(freq ? { freq } : {}),
+                  ...(freq === 'biweekly' && isValidISO(v.anchorDate) ? { anchorDate: v.anchorDate } : {}),
+                  ...(freq === 'biweekly' && (v.beforeAnchor === 'weekly' || v.beforeAnchor === 'none') ? { beforeAnchor: v.beforeAnchor } : {}),
+                  ...(isValidISO(v.fromDate) ? { fromDate: v.fromDate } : {}),
+                  ...(isValidISO(v.toDate) ? { toDate: v.toDate } : {}),
+                  ...(str(v.note).trim() ? { note: str(v.note).trim() } : {}),
+                }];
+              }),
           )
         : {},
     },
@@ -373,10 +380,18 @@ export function cloneForNewYear(doc, { keepAnnualTargets = false } = {}) {
     id: `annee_${uid('y').slice(2, 8)}`,
     libelle: nextLabel(doc.year.libelle, doc.year.debut),
   };
+  const tpl = structuredClone(doc.timetable?.template || {});
+  for (const cell of Object.values(tpl)) {
+    if (!cell) continue;
+    if (isValidISO(cell.anchorDate)) cell.anchorDate = addYears(cell.anchorDate, 1);
+    if (isValidISO(cell.fromDate)) cell.fromDate = addYears(cell.fromDate, 1);
+    if (isValidISO(cell.toDate)) cell.toDate = addYears(cell.toDate, 1);
+  }
   return {
     ...structuredClone(doc),
     preferences: { ...doc.preferences, lastExportAt: null },
     year,
+    timetable: { ...structuredClone(doc.timetable), template: tpl },
     routines: doc.routines.map((r) => ({ ...structuredClone(r), debut: year.debut })),
     calendarExceptions: [],
     annualTargets: keepAnnualTargets ? structuredClone(doc.annualTargets || []) : [],
