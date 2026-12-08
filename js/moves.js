@@ -562,11 +562,29 @@ export function stopRoutine(doc, routineId, fromDate) {
   return { ok: true, removed: before - doc.lessons.length };
 }
 
-export function ideaToLesson(doc, ideaId, date, slotId, groupId, { keepIdea = false } = {}) {
+export function ideaToLesson(doc, ideaId, date, slotId, groupId, { keepIdea = false, replace = false } = {}) {
   const idea = doc.ideas.find((i) => i.id === ideaId);
   if (!idea) return { ok: false, error: 'Idée introuvable.' };
+  const existing = lessonAt(doc, date, slotId);
+  let replaced = null;
+  let ignoreIds = new Set();
+  let inheritedCatalog = '';
+  let inheritedGroup = '';
+  if (existing) {
+    if (isBlankLesson(existing)) {
+      inheritedCatalog = existing.catalogId || '';
+      inheritedGroup = existing.groupId || '';
+      ignoreIds = new Set([existing.id]);
+    } else if (replace) {
+      if (existing.locked) return { ok: false, error: 'Cette séance est verrouillée.' };
+      ignoreIds = new Set([existing.id]);
+      replaced = existing;
+    } else {
+      return { ok: false, error: 'Cette période est déjà occupée.' };
+    }
+  }
   const tpl = templateCellForDate(doc, date, slotId);
-  const catalogId = idea.catalogId || (!tpl?.locked ? tpl?.catalogId : '') || '';
+  const catalogId = idea.catalogId || inheritedCatalog || (!tpl?.locked ? tpl?.catalogId : '') || '';
   const lesson = normalizeLesson({
     id: uid('s'),
     date,
@@ -574,13 +592,24 @@ export function ideaToLesson(doc, ideaId, date, slotId, groupId, { keepIdea = fa
     titre: idea.titre,
     catalogId,
     notes: idea.notes,
-    groupId: defaultGroupId(doc, groupId || tpl?.groupId),
+    groupId: defaultGroupId(doc, groupId || inheritedGroup || tpl?.groupId),
   });
-  const error = placementError(doc, lesson, date, slotId);
+  const error = placementError(doc, lesson, date, slotId, ignoreIds);
   if (error) return { ok: false, error };
+  if (ignoreIds.size) {
+    doc.lessons = doc.lessons.filter((x) => !ignoreIds.has(x.id));
+  }
+  if (replaced && (replaced.titre.trim() || replaced.notes.trim() || replaced.materiel.length || replaced.notionIds.length)) {
+    doc.ideas.push({
+      id: uid('idee'),
+      titre: replaced.titre.trim(),
+      catalogId: replaced.catalogId || '',
+      notes: replaced.notes || '',
+    });
+  }
   doc.lessons.push(lesson);
   if (!keepIdea) doc.ideas = doc.ideas.filter((i) => i.id !== ideaId);
-  return { ok: true, lesson };
+  return { ok: true, lesson, replaced };
 }
 
 export function newLesson(doc, date, slotId, fields = {}) {

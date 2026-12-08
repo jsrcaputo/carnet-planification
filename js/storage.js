@@ -1,4 +1,4 @@
-import { isValidISO, isValidTime, addYears, lessonCells, weekday } from './calendar.js';
+import { isValidISO, isValidTime, quebecSchoolYear, lessonCells, weekday } from './calendar.js';
 import { resolveCompetenceId } from './catalog.js';
 import { uid } from './util.js';
 
@@ -71,17 +71,7 @@ export function defaultPeriods() {
 export function defaultYear(today) {
   const [y, m] = today.split('-').map(Number);
   const start = m >= 7 ? y : y - 1;
-  return {
-    id: `annee_${start}`,
-    libelle: `${start}-${start + 1}`,
-    debut: `${start}-08-27`,
-    fin: `${start + 1}-06-22`,
-    terms: [
-      { id: 'e1', debut: `${start}-08-27`, fin: `${start}-11-06` },
-      { id: 'e2', debut: `${start}-11-09`, fin: `${start + 1}-02-19` },
-      { id: 'e3', debut: `${start + 1}-02-22`, fin: `${start + 1}-06-22` },
-    ],
-  };
+  return quebecSchoolYear(start);
 }
 
 export function defaultDoc(cat, today, roleId = 'titulaire') {
@@ -375,12 +365,13 @@ export function validatePeriods(periods) {
 
 /** New school year: keeps structure and preferences; optionally preserves annual planner targets & themes. */
 export function cloneForNewYear(doc, { keepAnnualTargets = false } = {}) {
+  const m = /^(\d{4})\s*-\s*(\d{4})$/.exec(doc.year.libelle || '');
+  const nextStart = m ? +m[1] + 1 : Number(String(doc.year.debut).slice(0, 4)) + 1;
+  const computed = quebecSchoolYear(nextStart);
   const year = {
+    ...computed,
     id: `annee_${uid('y').slice(2, 8)}`,
     libelle: nextLabel(doc.year.libelle, doc.year.debut),
-    debut: addYears(doc.year.debut, 1),
-    fin: addYears(doc.year.fin, 1),
-    terms: doc.year.terms.map((t) => ({ id: t.id, debut: addYears(t.debut, 1), fin: addYears(t.fin, 1) })),
   };
   return {
     ...structuredClone(doc),

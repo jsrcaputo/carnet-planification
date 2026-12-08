@@ -73,22 +73,22 @@ function spawnVapor(fxLayer, miniRect, slot, state) {
   const vapor = document.createElement('span');
   vapor.className = 'mw-vapor';
   vapor.style.left = `${cx}px`;
-  vapor.style.top = `${top - 3}px`;
-  vapor.style.width = `${Math.max(22, r.width * 1.15)}px`;
-  vapor.style.height = `${r.height + 8}px`;
+  vapor.style.top = `${top - 5}px`;
+  vapor.style.width = `${Math.max(30, r.width * 1.35)}px`;
+  vapor.style.height = `${r.height + 14}px`;
   vapor.style.setProperty('--vc', colorVar);
   vapor.addEventListener('animationend', () => vapor.remove(), { once: true });
-  setTimeout(() => vapor.remove(), 1400);
+  setTimeout(() => vapor.remove(), 1450);
   fxLayer.append(vapor);
 
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 7; i++) {
     const spark = document.createElement('span');
     spark.className = 'mw-spark';
-    const size = (2 + Math.random() * 1.3).toFixed(1);
-    const px = r.left - miniRect.left + r.width * (0.18 + i * 0.21);
-    const py = top + r.height * (0.25 + Math.random() * 0.45);
-    const dx = ((Math.random() - 0.5) * 10).toFixed(1);
-    const dy = (-13 - Math.random() * 11).toFixed(1);
+    const size = (2.5 + Math.random() * 1.7).toFixed(1);
+    const px = r.left - miniRect.left + r.width * (0.1 + i * 0.13);
+    const py = top + r.height * (0.18 + Math.random() * 0.55);
+    const dx = ((Math.random() - 0.5) * 28).toFixed(1);
+    const dy = (-18 - Math.random() * 14).toFixed(1);
     spark.style.width = `${size}px`;
     spark.style.height = `${size}px`;
     spark.style.left = `${px}px`;
@@ -96,21 +96,20 @@ function spawnVapor(fxLayer, miniRect, slot, state) {
     spark.style.setProperty('--vc', colorVar);
     spark.style.setProperty('--dx', `${dx}px`);
     spark.style.setProperty('--dy', `${dy}px`);
-    spark.style.setProperty('--dur', `${940 + Math.round(Math.random() * 300)}ms`);
-    spark.style.setProperty('--delay', `${i * 70}ms`);
+    spark.style.setProperty('--dur', `${980 + Math.round(Math.random() * 340)}ms`);
+    spark.style.setProperty('--delay', `${i * 55}ms`);
     spark.addEventListener('animationend', () => spark.remove(), { once: true });
-    setTimeout(() => spark.remove(), 1500);
+    setTimeout(() => spark.remove(), 1600);
     fxLayer.append(spark);
   }
 }
 
 function startMiniWeekAmbient() {
   if (ambientTimer) return;
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) return;
+  const isReduce = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   const tick = () => {
-    ambientTimer = setTimeout(tick, 3400 + Math.round(Math.random() * 700));
+    ambientTimer = setTimeout(tick, 2200 + Math.round(Math.random() * 600));
     if (!isLandingOpen() || document.hidden) return;
     const mini = document.querySelector('.mini-week');
     const fx = mini?.querySelector('.mw-fx');
@@ -130,8 +129,10 @@ function startMiniWeekAmbient() {
 
     a.classList.add('is-morph-out');
     b.classList.add('is-morph-out');
-    spawnVapor(fx, miniRect, a, stateA);
-    if (stateB) spawnVapor(fx, miniRect, b, stateB);
+    if (!isReduce()) {
+      spawnVapor(fx, miniRect, a, stateA);
+      if (stateB) spawnVapor(fx, miniRect, b, stateB);
+    }
 
     setTimeout(() => {
       applySlotState(a, stateB);
@@ -147,7 +148,7 @@ function startMiniWeekAmbient() {
     }, 460);
   };
 
-  ambientTimer = setTimeout(tick, 2200);
+  ambientTimer = setTimeout(tick, 850);
 }
 
 export function enterApp({ immediate = false } = {}) {

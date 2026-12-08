@@ -388,8 +388,10 @@ async function boot() {
     document.body.classList.toggle('panel-open', panelOpen);
     const btnPanel = $('#btnPanel');
     btnPanel.setAttribute('aria-expanded', String(panelOpen));
+    btnPanel.classList.toggle('is-active', panelOpen);
+    btnPanel.title = panelOpen ? 'Masquer le panneau Outils' : 'Afficher le panneau Outils';
     const pending = !panelOpen ? pendingPrepCount(d, mondayOf(ui.date), ui.groupId) : 0;
-    btnPanel.innerHTML = `${icon('panel', 'ico')}${pending > 0 ? `<span class="panel-badge num" aria-label="${pending} élément(s) à préparer">${pending > 99 ? '99+' : pending}</span>` : ''}`;
+    btnPanel.innerHTML = `${icon(panelOpen ? 'panelClose' : 'panel', 'ico ico-sm')}<span class="panel-btn-label">Outils</span>${pending > 0 ? `<span class="panel-badge num" aria-label="${pending} élément(s) à préparer">${pending > 99 ? '99+' : pending}</span>` : ''}`;
     $('#sideBackdrop').hidden = !(panelOpen && isNarrow());
 
     // Adaptive single-group vs multi-group switcher
@@ -532,7 +534,7 @@ async function boot() {
           </div>
           <div class="onboard-steps">
             <button type="button" class="onboard-step ${hasProfil ? 'is-done' : ''}" data-ob="profil"><span class="step-num">1</span>Profil et niveau</button>
-            <button type="button" class="onboard-step ${hasConges ? 'is-done' : ''}" data-ob="conges"><span class="step-num">2</span>Année et congés</button>
+            <button type="button" class="onboard-step ${hasConges ? 'is-done' : ''}" data-ob="calendrier"><span class="step-num">2</span>Année et congés</button>
             <button type="button" class="onboard-step ${hasTpl ? 'is-done' : ''}" data-ob="horaire"><span class="step-num">3</span>Horaire-type</button>
             <button type="button" class="onboard-step ${hasLessons ? 'is-done' : ''}" data-ob-fill ${hasTpl ? '' : 'disabled title="Configurez d’abord votre horaire-type"'}><span class="step-num">4</span>Remplir ma 1re semaine</button>
           </div>
@@ -611,7 +613,7 @@ async function boot() {
         if (enterLbl) enterLbl.textContent = 'Continuer la démo';
         if (altBtn) {
           altBtn.hidden = false;
-          altBtn.textContent = 'Revenir à ma planification';
+          altBtn.textContent = 'Revenir à l’écran d’accueil';
         }
       } else if (authed) {
         const email = cloudClient.getUser()?.email || '';
@@ -636,9 +638,9 @@ async function boot() {
         if (statusEl) statusEl.innerHTML = '<span class="landing-status-dot is-muted"></span><span>Sur cet appareil</span>';
         if (titleEl) titleEl.textContent = 'Ma planification';
         if (descEl) {
-          descEl.textContent = hasData
-            ? `Votre planification vous attend sur cet appareil (${d.lessons.length} séance(s)).`
-            : 'Configurez votre horaire et votre année scolaire directement sur cet appareil.';
+          descEl.textContent = d.lessons.length > 0
+            ? `Votre planification (${d.lessons.length} séance(s)) vous attend sur cet appareil.`
+            : 'Envie de travailler simplement sur cet appareil ? Configurez votre horaire et votre année scolaire ici.';
         }
         if (enterLbl) enterLbl.textContent = hasData ? 'Ouvrir ma planification' : 'Configurer mon année';
         if (altBtn) altBtn.hidden = true;
@@ -648,30 +650,25 @@ async function boot() {
     }
 
     if (leadEl) leadEl.textContent = 'Horaire, notions du programme et suivi annuel réunis au même endroit. Prenez le contrôle de votre planif.';
-    cardCloud?.classList.toggle('is-featured', !hasData);
-    cardLocal?.classList.toggle('is-featured', hasData);
-    $('#btnLandingCloud')?.classList.toggle('landing-button-primary', !hasData);
-    $('#btnEnter')?.classList.toggle('landing-button-primary', hasData);
+    cardCloud?.classList.add('is-featured');
+    cardLocal?.classList.remove('is-featured');
+    $('#btnLandingCloud')?.classList.add('landing-button-primary');
+    $('#btnEnter')?.classList.remove('landing-button-primary');
 
     const cloudBadge = $('#landingCloudBadge');
     const cloudDesc = $('#landingCloudDesc');
-    if (cloudBadge) cloudBadge.textContent = hasData ? 'Optionnel' : 'Synchronisé';
+    if (cloudBadge) cloudBadge.textContent = 'Synchronisé';
     if (cloudDesc) {
-      cloudDesc.textContent = hasData
-        ? 'Envie d’accéder à votre planification à l’école et à la maison ? Connectez-vous pour synchroniser vos données sur tous vos appareils.'
-        : 'Retrouvez votre planification à l’école comme à la maison. Tout s’enregistre automatiquement, avec votre compte Google personnel ou votre courriel.';
+      cloudDesc.textContent = 'Envie d’accéder à votre planification où que vous soyez ? Connectez-vous pour synchroniser vos données sur tous vos appareils.';
     }
 
     const localDesc = $('#landingLocalDesc');
     const enterLbl = $('#btnEnterLabel');
     if (localDesc) {
-      if (hasData) {
-        const expTail = d.preferences.lastExportAt
-          ? ` Dernière copie enregistrée le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}.`
-          : ' Vous pourrez enregistrer une copie en fichier à tout moment.';
-        localDesc.textContent = `Votre planification vous attend sur cet appareil (${d.lessons.length} séance(s)).${expTail}`;
+      if (d.preferences.lastExportAt) {
+        localDesc.textContent = `Envie de travailler simplement sur cet appareil, même sans Internet ? Vos données restent ici (dernière copie enregistrée le ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short' })}).`;
       } else {
-        localDesc.textContent = 'Utilisez l’outil tout de suite, même sans Internet. Votre planification reste sur cet appareil et vous pourrez en enregistrer une copie en fichier dans l’application.';
+        localDesc.textContent = 'Envie de travailler simplement sur cet appareil, même sans Internet ? Vos données restent ici et vous pourrez enregistrer une copie en fichier à tout moment.';
       }
     }
     if (enterLbl) enterLbl.textContent = hasData ? 'Ouvrir ma planification' : 'Commencer sans compte';
@@ -963,7 +960,7 @@ async function boot() {
     return openAuthDialog(cloudCtx, { initialMode: 'signup' });
   });
   $('#btnLandingSingleAlt')?.addEventListener('click', () => {
-    if (store.isDemo()) { exitDemo(); toast('Retour à votre planification.'); return; }
+    if (store.isDemo()) { exitDemo(); toast('Mode démonstration fermé.'); return; }
     if (cloudSync.getState().state === 'expired') return openAuthDialog(cloudCtx, { initialMode: 'login' });
     return openCloudAction();
   });
