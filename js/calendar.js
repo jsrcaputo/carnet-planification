@@ -123,6 +123,39 @@ export function holidayRanges(debut, fin) {
   return { fetes, relache };
 }
 
+/** Realistic Quebec primary school year defaults (~180 school days, Mon–Fri bounds, contiguous terms). */
+export function quebecSchoolYear(startYear) {
+  const y = Number(startYear) || 2026;
+  const endY = y + 1;
+  // Last Thursday of August (typically Aug 25–31, always before Labor Day)
+  let debut = `${y}-08-31`;
+  while (weekday(debut) !== 4) debut = addDays(debut, -1);
+  // Last school weekday on or before June 23 (never Fête nationale / weekend)
+  let fin = `${endY}-06-23`;
+  while (weekday(fin) > 5) fin = addDays(fin, -1);
+  // Term 1 ends on the Friday nearest Nov 6 (always Fri Nov 3–9)
+  const nov6 = `${y}-11-06`;
+  const offsetFri = ((5 - weekday(nov6)) % 7 + 7) % 7;
+  const e1Fin = offsetFri <= 3 ? addDays(nov6, offsetFri) : addDays(nov6, offsetFri - 7);
+  const e2Debut = addDays(e1Fin, 3);
+  // Term 2 runs right up to March break; Term 3 opens on March break Monday (zero orphan days)
+  const mar1 = `${endY}-03-01`;
+  const wMar = weekday(mar1);
+  const relacheStart = wMar === 1 ? mar1 : addDays(mar1, 8 - wMar);
+  const e2Fin = addDays(relacheStart, -3);
+  return {
+    id: `annee_${y}`,
+    libelle: `${y}-${endY}`,
+    debut,
+    fin,
+    terms: [
+      { id: 'e1', debut, fin: e1Fin },
+      { id: 'e2', debut: e2Debut, fin: e2Fin },
+      { id: 'e3', debut: relacheStart, fin },
+    ],
+  };
+}
+
 const fmtCache = new Map();
 export function formatDate(iso, options = { weekday: 'long', day: 'numeric', month: 'long' }) {
   if (!isValidISO(iso)) return '';

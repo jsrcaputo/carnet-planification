@@ -5,7 +5,7 @@ import {
   buildCatalog, competencesFor, trackedSubjects, profileSubjectIds, selectableEntries,
   entryOf, isPrescolaire, isBulletinEvaluable, bulletinCompetenceId,
 } from '../js/catalog.js';
-import { defaultDoc, normalizeDoc, cloneForNewYear, normalizeLesson, saveDoc, EVAL_TAG } from '../js/storage.js';
+import { defaultDoc, defaultYear, validateYear, normalizeDoc, cloneForNewYear, normalizeLesson, saveDoc, EVAL_TAG } from '../js/storage.js';
 import {
   shiftFrom, shiftDay, moveLesson, swapLessons, duplicateWeek, applyTemplate, createRoutine, updateRoutineSeries,
   setSpan, ideaToLesson, isBlankLesson, clearBlankLessons, createFollowUpLesson, lessonToIdea, markDayDone,
@@ -17,7 +17,7 @@ import {
 } from '../js/coverage.js';
 import {
   termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, holidayRanges,
-  schoolDayCount, isSchoolDay, weekParity, templateCellForDate, cellBlocked,
+  schoolDayCount, isSchoolDay, weekParity, templateCellForDate, cellBlocked, weekday, quebecSchoolYear,
 } from '../js/calendar.js';
 import { projectSubstitution, substitutionHtml, substitutionText, multiSubstitutionHtml } from '../js/print.js';
 import { createStore } from '../js/store.js';
@@ -629,6 +629,7 @@ test('taught subjects override, custom specialists, and biweekly template schedu
   doc.year.debut = '2026-08-31'; // Monday (Week A)
   doc.year.fin = '2027-06-22';
   doc.year.terms[0].debut = '2026-08-31';
+  doc.year.terms[2].fin = '2027-06-22';
 
   // Default fallback when profile.subjectIds is empty
   assert.ok(profileSubjectIds(cat, doc).includes('francais'));
@@ -695,4 +696,48 @@ test('taught subjects override, custom specialists, and biweekly template schedu
   assert.equal(subA.fixes.length, 1);
   assert.equal(subA.fixes[0].matiere, 'Éducation physique');
   assert.equal(subB.fixes.length, 0);
+});
+
+test('quebecSchoolYear & defaultYear avoid weekends/orphan days and ideaToLesson handles blanks and replace', () => {
+  for (const y of [2025, 2026, 2027, 2028, 2029, 2030]) {
+    const yr = quebecSchoolYear(y);
+    assert.deepEqual(validateYear(yr), [], `${y}`);
+    assert.equal(weekday(yr.debut), 4, `${y} starts Thursday`);
+    assert.ok(weekday(yr.fin) <= 5 && yr.fin <= `${y + 1}-06-23`, `${y} ends Mon-Fri <= June 23`);
+    assert.equal(weekday(yr.terms[0].fin), 5);
+    assert.equal(addDays(yr.terms[0].fin, 3), yr.terms[1].debut);
+    assert.equal(weekday(yr.terms[1].fin), 5);
+    assert.equal(addDays(yr.terms[1].fin, 3), yr.terms[2].debut);
+  }
+  assert.equal(defaultYear('2028-09-01').debut, '2028-08-31'); // Aug 27 2028 is Sunday; must pick Thu Aug 31
+
+  const doc = baseDoc();
+  doc.ideas = [
+    { id: 'id1', titre: 'Atelier poésie', catalogId: '', notes: 'Rimes' },
+    { id: 'id2', titre: 'Jeu de fractions', catalogId: 'mathematique', notes: '' },
+  ];
+  doc.lessons = [
+    L(MON, 'p1', { id: 'blank1', catalogId: 'francais' }),
+    L(MON, 'p2', { id: 'real1', catalogId: 'francais', titre: 'Dictée du jour', notes: 'Mots 1 à 10' }),
+    L(MON, 'p3', { id: 'lock1', catalogId: 'science', titre: 'Verrouillée', locked: true }),
+  ];
+
+  // Absorbs blank placeholder automatically (inheriting blank's subject)
+  const rBlank = ideaToLesson(doc, 'id1', MON, 'p1', 'g1');
+  assert.ok(rBlank.ok, rBlank.error);
+  assert.equal(rBlank.lesson.catalogId, 'francais');
+  assert.equal(rBlank.lesson.titre, 'Atelier poésie');
+  assert.equal(doc.lessons.some((x) => x.id === 'blank1'), false);
+
+  // Refuses real lesson without replace flag; replaces & preserves replaced lesson in ideas when replace: true
+  const rBusy = ideaToLesson(doc, 'id2', MON, 'p2', 'g1');
+  assert.equal(rBusy.ok, false);
+  const rRep = ideaToLesson(doc, 'id2', MON, 'p2', 'g1', { replace: true });
+  assert.ok(rRep.ok, rRep.error);
+  assert.equal(lessonAt(doc, MON, 'p2')?.titre, 'Jeu de fractions');
+  assert.ok(doc.ideas.some((i) => i.titre === 'Dictée du jour'));
+
+  // Refuses replacing locked lesson even with replace: true
+  doc.ideas.push({ id: 'id3', titre: 'Autre', catalogId: 'francais', notes: '' });
+  assert.equal(ideaToLesson(doc, 'id3', MON, 'p3', 'g1', { replace: true }).ok, false);
 });

@@ -101,28 +101,29 @@ export function openCloudSetupDialog() {
 
 export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
   const { client } = cloudCtx;
-  let mode = ['login', 'signup', 'forgot'].includes(initialMode) ? initialMode : 'login';
+  let method = (initialMode === 'signup' || initialMode === 'forgot') ? 'email' : 'google';
+  let emailMode = ['login', 'signup', 'forgot'].includes(initialMode) ? initialMode : 'login';
   let busy = false;
   let pendingConfirmEmail = '';
   let gisSignedIn = false;
+  let gisMountStarted = false;
 
   const result = await formDialog({
     title: 'Synchroniser ma planification',
     className: 'auth-dialog',
-    body: `<div data-auth-oauth>
-        <p class="auth-oauth-lead">Connexion rapide avec Google — connecte ou crée automatiquement votre compte.</p>
+    body: `<div class="auth-tabs seg-control" role="tablist" aria-label="Méthode de connexion">
+        <button type="button" role="tab" data-auth-method="google" aria-selected="${method === 'google'}">Compte Google</button>
+        <button type="button" role="tab" data-auth-method="email" aria-selected="${method === 'email'}">Courriel</button>
+      </div>
+
+      <div data-auth-oauth class="auth-oauth-panel">
+        <p class="auth-oauth-lead">Connexion en un clic avec votre compte Google personnel — votre compte est créé automatiquement la 1re fois.</p>
         <div class="auth-gis-slot" data-google-gis-slot hidden></div>
         <button type="button" class="btn auth-google-btn" data-google-login>
           ${GOOGLE_G_SVG}
           <span>Continuer avec Google</span>
         </button>
         <p class="auth-warn-box">${icon('alert', 'ico ico-sm')}<span><strong>Utilisez votre compte Google personnel</strong> (ex. <code>@gmail.com</code>). Les comptes scolaires <code>.ggl</code> bloquent souvent les applications externes.</span></p>
-        <div class="auth-sep" role="presentation"><span>ou par courriel et mot de passe</span></div>
-      </div>
-
-      <div class="auth-tabs seg-control" role="tablist" aria-label="Mode par courriel">
-        <button type="button" role="tab" data-auth-tab="login" aria-selected="true">Connexion</button>
-        <button type="button" role="tab" data-auth-tab="signup" aria-selected="false">Créer un compte</button>
       </div>
 
       <div data-auth-confirm class="auth-confirm-box" hidden></div>
@@ -147,6 +148,10 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
 
         <div class="auth-inline-row" data-login-extras>
           <button type="button" class="link-btn" data-forgot>Mot de passe oublié ?</button>
+          <button type="button" class="link-btn" data-to-signup>Pas de compte ? Créer un compte</button>
+        </div>
+        <div class="auth-inline-row" data-signup-extras hidden>
+          <button type="button" class="link-btn" data-to-login>Déjà un compte ? Se connecter</button>
         </div>
         <div class="auth-inline-row" data-forgot-back hidden>
           <button type="button" class="link-btn" data-back-login>← Retour à la connexion</button>
@@ -155,13 +160,13 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
 
       <p class="auth-privacy">${icon('shield', 'ico ico-sm')}<span>Hébergé au Canada · Aucune donnée d’élève · Suppression du compte possible en tout temps · <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></span></p>`,
     actions: [
-      { label: 'Annuler', value: 'cancel' },
+      { label: 'Fermer', value: 'cancel' },
       { label: 'Se connecter', value: 'submit', primary: true },
     ],
     onMount(form, dlg, showError) {
       const submitBtn = dlg.querySelector('button[data-action="submit"]');
       const cancelBtn = dlg.querySelector('button[data-action="cancel"]');
-      const tabs = [...dlg.querySelectorAll('[data-auth-tab]')];
+      const tabs = [...dlg.querySelectorAll('[data-auth-method]')];
       const oauthBox = dlg.querySelector('[data-auth-oauth]');
       const fieldsBox = dlg.querySelector('[data-auth-fields]');
       const confirmBox = dlg.querySelector('[data-auth-confirm]');
@@ -172,6 +177,7 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
       const pw2Wrap = dlg.querySelector('[data-pw2-wrap]');
       const pw2Input = form.elements.password2;
       const loginExtras = dlg.querySelector('[data-login-extras]');
+      const signupExtras = dlg.querySelector('[data-signup-extras]');
       const forgotBack = dlg.querySelector('[data-forgot-back]');
       const schoolWarn = dlg.querySelector('[data-school-warn]');
       const googleBtn = dlg.querySelector('[data-google-login]');
@@ -179,83 +185,9 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
       const googleClientId = client.getGoogleClientId?.() || '';
       let activeRawNonce = '';
 
-      const syncModeUi = () => {
-        showError('');
-        const isConfirmDone = Boolean(pendingConfirmEmail);
-        tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.authTab === mode)));
-        dlg.querySelector('.auth-tabs').hidden = mode === 'forgot' || isConfirmDone;
-        oauthBox.hidden = mode === 'forgot' || isConfirmDone;
-        fieldsBox.hidden = isConfirmDone;
-        confirmBox.hidden = !isConfirmDone;
-        if (isConfirmDone) {
-          confirmBox.innerHTML = `<p><strong>Vérifiez votre boîte de réception</strong></p>
-            <p>Un courriel de confirmation vient d’être envoyé à <strong>${esc(pendingConfirmEmail)}</strong>. Cliquez sur le lien reçu pour activer votre compte, puis revenez vous connecter.</p>`;
-          submitBtn.hidden = true;
-          cancelBtn.textContent = 'Fermer';
-          return;
-        }
-        submitBtn.hidden = false;
-        cancelBtn.textContent = 'Annuler';
-        forgotIntro.hidden = mode !== 'forgot';
-        pwWrap.hidden = mode === 'forgot';
-        pwInput.disabled = mode === 'forgot';
-        pwInput.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
-        pw2Wrap.hidden = mode !== 'signup';
-        pw2Input.disabled = mode !== 'signup';
-        loginExtras.hidden = mode !== 'login';
-        forgotBack.hidden = mode !== 'forgot';
-        submitBtn.textContent = mode === 'signup'
-          ? 'Créer mon compte'
-          : mode === 'forgot'
-            ? 'Envoyer le lien'
-            : 'Se connecter';
-      };
-
-      const setBusy = (on) => {
-        busy = on;
-        submitBtn.disabled = on;
-        googleBtn.disabled = on;
-      };
-
-      emailInput.addEventListener('input', () => {
-        schoolWarn.hidden = !isSchoolEmail(emailInput.value);
-      });
-
-      tabs.forEach((b) => b.addEventListener('click', () => {
-        if (busy) return;
-        mode = b.dataset.authTab;
-        syncModeUi();
-        emailInput.focus();
-      }));
-
-      dlg.querySelector('[data-forgot]').addEventListener('click', () => {
-        if (busy) return;
-        mode = 'forgot';
-        syncModeUi();
-        emailInput.focus();
-      });
-
-      dlg.querySelector('[data-back-login]').addEventListener('click', () => {
-        if (busy) return;
-        mode = 'login';
-        syncModeUi();
-        emailInput.focus();
-      });
-
-      googleBtn.addEventListener('click', async () => {
-        if (busy) return;
-        showError('');
-        setBusy(true);
-        try {
-          await client.startGoogleOAuth();
-        } catch (err) {
-          setBusy(false);
-          showError(err?.message || 'Impossible d’ouvrir la connexion Google.');
-        }
-      });
-
       const mountGoogleGis = async () => {
-        if (!googleClientId || !gisSlot || !dlg.isConnected) return;
+        if (gisMountStarted || !googleClientId || !gisSlot || !dlg.isConnected) return;
+        gisMountStarted = true;
         try {
           const [google] = await Promise.all([
             loadGoogleGsiScript(),
@@ -306,25 +238,124 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
           };
           await renderGisButton();
         } catch {
-          // Hors-ligne ou script bloqué : le bouton de repli reste visible.
+          gisMountStarted = false;
           if (gisSlot) gisSlot.hidden = true;
           googleBtn.hidden = false;
         }
       };
-      mountGoogleGis();
+
+      const syncModeUi = () => {
+        showError('');
+        const isConfirmDone = Boolean(pendingConfirmEmail);
+        tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.authMethod === method)));
+        dlg.querySelector('.auth-tabs').hidden = isConfirmDone || (method === 'email' && emailMode === 'forgot');
+        confirmBox.hidden = !isConfirmDone;
+        if (isConfirmDone) {
+          oauthBox.hidden = true;
+          fieldsBox.hidden = true;
+          submitBtn.hidden = true;
+          cancelBtn.textContent = 'Fermer';
+          confirmBox.innerHTML = `<p><strong>Vérifiez votre boîte de réception</strong></p>
+            <p>Un courriel de confirmation vient d’être envoyé à <strong>${esc(pendingConfirmEmail)}</strong>. Cliquez sur le lien reçu pour activer votre compte, puis revenez vous connecter.</p>`;
+          return;
+        }
+
+        const isGoogle = method === 'google';
+        oauthBox.hidden = !isGoogle;
+        fieldsBox.hidden = isGoogle;
+        submitBtn.hidden = isGoogle;
+        cancelBtn.textContent = isGoogle ? 'Fermer' : 'Annuler';
+        if (isGoogle) {
+          mountGoogleGis();
+          return;
+        }
+
+        forgotIntro.hidden = emailMode !== 'forgot';
+        pwWrap.hidden = emailMode === 'forgot';
+        pwInput.disabled = emailMode === 'forgot';
+        pwInput.autocomplete = emailMode === 'signup' ? 'new-password' : 'current-password';
+        pw2Wrap.hidden = emailMode !== 'signup';
+        pw2Input.disabled = emailMode !== 'signup';
+        loginExtras.hidden = emailMode !== 'login';
+        if (signupExtras) signupExtras.hidden = emailMode !== 'signup';
+        forgotBack.hidden = emailMode !== 'forgot';
+        submitBtn.textContent = emailMode === 'signup'
+          ? 'Créer mon compte'
+          : emailMode === 'forgot'
+            ? 'Envoyer le lien'
+            : 'Se connecter';
+      };
+
+      const setBusy = (on) => {
+        busy = on;
+        submitBtn.disabled = on;
+        googleBtn.disabled = on;
+      };
+
+      emailInput.addEventListener('input', () => {
+        schoolWarn.hidden = !isSchoolEmail(emailInput.value);
+      });
+
+      tabs.forEach((b) => b.addEventListener('click', () => {
+        if (busy) return;
+        method = b.dataset.authMethod;
+        if (method === 'email' && emailMode === 'forgot') emailMode = 'login';
+        syncModeUi();
+        if (method === 'email') emailInput.focus();
+      }));
+
+      dlg.querySelector('[data-to-signup]')?.addEventListener('click', () => {
+        if (busy) return;
+        emailMode = 'signup';
+        syncModeUi();
+        emailInput.focus();
+      });
+
+      dlg.querySelector('[data-to-login]')?.addEventListener('click', () => {
+        if (busy) return;
+        emailMode = 'login';
+        syncModeUi();
+        emailInput.focus();
+      });
+
+      dlg.querySelector('[data-forgot]').addEventListener('click', () => {
+        if (busy) return;
+        emailMode = 'forgot';
+        syncModeUi();
+        emailInput.focus();
+      });
+
+      dlg.querySelector('[data-back-login]').addEventListener('click', () => {
+        if (busy) return;
+        emailMode = 'login';
+        syncModeUi();
+        emailInput.focus();
+      });
+
+      googleBtn.addEventListener('click', async () => {
+        if (busy) return;
+        showError('');
+        setBusy(true);
+        try {
+          await client.startGoogleOAuth();
+        } catch (err) {
+          setBusy(false);
+          showError(err?.message || 'Impossible d’ouvrir la connexion Google.');
+        }
+      });
 
       dlg._authUi = { syncModeUi, setBusy };
       syncModeUi();
     },
     async onSubmit(action, form, dlg) {
-      if (action !== 'submit') return true;
+      if (action !== 'submit' || method === 'google') return true;
       if (busy) return false;
       const email = form.elements.email.value.trim();
       const pw = form.elements.password.value;
       const pw2 = form.elements.password2.value;
       if (!email || !email.includes('@')) return 'Entrez une adresse courriel valide.';
 
-      if (mode === 'forgot') {
+      if (emailMode === 'forgot') {
         dlg._authUi.setBusy(true);
         try {
           await client.resetPassword(email);
@@ -338,11 +369,11 @@ export async function openAuthDialog(cloudCtx, { initialMode = 'login' } = {}) {
       }
 
       if (!pw || pw.length < 8) return 'Le mot de passe doit contenir au moins 8 caractères.';
-      if (mode === 'signup' && pw !== pw2) return 'Les deux mots de passe ne correspondent pas.';
+      if (emailMode === 'signup' && pw !== pw2) return 'Les deux mots de passe ne correspondent pas.';
 
       dlg._authUi.setBusy(true);
       try {
-        if (mode === 'signup') {
+        if (emailMode === 'signup') {
           const res = await client.signUp(email, pw);
           if (!res.ok) return res.error || 'Création du compte impossible.';
           if (res.needsConfirmation) {

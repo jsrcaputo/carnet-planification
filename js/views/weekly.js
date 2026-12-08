@@ -2,9 +2,9 @@ import { esc } from '../util.js';
 import { entryOf } from '../catalog.js';
 import {
   mondayOf, weekDates, formatDate, isSchoolDay, exceptionOn, inYear, templateCellForDate,
-  hasBiweeklyTemplate, weekParity, lessonIndex, cellBlocked, todayISO, lessonCells, lessonsOn,
+  hasBiweeklyTemplate, weekParity, lessonIndex, lessonAt, cellBlocked, todayISO, lessonCells, lessonsOn,
 } from '../calendar.js';
-import { moveLesson, ideaToLesson, newLesson, isBlankLesson, markDayDone } from '../moves.js';
+import { moveLesson, ideaToLesson, newLesson, isBlankLesson, markDayDone, shiftFrom } from '../moves.js';
 import { cardHtml, lessonTitle } from '../ui/render.js';
 import { lessonMenu, toggleDone, followUpLesson, duplicateWeekDialog, applyTemplateDialog, dayExceptionDialog, moveDialog } from '../ui/actions.js';
 import { openLessonDialog } from '../ui/lesson-dialog.js';
@@ -325,7 +325,7 @@ export function bindGrid(ctx, el) {
     const cell = e.target.closest('.cell');
     if (cell && !cell.contains(e.relatedTarget)) cell.classList.remove('drop-over', 'drop-swap');
   };
-  el.ondrop = (e) => {
+  el.ondrop = async (e) => {
     const cell = e.target.closest('.cell[data-date]');
     if (!cell) return;
     e.preventDefault();
@@ -342,8 +342,45 @@ export function bindGrid(ctx, el) {
       if (!r.ok) ctx.toast(r.error || 'Déplacement impossible.', { kind: 'error' });
       else ctx.toast(copy ? 'Séance copiée.' : r.swapped ? 'Séances échangées.' : 'Séance déplacée.', { undo: true });
     } else if (data.startsWith('idea:')) {
+      const ideaId = data.slice(5);
       const keepIdea = e.ctrlKey || e.altKey;
-      ctx.run((d) => ideaToLesson(d, data.slice(5), date, slot, ctx.ui.groupId, { keepIdea }), { undoLabel: 'idée planifiée', success: keepIdea ? 'Idée copiée dans la grille.' : 'Idée ajoutée à la grille.', undoToast: true });
+      const doc = ctx.doc();
+      const existing = lessonAt(doc, date, slot);
+      if (!existing || isBlankLesson(existing)) {
+        const r = ctx.run((d) => ideaToLesson(d, ideaId, date, slot, ctx.ui.groupId, { keepIdea }), { undoLabel: 'idée planifiée', silent: true });
+        if (!r.ok) ctx.toast(r.error || 'Placement impossible.', { kind: 'error' });
+        else ctx.toast(keepIdea ? 'Idée copiée dans la grille.' : 'Idée ajoutée à la grille.', { undo: true });
+        return;
+      }
+      if (existing.locked) {
+        ctx.toast('Cette séance est verrouillée : déverrouillez-la avant de la remplacer.', { kind: 'error' });
+        return;
+      }
+      const existingTitle = lessonTitle(ctx.cat, doc, existing);
+      const res = await formDialog({
+        title: 'Période déjà occupée',
+        body: `<p style="margin:0">La période contient déjà « <strong>${esc(existingTitle)}</strong> ». Que voulez-vous faire ?</p>
+          <p class="hint" style="margin:0"><strong>Décaler</strong> pousse cette séance et les suivantes d’un cran. <strong>Remplacer</strong> place l’idée ici et renvoie l’ancienne séance dans le bac à idées.</p>`,
+        actions: [
+          { label: 'Annuler', value: 'cancel' },
+          { label: 'Décaler les séances', value: 'shift', icon: icon('forward', 'ico ico-sm') },
+          { label: 'Remplacer', value: 'replace', primary: true, icon: icon('check', 'ico ico-sm') },
+        ],
+      });
+      if (!res || res.action === 'cancel') return;
+      if (res.action === 'shift') {
+        const r = ctx.run((d) => {
+          const sr = shiftFrom(d, date, slot, { sameSubject: false });
+          if (!sr.ok) return sr;
+          return ideaToLesson(d, ideaId, date, slot, ctx.ui.groupId, { keepIdea });
+        }, { undoLabel: 'idée avec décalage', silent: true });
+        if (!r.ok) ctx.toast(r.error || 'Décalage impossible.', { kind: 'error' });
+        else ctx.toast('Séances décalées et idée ajoutée.', { undo: true });
+        return;
+      }
+      const r = ctx.run((d) => ideaToLesson(d, ideaId, date, slot, ctx.ui.groupId, { keepIdea, replace: true }), { undoLabel: 'remplacement par une idée', silent: true });
+      if (!r.ok) ctx.toast(r.error || 'Remplacement impossible.', { kind: 'error' });
+      else ctx.toast('Période remplacée (ancienne séance conservée dans le bac à idées).', { undo: true });
     }
   };
 }

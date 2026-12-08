@@ -83,7 +83,7 @@ export function renderSidePanel(ctx, el) {
 
   el.innerHTML = `<div class="panel-head">
       <h2>Outils</h2>
-      <button type="button" class="icon-btn btn-sm" data-close-panel aria-label="Replier le panneau">${icon('panelClose', 'ico')}</button>
+      <button type="button" class="icon-btn btn-sm panel-close-mobile" data-close-panel aria-label="Fermer le panneau">${icon('close', 'ico')}</button>
     </div>
 
     <details class="panel-section" data-panel-section="memo" ${sections.memo ? 'open' : ''}>

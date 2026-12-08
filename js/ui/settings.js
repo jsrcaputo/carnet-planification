@@ -1,7 +1,7 @@
 import { esc, uid } from '../util.js';
 import { roleOf, shortNiveau, entryOf, isPrescolaire, cycleOfNiveau, profileSubjectIds } from '../catalog.js';
 import {
-  DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours,
+  DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours, formatDate,
   quebecHolidays, holidayRanges, schoolDayCount, periodById,
 } from '../calendar.js';
 import { normalizeDoc, MAX_PERIODS, MIN_PERIODS, substitutionTemplateFor } from '../storage.js';
@@ -11,15 +11,14 @@ import { subjectOptions } from './render.js';
 import { icon } from './icons.js';
 
 const TABS = [
-  ['annee', 'Année et étapes', 'calendar'],
-  ['profil', 'Profil et groupes', 'users'],
+  ['profil', 'Ma classe', 'users'],
+  ['calendrier', 'Calendrier', 'calendar'],
   ['horaire', 'Horaire', 'clock'],
-  ['conges', 'Pédagos et congés', 'flag'],
-  ['perso', 'Couleurs, blocs et tags', 'palette'],
+  ['perso', 'Personnalisation', 'palette'],
   ['supp', 'Suppléance', 'print'],
 ];
 
-const ONBOARD_FLOW = ['profil', 'conges', 'horaire'];
+const ONBOARD_FLOW = ['profil', 'calendrier', 'horaire'];
 
 const SPECIALIST_PRESETS = [
   { nom: 'Éducation physique', couleur: '#ea580c' },
@@ -28,6 +27,14 @@ const SPECIALIST_PRESETS = [
   { nom: 'Arts plastiques', couleur: '#db2777' },
   { nom: 'Bibliothèque', couleur: '#0d9488' },
 ];
+
+const FREQ_CYCLE = ['weekly', 'biweekly_a', 'biweekly_b'];
+const FREQ_LABELS = { weekly: 'Sem.', biweekly_a: '1/2 A', biweekly_b: '1/2 B' };
+const FREQ_TITLES = {
+  weekly: 'Chaque semaine — cliquer pour alterner aux 2 semaines (Semaine A)',
+  biweekly_a: 'Semaines A seulement (1 sem. sur 2 dès la rentrée) — cliquer pour passer en Semaine B',
+  biweekly_b: 'Semaines B seulement (1 sem. sur 2) — cliquer pour remettre chaque semaine',
+};
 
 function setPath(obj, path, value) {
   const keys = path.split('.');
@@ -91,7 +98,7 @@ function templateHoursHtml(cat, w) {
   if (!totalAll) return meqHintHtml(cat, w);
   const items = [...totals.entries()].sort((a, b) => b[1] - a[1]);
   const groupLine = groupTotals.size
-    ? `<div style="width:100%;display:flex;flex-wrap:wrap;gap:.3rem;padding-top:.25rem;border-top:1px solid var(--line)">
+    ? `<div class="tt-hours-groups">
         <span class="hint" style="margin:0;align-self:center">Par groupe :</span>
         ${[...groupTotals.entries()].map(([gid, m]) => {
           const g = w.groups.find((x) => x.id === gid);
@@ -120,26 +127,18 @@ function syncProfileGroups(w) {
   }
 }
 
-function tabHtml(ctx, w, tab) {
-  const { cat } = ctx;
-  if (tab === 'annee') {
-    return `<div class="section-card">
-      <div class="ld-card-title">${icon('calendar', 'ico ico-sm')}Calendrier scolaire</div>
-      <div class="form-grid">
-        <label class="field span-2">Libellé de l'année <input data-bind="year.libelle" value="${esc(w.year.libelle)}" placeholder="Ex. : 2026-2027"></label>
-        <label class="field">Début de l'année <input type="date" data-bind="year.debut" value="${esc(w.year.debut)}"></label>
-        <label class="field">Fin de l'année <input type="date" data-bind="year.fin" value="${esc(w.year.fin)}"></label>
-      </div>
-    </div>
-    <div class="section-card">
-      <div class="ld-card-title">${icon('chart', 'ico ico-sm')}Les 3 étapes</div>
-      <div class="form-grid">
-        ${w.year.terms.map((t, i) => `<label class="field">Étape ${i + 1} — début <input type="date" data-bind="year.terms.${i}.debut" value="${esc(t.debut)}"></label>
-          <label class="field">Étape ${i + 1} — fin <input type="date" data-bind="year.terms.${i}.fin" value="${esc(t.fin)}"></label>`).join('')}
-      </div>
-      <p class="hint" style="margin:0">Les 3 étapes doivent se suivre sans chevauchement. Modifier le début ou la fin de l'année ajuste automatiquement les bornes des étapes 1 et 3 si elles coïncidaient.</p>
-    </div>`;
+function hasRangeDays(exceptions, from, to) {
+  let d = from;
+  while (d <= to) {
+    if (weekday(d) <= 5 && !exceptions.some((x) => x.date === d)) return false;
+    d = addDays(d, 1);
   }
+  return true;
+}
+
+function tabHtml(ctx, w, tab, uiState) {
+  const { cat } = ctx;
+
   if (tab === 'profil') {
     const role = roleOf(cat, w);
     const singleGroup = w.groups.length === 1 && !role?.multiGroupes;
@@ -151,63 +150,155 @@ function tabHtml(ctx, w, tab) {
     const existingSpecNames = new Set(w.customBlocks.map((b) => b.nom.trim().toLowerCase()));
     const availPresets = SPECIALIST_PRESETS.filter((p) => !existingSpecNames.has(p.nom.toLowerCase()));
 
-    return `<div class="section-card">
-      <div class="ld-card-title">${icon('users', 'ico ico-sm')}Profil enseignant</div>
-      <div class="form-grid">
-        <label class="field span-2">Profil
-          <select data-bind="profile.roleId" data-rerender>${cat.roles.map((r) => `<option value="${esc(r.id)}" ${r.id === w.profile.roleId ? 'selected' : ''}>${esc(r.nom)}</option>`).join('')}</select></label>
-        <fieldset class="field span-2"><legend>Niveau(x) enseigné(s)</legend><div class="chips">
-          ${(role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="profile-niveau" data-v="${esc(nv)}" aria-pressed="${w.profile.niveauIds.includes(nv)}">${esc(cat.niveaux.find((n) => n.id === nv)?.nom || nv)}</button>`).join('')}
-        </div></fieldset>
-        <fieldset class="field span-2">
-          <legend>Matières que j’enseigne ${hasCustomSubjects ? `<button type="button" class="link-btn" style="font-size:.75rem;margin-left:.45rem" data-op="profile-subjects-reset">Réinitialiser selon le profil</button>` : ''}</legend>
-          <div class="chips">
-            ${availSubjects.map((s) => {
-              const e = entryOf(cat, w, s.id);
-              const on = activeSubjIds.has(s.id);
-              return `<button type="button" class="chip" data-op="profile-subject" data-v="${esc(s.id)}" aria-pressed="${on}" style="--c:${esc(e?.couleur || s.couleur)}"><span class="chip-dot"></span><span>${esc(s.nom)}</span></button>`;
-            }).join('')}
-          </div>
-          <small class="hint">Cliquez pour activer ou retirer les matières de votre tâche (sélecteurs et suivi annuel).</small>
-        </fieldset>
-      </div>
-    </div>
-    <div class="section-card">
-      <div class="ld-card-title">${icon('lock', 'ico ico-sm')}Spécialistes (hors de ma tâche)</div>
-      <p class="hint" style="margin:0">Ajoutez à la main les spécialistes que vous n’enseignez pas pour l’année, avec leur couleur. Placez-les ensuite dans l’onglet <strong>Horaire</strong> (chaque semaine ou 1 semaine sur 2).</p>
+    return `<section class="st-section">
+      <div class="st-section-head"><h3>${icon('users', 'ico ico-sm')}Profil et classe</h3></div>
+      ${singleGroup ? `<div class="st-profile-row">
+        <label class="field">Profil
+          <select data-bind="profile.roleId" data-rerender>${cat.roles.map((r) => `<option value="${esc(r.id)}" ${r.id === w.profile.roleId ? 'selected' : ''}>${esc(r.nom)}</option>`).join('')}</select>
+        </label>
+        <div class="field">
+          <span class="st-field-head">
+            <span>Classe / local</span>
+            <button type="button" class="link-btn" data-op="group-add">+ Ajouter un autre groupe</button>
+          </span>
+          <input data-bind="groups.0.nom" value="${esc(w.groups[0].nom)}" placeholder="Ex. : 3e année — local 301" aria-label="Nom de la classe ou du local">
+        </div>
+      </div>` : `<label class="field">Profil
+        <select data-bind="profile.roleId" data-rerender>${cat.roles.map((r) => `<option value="${esc(r.id)}" ${r.id === w.profile.roleId ? 'selected' : ''}>${esc(r.nom)}</option>`).join('')}</select>
+      </label>`}
+      <fieldset class="field"><legend>Niveau(x) enseigné(s)</legend><div class="chips">
+        ${(role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="profile-niveau" data-v="${esc(nv)}" aria-pressed="${w.profile.niveauIds.includes(nv)}">${esc(cat.niveaux.find((n) => n.id === nv)?.nom || nv)}</button>`).join('')}
+      </div></fieldset>
+      <fieldset class="field">
+        <legend>Matières que j’enseigne ${hasCustomSubjects ? `<button type="button" class="link-btn" style="font-size:.76rem;margin-left:.45rem" data-op="profile-subjects-reset">Réinitialiser selon le profil</button>` : ''}</legend>
+        <div class="chips">
+          ${availSubjects.map((s) => {
+            const e = entryOf(cat, w, s.id);
+            const on = activeSubjIds.has(s.id);
+            return `<button type="button" class="chip" data-op="profile-subject" data-v="${esc(s.id)}" aria-pressed="${on}" style="--c:${esc(e?.couleur || s.couleur)}"><span class="chip-dot"></span><span>${esc(s.nom)}</span></button>`;
+          }).join('')}
+        </div>
+        <small class="hint">Cliquez pour activer ou retirer les matières de votre tâche (sélecteurs et suivi annuel).</small>
+      </fieldset>
+    </section>
+
+    <section class="st-section">
+      <div class="st-section-head"><h3>${icon('lock', 'ico ico-sm')}Périodes avec spécialistes</h3></div>
+      <p class="hint" style="margin:0">Ajoutez les périodes où un autre enseignant prend votre classe (Éduc. phys., Anglais, Musique…), avec leur couleur. Placez-les ensuite dans l’onglet <strong>Horaire</strong>.</p>
       ${availPresets.length ? `<div class="chips">${availPresets.map((p) => `<button type="button" class="chip" data-op="spec-preset" data-name="${esc(p.nom)}" data-col="${esc(p.couleur)}" style="--c:${esc(p.couleur)}"><span class="chip-dot"></span><span>+ ${esc(p.nom)}</span></button>`).join('')}</div>` : ''}
-      <ul class="edit-list">${specialists.map(({ b, i }) => `<li>
-        <input type="color" data-bind="customBlocks.${i}.couleur" value="${esc(b.couleur)}" aria-label="Couleur du spécialiste">
+      ${specialists.length ? `<ul class="edit-list">${specialists.map(({ b, i }) => `<li>
+        <input type="color" class="st-swatch-in" data-bind="customBlocks.${i}.couleur" value="${esc(b.couleur)}" aria-label="Couleur du spécialiste">
         <input data-bind="customBlocks.${i}.nom" value="${esc(b.nom)}" placeholder="Ex. : Éducation physique, Anglais…" aria-label="Nom du spécialiste">
-        <button type="button" class="icon-btn btn-sm is-danger" data-op="block-del" data-i="${i}" aria-label="Supprimer le spécialiste">${icon('trash', 'ico ico-sm')}</button></li>`).join('') || '<li class="hint">Aucun spécialiste hors tâche ajouté.</li>'}</ul>
+        <button type="button" class="icon-btn btn-sm is-danger" data-op="block-del" data-i="${i}" aria-label="Supprimer le spécialiste">${icon('trash', 'ico ico-sm')}</button></li>`).join('')}</ul>` : ''}
       <div><button type="button" class="btn btn-ghost btn-sm" data-op="spec-add">${icon('plus', 'ico ico-sm')}Ajouter un spécialiste</button></div>
-    </div>
-    <div class="section-card">
-      <div class="ld-card-title">${icon('users', 'ico ico-sm')}Groupes ${role?.multiGroupes ? '(spécialiste : 1 groupe par classe visitée)' : ''}</div>
+    </section>
+
+    ${!singleGroup ? `<section class="st-section">
+      <div class="st-section-head">
+        <h3>${icon('users', 'ico ico-sm')}Groupes ${role?.multiGroupes ? '<small class="hint" style="font-weight:500">(1 groupe par classe visitée)</small>' : ''}</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-op="group-add">${icon('plus', 'ico ico-sm')}Ajouter un groupe</button>
+      </div>
       <ul class="edit-list">${w.groups.map((g, i) => `<li>
-        <input data-bind="groups.${i}.nom" value="${esc(g.nom)}" placeholder="Nom du groupe (ex. 4e — 402)" aria-label="Nom du groupe">
-        ${singleGroup
-          ? `<span class="hint" style="margin:0">Suit automatiquement le niveau du profil</span>`
-          : `<span class="chips">${(w.profile.niveauIds.length ? w.profile.niveauIds : role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="group-niveau" data-i="${i}" data-v="${esc(nv)}" aria-pressed="${g.niveauIds.includes(nv)}">${esc(shortNiveau(nv))}</button>`).join('')}</span>`}
+        <input data-bind="groups.${i}.nom" value="${esc(g.nom)}" placeholder="Nom du groupe (ex. 5e — 501)" aria-label="Nom du groupe">
+        <span class="chips">${(w.profile.niveauIds.length ? w.profile.niveauIds : role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="group-niveau" data-i="${i}" data-v="${esc(nv)}" aria-pressed="${g.niveauIds.includes(nv)}">${esc(shortNiveau(nv))}</button>`).join('')}</span>
         ${w.groups.length > 1 ? `<button type="button" class="icon-btn btn-sm is-danger" data-op="group-del" data-i="${i}" aria-label="Supprimer le groupe">${icon('trash', 'ico ico-sm')}</button>` : ''}</li>`).join('')}</ul>
-      <div><button type="button" class="btn btn-ghost btn-sm" data-op="group-add">${icon('plus', 'ico ico-sm')}Ajouter un groupe</button></div>
-      <p class="hint" style="margin:0">Aucune donnée d'élève : seulement un nom de groupe ou numéro de local.</p>
-    </div>`;
+      <p class="hint" style="margin:0">Aucune donnée d’élève : seulement un nom de groupe ou numéro de local.</p>
+    </section>` : ''}`;
   }
+
+  if (tab === 'calendrier') {
+    const list = [...w.calendarExceptions].map((e, i) => ({ e, i })).sort((a, b) => a.e.date.localeCompare(b.e.date));
+    const daysCount = schoolDayCount(w);
+    const hols = quebecHolidays(w.year.debut, w.year.fin);
+    const hasQc = hols.length > 0 && hols.every((h) => w.calendarExceptions.some((x) => x.date === h.date));
+    const { fetes, relache } = holidayRanges(w.year.debut, w.year.fin);
+    const hasFetes = Boolean(fetes && hasRangeDays(w.calendarExceptions, fetes.from, fetes.to));
+    const hasRelache = Boolean(relache && hasRangeDays(w.calendarExceptions, relache.from, relache.to));
+
+    return `<section class="st-section">
+      <details class="st-year-details" data-year-details ${uiState.yearOpen ? 'open' : ''}>
+        <summary class="st-year-summary">
+          <span class="st-year-summary-copy">
+            ${icon('calendar', 'ico ico-sm')}
+            <strong>Année ${esc(w.year.libelle)}</strong>
+            <span class="hint num" style="margin:0">${esc(formatDate(w.year.debut, { day: 'numeric', month: 'short' }))} → ${esc(formatDate(w.year.fin, { day: 'numeric', month: 'short' }))} · ${w.year.terms.length} étapes</span>
+          </span>
+          <span class="st-year-edit">Modifier ${icon('chevronDown', 'ico ico-xs')}</span>
+        </summary>
+        <div class="st-year-body">
+          <div class="st-year-grid">
+            <label class="field">Libellé <input data-bind="year.libelle" value="${esc(w.year.libelle)}" placeholder="Ex. : 2026-2027"></label>
+            <label class="field">Début de l’année <input type="date" data-bind="year.debut" value="${esc(w.year.debut)}"></label>
+            <label class="field">Fin de l’année <input type="date" data-bind="year.fin" value="${esc(w.year.fin)}"></label>
+          </div>
+          <div class="st-terms-list">
+            ${w.year.terms.map((t, i) => `<div class="st-term-row">
+              <strong>Étape ${i + 1}</strong>
+              <input type="date" data-bind="year.terms.${i}.debut" value="${esc(t.debut)}" aria-label="Étape ${i + 1} début">
+              <span class="hint" style="margin:0">→</span>
+              <input type="date" data-bind="year.terms.${i}.fin" value="${esc(t.fin)}" aria-label="Étape ${i + 1} fin">
+            </div>`).join('')}
+          </div>
+          <p class="hint" style="margin:0">Les 3 étapes doivent se suivre sans chevauchement. Modifier les bornes de l’année ajuste automatiquement le début de l’Étape 1 et la fin de l’Étape 3 s’ils coïncidaient.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="st-section">
+      <div class="st-section-head">
+        <h3>${icon('flag', 'ico ico-sm')}Pédagos et congés <small class="hint num">(${list.length})</small></h3>
+        <span class="school-days-pill num">${daysCount} j. de classe · repère 180 j.</span>
+      </div>
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-ghost btn-sm ${hasQc ? 'is-applied' : ''}" data-op="ex-qc">${icon(hasQc ? 'check' : 'calendar', 'ico ico-xs')}Fériés du Québec</button>
+        ${fetes ? `<button type="button" class="btn btn-ghost btn-sm ${hasFetes ? 'is-applied' : ''}" data-op="ex-fetes">${icon(hasFetes ? 'check' : 'plus', 'ico ico-xs')}Congé des Fêtes</button>` : ''}
+        ${relache ? `<button type="button" class="btn btn-ghost btn-sm ${hasRelache ? 'is-applied' : ''}" data-op="ex-relache">${icon(hasRelache ? 'check' : 'plus', 'ico ico-xs')}Semaine de relâche</button>` : ''}
+      </div>
+      <div class="st-ex-add" data-no-enter>
+        <input type="date" name="exFrom" value="${esc(uiState.exDraftFrom)}" min="${esc(w.year.debut)}" max="${esc(w.year.fin)}" aria-label="Date de début">
+        ${uiState.exIsRange ? `<span class="hint" style="margin:0">au</span><input type="date" name="exTo" value="${esc(uiState.exDraftTo)}" min="${esc(w.year.debut)}" max="${esc(w.year.fin)}" aria-label="Date de fin">` : ''}
+        <select name="exType" aria-label="Type de journée">
+          <option value="pedago" ${uiState.exDraftType === 'pedago' ? 'selected' : ''}>Pédagogique</option>
+          <option value="conge" ${uiState.exDraftType === 'conge' ? 'selected' : ''}>Congé</option>
+        </select>
+        <input name="exTitle" class="st-ex-title" value="${esc(uiState.exDraftTitle)}" placeholder="Titre (facultatif)…" aria-label="Titre">
+        <label class="st-range-toggle" title="Cocher pour ajouter plusieurs jours d’un coup">
+          <input type="checkbox" name="exIsRange" ${uiState.exIsRange ? 'checked' : ''}>
+          <span>Plage</span>
+        </label>
+        <button type="button" class="btn btn-primary btn-sm" data-op="ex-quick-add">${icon('plus', 'ico ico-sm')}Ajouter</button>
+      </div>
+      <div class="st-ex-list">
+        <ul class="edit-list">${list.map(({ e, i }) => `<li>
+          <input type="date" data-bind="calendarExceptions.${i}.date" value="${esc(e.date)}" aria-label="Date">
+          <select data-bind="calendarExceptions.${i}.type" aria-label="Type"><option value="pedago" ${e.type === 'pedago' ? 'selected' : ''}>Pédagogique</option><option value="conge" ${e.type === 'conge' ? 'selected' : ''}>Congé</option></select>
+          <input data-bind="calendarExceptions.${i}.titre" value="${esc(e.titre)}" placeholder="Titre (facultatif)" aria-label="Titre">
+          <button type="button" class="icon-btn btn-sm is-danger" data-op="ex-del" data-i="${i}" aria-label="Retirer">${icon('trash', 'ico ico-sm')}</button></li>`).join('') || '<li class="hint">Aucune journée pédagogique ou congé inscrit pour le moment.</li>'}</ul>
+      </div>
+    </section>`;
+  }
+
   if (tab === 'horaire') {
     const count = w.timetable.periods.filter((p) => p.type === 'periode').length;
     const multiGroup = w.groups.length > 1;
     const hasTpl = Object.values(w.timetable.template).some((t) => t?.catalogId);
+    const monHasAny = w.timetable.periods.some((p) => p.type === 'periode' && w.timetable.template[`1-${p.id}`]?.catalogId);
     const usedPeriods = new Set([...w.lessons.map((l) => l.slotId), ...w.routines.map((r) => r.slotId)]);
     let n = 0;
-    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
-        <p class="hint" style="margin:0">${count} période(s) — de ${MIN_PERIODS} à ${MAX_PERIODS}. Verrouillez un bloc fixe (ex. spécialiste) et choisissez <strong>1/2 sem. (A/B)</strong> pour les spécialistes aux 2 semaines (Sem. A dès la rentrée).</p>
+
+    return `<section class="st-section">
+      <div class="st-section-head">
+        <div>
+          <h3>${icon('clock', 'ico ico-sm')}Horaire-type et périodes <small class="hint num">(${count}/${MAX_PERIODS})</small></h3>
+          <p class="hint" style="margin:.18rem 0 0">Pré-remplit lun–ven selon votre cycle, sans toucher à vos séances déjà placées.</p>
+        </div>
         <div class="toolbar-actions">
-          <button type="button" class="btn ${hasTpl ? 'btn-ghost' : 'btn-primary'} btn-sm" data-op="tpl-suggest">${icon('sparkles', 'ico ico-sm')}Suggérer un horaire-type</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-op="tpl-copy-mon" title="Copie les matières du lundi vers mardi–vendredi">${icon('copy', 'ico ico-sm')}Lundi → mar–ven</button>
+          <button type="button" class="btn ${hasTpl ? 'btn-ghost' : 'btn-primary'} btn-sm" data-op="tpl-suggest" title="Génère un exemple d’horaire-type adapté à votre cycle">${icon('sparkles', 'ico ico-sm')}Remplir un exemple d’horaire</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-op="tpl-copy-mon" ${monHasAny ? 'title="Copie les matières du lundi vers mardi–vendredi"' : 'disabled title="Remplissez d’abord au moins une case du lundi"'}>${icon('copy', 'ico ico-sm')}Lundi → mar–ven</button>
         </div>
       </div>
       <div data-tt-hours-wrap>${templateHoursHtml(cat, w)}</div>
+      <p class="hint" style="margin:0">Survolez une case pour la <strong>verrouiller</strong> (cadenas) ou passer en <strong>1/2 sem. A/B</strong> (Sem. A = 1re semaine de classe). Cliquez la pastille pour alterner.</p>
       <div class="table-scroll"><table class="tt-table">
         <colgroup><col class="tt-col-label"><col class="tt-col-time"><col><col><col><col><col><col class="tt-col-del"></colgroup>
         <thead><tr><th>Ligne</th><th>Horaire</th>${DAY_NAMES.map((d) => `<th>${d}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -223,18 +314,18 @@ function tabHtml(ctx, w, tab) {
           ${p.type === 'periode' ? [1, 2, 3, 4, 5].map((j) => {
             const k = `${j}-${p.id}`;
             const t = w.timetable.template[k] || {};
+            const freq = t.freq === 'biweekly_a' || t.freq === 'biweekly_b' ? t.freq : 'weekly';
             const e = t.catalogId ? entryOf(cat, w, t.catalogId) : null;
             const tdCls = [e && 'has-subj', t.locked && 'is-locked'].filter(Boolean).join(' ');
+            const toolsActive = Boolean(t.locked || freq !== 'weekly');
             return `<td class="${tdCls}" ${e ? `style="--c:${esc(e.couleur)}"` : ''}><div class="tt-cell-stack">
               <div class="tt-cell-top">
                 <select data-tpl="${k}" data-field="catalogId" aria-label="${DAY_NAMES[j - 1]} ${label}">${subjectOptions(cat, w, t.catalogId || '', { empty: '—' })}</select>
-                <button type="button" class="tt-lock ${t.locked ? 'is-locked' : ''}" data-op="tpl-lock" data-v="${k}" aria-pressed="${!!t.locked}" title="${t.locked ? 'Bloc fixe verrouillé — cliquer pour déverrouiller' : 'Verrouiller cette case (bloc fixe)'}">${icon(t.locked ? 'lock' : 'unlock', 'ico ico-xs')}</button>
               </div>
-              ${t.catalogId ? `<select class="tt-freq-sel" data-tpl="${k}" data-field="freq" aria-label="Fréquence ${DAY_NAMES[j - 1]} ${label}">
-                <option value="weekly" ${t.freq !== 'biweekly_a' && t.freq !== 'biweekly_b' ? 'selected' : ''}>Chaque sem.</option>
-                <option value="biweekly_a" ${t.freq === 'biweekly_a' ? 'selected' : ''}>1/2 sem. (A)</option>
-                <option value="biweekly_b" ${t.freq === 'biweekly_b' ? 'selected' : ''}>1/2 sem. (B)</option>
-              </select>` : ''}
+              <div class="tt-cell-tools ${toolsActive ? 'is-active' : ''}">
+                <button type="button" class="tt-lock ${t.locked ? 'is-locked' : ''}" data-op="tpl-lock" data-v="${k}" aria-pressed="${!!t.locked}" title="${t.locked ? 'Bloc fixe verrouillé — cliquer pour déverrouiller' : 'Verrouiller cette case (bloc fixe)'}">${icon(t.locked ? 'lock' : 'unlock', 'ico ico-xs')}</button>
+                ${t.catalogId ? `<button type="button" class="tt-freq-pill" data-op="tpl-freq" data-v="${k}" data-freq="${freq}" title="${esc(FREQ_TITLES[freq])}">${FREQ_LABELS[freq]}</button>` : ''}
+              </div>
               ${t.locked ? `<input class="tt-note-in" data-tpl="${k}" data-field="note" value="${esc(t.note || '')}" placeholder="Note fixe (ex. local 104)" aria-label="Note bloc fixe ${DAY_NAMES[j - 1]} ${label}">` : ''}
               ${multiGroup && !t.locked ? `<select class="tt-group-sel" data-tpl="${k}" data-field="groupId" aria-label="Groupe ${DAY_NAMES[j - 1]} ${label}"><option value="">Tous groupes</option>${w.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === t.groupId ? 'selected' : ''}>${esc(g.nom || 'Groupe')}</option>`).join('')}</select>` : ''}
             </div></td>`;
@@ -246,110 +337,118 @@ function tabHtml(ctx, w, tab) {
         <button type="button" class="btn btn-ghost btn-sm" data-op="period-add" data-v="recreation">${icon('plus', 'ico ico-sm')}Récréation</button>
         <button type="button" class="btn btn-ghost btn-sm" data-op="period-add" data-v="diner">${icon('plus', 'ico ico-sm')}Dîner</button>
       </div>
-      ${w.routines.length ? `<div class="section-card">
-        <div class="ld-card-title">${icon('repeat', 'ico ico-sm')}Routines hebdomadaires actives (${w.routines.length})</div>
-        <ul class="edit-list">${w.routines.map((rt) => {
-          const occ = w.lessons.filter((l) => l.routineId === rt.id).length;
-          const p = periodById(w, rt.slotId);
-          const e = entryOf(cat, w, rt.model?.catalogId);
-          return `<li>
-            <span style="flex:1 1 200px"><strong>${esc(rt.model?.titre || e?.nom || 'Routine')}</strong> · ${esc(DAY_NAMES[rt.jour - 1] || '')} ${esc(p ? `${p.debut}–${p.fin}` : '')} <small class="hint">(${occ} séance(s))</small></span>
-            <button type="button" class="btn btn-ghost btn-sm" data-op="rt-gen" data-v="${esc(rt.id)}">${icon('refresh', 'ico ico-xs')}Regénérer</button>
-            <button type="button" class="icon-btn btn-sm is-danger" data-op="rt-stop" data-v="${esc(rt.id)}" title="Arrêter cette routine" aria-label="Arrêter la routine">${icon('trash', 'ico ico-sm')}</button>
-          </li>`;
-        }).join('')}</ul>
-      </div>` : ''}`;
+    </section>
+    ${w.routines.length ? `<section class="st-section">
+      <div class="st-section-head"><h3>${icon('repeat', 'ico ico-sm')}Routines hebdomadaires actives (${w.routines.length})</h3></div>
+      <ul class="edit-list">${w.routines.map((rt) => {
+        const occ = w.lessons.filter((l) => l.routineId === rt.id).length;
+        const p = periodById(w, rt.slotId);
+        const e = entryOf(cat, w, rt.model?.catalogId);
+        return `<li>
+          <span style="flex:1 1 200px"><strong>${esc(rt.model?.titre || e?.nom || 'Routine')}</strong> · ${esc(DAY_NAMES[rt.jour - 1] || '')} ${esc(p ? `${p.debut}–${p.fin}` : '')} <small class="hint">(${occ} séance(s))</small></span>
+          <button type="button" class="btn btn-ghost btn-sm" data-op="rt-gen" data-v="${esc(rt.id)}">${icon('refresh', 'ico ico-xs')}Regénérer</button>
+          <button type="button" class="icon-btn btn-sm is-danger" data-op="rt-stop" data-v="${esc(rt.id)}" title="Arrêter cette routine" aria-label="Arrêter la routine">${icon('trash', 'ico ico-sm')}</button>
+        </li>`;
+      }).join('')}</ul>
+    </section>` : ''}`;
   }
-  if (tab === 'conges') {
-    const list = [...w.calendarExceptions].map((e, i) => ({ e, i })).sort((a, b) => a.e.date.localeCompare(b.e.date));
-    const daysCount = schoolDayCount(w);
-    const { fetes, relache } = holidayRanges(w.year.debut, w.year.fin);
-    return `<div class="section-card">
-        <div class="ld-card-title">${icon('calendar', 'ico ico-sm')}Ajouter une plage (Fêtes, relâche…) ou les fériés</div>
-        <div class="range-box" data-no-enter>
-          <label class="field">Du <input type="date" name="rangeFrom" min="${esc(w.year.debut)}" max="${esc(w.year.fin)}"></label>
-          <label class="field">Au <input type="date" name="rangeTo" min="${esc(w.year.debut)}" max="${esc(w.year.fin)}"></label>
-          <label class="field">Type <select name="rangeType"><option value="conge">Congé</option><option value="pedago">Pédagogique</option></select></label>
-          <label class="field" style="flex:1 1 180px">Titre <input name="rangeTitle" placeholder="Ex. : Fêtes, Relâche…"></label>
-          <button type="button" class="btn btn-primary btn-sm" data-op="ex-range">${icon('plus', 'ico ico-sm')}Ajouter la plage</button>
-        </div>
-        <div class="toolbar-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-op="ex-add">${icon('plus', 'ico ico-sm')}Ajouter 1 journée</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-op="ex-qc">${icon('calendar', 'ico ico-sm')}Fériés québécois</button>
-          ${fetes ? `<button type="button" class="btn btn-ghost btn-sm" data-op="ex-fetes">${icon('plus', 'ico ico-sm')}Congé des Fêtes</button>` : ''}
-          ${relache ? `<button type="button" class="btn btn-ghost btn-sm" data-op="ex-relache">${icon('plus', 'ico ico-sm')}Semaine de relâche</button>` : ''}
-        </div>
-      </div>
-      <div class="section-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
-          <div class="ld-card-title">${icon('flag', 'ico ico-sm')}Journées inscrites (${list.length})</div>
-          <span class="school-days-pill num">${daysCount} jours de classe · repère 180 j.</span>
-        </div>
-        <ul class="edit-list">${list.map(({ e, i }) => `<li>
-          <input type="date" data-bind="calendarExceptions.${i}.date" value="${esc(e.date)}" aria-label="Date">
-          <select data-bind="calendarExceptions.${i}.type" aria-label="Type"><option value="pedago" ${e.type === 'pedago' ? 'selected' : ''}>Pédagogique</option><option value="conge" ${e.type === 'conge' ? 'selected' : ''}>Congé</option></select>
-          <input data-bind="calendarExceptions.${i}.titre" value="${esc(e.titre)}" placeholder="Titre (facultatif)" aria-label="Titre">
-          <button type="button" class="icon-btn btn-sm is-danger" data-op="ex-del" data-i="${i}" aria-label="Retirer">${icon('trash', 'ico ico-sm')}</button></li>`).join('') || '<li class="hint">Aucune journée pédagogique ou congé.</li>'}</ul>
-      </div>`;
-  }
+
   if (tab === 'perso') {
     const ids = [...new Set([...profileSubjectIds(cat, w), ...cat.subjects.filter((s) => s.niveaux.some((n) => w.profile.niveauIds.includes(n))).map((s) => s.id), ...cat.blocks.filter((b) => !b.separateur).map((b) => b.id)])];
     const otherBlocks = w.customBlocks.map((b, i) => ({ b, i })).filter(({ b }) => !b.specialist);
-    return `<div class="section-card">
-        <div class="ld-card-title">${icon('palette', 'ico ico-sm')}Couleurs par matière et bloc</div>
-        <div class="color-grid">${ids.map((id) => { const e = entryOf(cat, w, id); return `<label class="color-item" style="--c:${esc(e.couleur)}"><input type="color" data-color="${esc(id)}" value="${esc(e.couleur)}"> <span>${esc(e.nom)}</span><span class="color-hex">${esc(e.couleur)}</span></label>`; }).join('')}</div>
-        <div><button type="button" class="btn btn-ghost btn-sm" data-op="colors-reset">${icon('refresh', 'ico ico-sm')}Couleurs d'origine</button></div>
+    return `<section class="st-section">
+      <div class="st-section-head">
+        <h3>${icon('palette', 'ico ico-sm')}Couleurs par matière et bloc</h3>
+        <button type="button" class="btn btn-ghost btn-sm" data-op="colors-reset">${icon('refresh', 'ico ico-sm')}Couleurs d’origine</button>
       </div>
-      <div class="section-card">
-        <div class="ld-card-title">${icon('grid', 'ico ico-sm')}Blocs personnalisés</div>
+      <div class="color-grid is-clean">${ids.map((id) => {
+        const e = entryOf(cat, w, id);
+        return `<label class="color-item is-clean" style="--c:${esc(e.couleur)}"><input type="color" class="st-swatch-in" data-color="${esc(id)}" value="${esc(e.couleur)}"> <span>${esc(e.nom)}</span></label>`;
+      }).join('')}</div>
+    </section>
+
+    <div class="st-perso-split">
+      <section class="st-section">
+        <div class="st-section-head">
+          <h3>${icon('grid', 'ico ico-sm')}Blocs personnalisés</h3>
+          <button type="button" class="btn btn-ghost btn-sm" data-op="block-add">${icon('plus', 'ico ico-sm')}Ajouter</button>
+        </div>
         <ul class="edit-list">${otherBlocks.map(({ b, i }) => `<li>
-          <input type="color" data-bind="customBlocks.${i}.couleur" value="${esc(b.couleur)}" aria-label="Couleur">
+          <input type="color" class="st-swatch-in" data-bind="customBlocks.${i}.couleur" value="${esc(b.couleur)}" aria-label="Couleur">
           <input data-bind="customBlocks.${i}.nom" value="${esc(b.nom)}" placeholder="Nom du bloc" aria-label="Nom du bloc">
           <button type="button" class="icon-btn btn-sm is-danger" data-op="block-del" data-i="${i}" aria-label="Supprimer le bloc">${icon('trash', 'ico ico-sm')}</button></li>`).join('') || '<li class="hint">Aucun bloc personnalisé.</li>'}</ul>
-        <div><button type="button" class="btn btn-ghost btn-sm" data-op="block-add">${icon('plus', 'ico ico-sm')}Ajouter un bloc perso</button></div>
-        <p class="hint" style="margin:0">Les spécialistes hors tâche se gèrent dans l’onglet <strong>Profil et groupes</strong>.</p>
-      </div>
-      <div class="section-card">
-        <div class="ld-card-title">${icon('tag', 'ico ico-sm')}Tags</div>
+        <p class="hint" style="margin:0">Les spécialistes se gèrent dans <strong>Ma classe</strong>.</p>
+      </section>
+
+      <section class="st-section">
+        <div class="st-section-head">
+          <h3>${icon('tag', 'ico ico-sm')}Tags</h3>
+          <button type="button" class="btn btn-ghost btn-sm" data-op="tag-add">${icon('plus', 'ico ico-sm')}Ajouter</button>
+        </div>
         <ul class="edit-list">${w.tagDefs.map((t, i) => `<li>
-          <input type="color" data-bind="tagDefs.${i}.couleur" value="${esc(t.couleur)}" aria-label="Couleur">
+          <input type="color" class="st-swatch-in" data-bind="tagDefs.${i}.couleur" value="${esc(t.couleur)}" aria-label="Couleur">
           <input data-bind="tagDefs.${i}.label" value="${esc(t.label)}" placeholder="Libellé" aria-label="Libellé du tag">
-          ${t.id === 'evaluation' ? '<small class="hint">compte dans les évaluations</small>' : `<button type="button" class="icon-btn btn-sm is-danger" data-op="tag-del" data-i="${i}" aria-label="Supprimer le tag">${icon('trash', 'ico ico-sm')}</button>`}</li>`).join('')}</ul>
-        <div><button type="button" class="btn btn-ghost btn-sm" data-op="tag-add">${icon('plus', 'ico ico-sm')}Ajouter un tag</button></div>
-      </div>`;
+          ${t.id === 'evaluation' ? '<small class="hint">bulletin</small>' : `<button type="button" class="icon-btn btn-sm is-danger" data-op="tag-del" data-i="${i}" aria-label="Supprimer le tag">${icon('trash', 'ico ico-sm')}</button>`}</li>`).join('')}</ul>
+      </section>
+    </div>`;
   }
-  return `<div class="section-card">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
-      <div class="ld-card-title">${icon('print', 'ico ico-sm')}Bloc fixe de suppléance</div>
-      <button type="button" class="btn btn-ghost btn-sm" data-op="sub-tpl">${icon('note', 'ico ico-sm')}Insérer un canevas type</button>
+
+  return `<section class="st-section">
+    <div class="st-section-head">
+      <h3>${icon('print', 'ico ico-sm')}Bloc fixe de suppléance</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-op="sub-tpl">${icon('note', 'ico ico-sm')}Insérer un modèle</button>
     </div>
     <label class="field">Texte imprimé en tête de chaque feuille de suppléance
-      <textarea data-bind="substitutionBlock" rows="10" placeholder="Local, routines, départs / SDG, gestion de classe, plan B…">${esc(w.substitutionBlock)}</textarea>
+      <textarea data-bind="substitutionBlock" rows="11" placeholder="Local, routines, départs / SDG, gestion de classe, plan B…">${esc(w.substitutionBlock)}</textarea>
     </label>
-    <p class="hint" style="margin:0">Aucune donnée nominative d'élève. Les notes privées des séances ne sont jamais imprimées ni copiées.</p>
-  </div>`;
+    <p class="hint" style="margin:0">Rappel : aucun nom d’élève. Les notes privées des séances ne sont jamais imprimées ni copiées.</p>
+  </section>`;
 }
 
-export async function openSettings(ctx, startTab = 'annee', { onboarding = false } = {}) {
+export async function openSettings(ctx, startTab = 'profil', { onboarding = false } = {}) {
   const w = structuredClone(ctx.doc());
   const initialJson = JSON.stringify(w);
-  let tab = startTab;
-  const flowIdx = ONBOARD_FLOW.indexOf(startTab);
+  let tab = startTab === 'annee' || startTab === 'conges'
+    ? 'calendrier'
+    : TABS.some(([id]) => id === startTab)
+      ? startTab
+      : 'profil';
+  const uiState = {
+    yearOpen: startTab === 'annee',
+    exIsRange: false,
+    exDraftType: 'pedago',
+    exDraftFrom: '',
+    exDraftTo: '',
+    exDraftTitle: '',
+  };
+
+  const flowIdx = ONBOARD_FLOW.indexOf(tab);
   const nextOnboardTab = onboarding && flowIdx >= 0 && flowIdx < ONBOARD_FLOW.length - 1 ? ONBOARD_FLOW[flowIdx + 1] : null;
+  const headerHtml = `<h2>Paramètres</h2>${onboarding && flowIdx >= 0 ? `<span class="dialog-head-pill">Étape ${flowIdx + 1}/${ONBOARD_FLOW.length}</span>` : ''}`;
 
   const render = (form) => {
     const body = $('.settings-body', form);
     const scroll = body.scrollTop;
-    $('.tabs', form).innerHTML = TABS.map(([id, label, ico]) => `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${id === tab}">${icon(ico, 'ico ico-sm')}${label}</button>`).join('');
-    body.innerHTML = tabHtml(ctx, w, tab);
+    $('.settings-nav', form).innerHTML = TABS.map(([id, label, ico]) => {
+      const obIndex = ONBOARD_FLOW.indexOf(id);
+      const badge = onboarding
+        ? obIndex >= 0
+          ? `<span class="st-nav-step num">${obIndex + 1}</span>`
+          : '<small class="st-nav-later">plus tard</small>'
+        : '';
+      return `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${id === tab}">${icon(ico, 'ico ico-sm')}<span>${label}</span>${badge}</button>`;
+    }).join('');
+    body.innerHTML = tabHtml(ctx, w, tab, uiState);
     body.scrollTop = scroll;
   };
 
   const res = await formDialog({
     title: 'Paramètres',
+    headerHtml,
+    footHint: 'Tous les onglets s’enregistrent ensemble.',
     wide: true,
     className: 'settings-dialog',
-    body: '<div class="tabs" role="tablist"></div><div class="settings-body"></div>',
+    body: '<nav class="settings-nav" role="tablist" aria-label="Sections des paramètres"></nav><div class="settings-body"></div>',
     isDirty: () => JSON.stringify(w) !== initialJson,
     actions: [
       { label: 'Annuler', value: 'cancel' },
@@ -367,9 +466,18 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
         const wrap = $('[data-tt-hours-wrap]', form);
         if (wrap) wrap.innerHTML = templateHoursHtml(ctx.cat, w);
       };
+      form.addEventListener('toggle', (e) => {
+        if (e.target.matches('[data-year-details]')) {
+          uiState.yearOpen = e.target.open;
+        }
+      }, true);
       form.addEventListener('input', (e) => {
         const t = e.target;
         showError('');
+        if (t.name === 'exFrom') { uiState.exDraftFrom = t.value; return; }
+        if (t.name === 'exTo') { uiState.exDraftTo = t.value; return; }
+        if (t.name === 'exType') { uiState.exDraftType = t.value === 'conge' ? 'conge' : 'pedago'; return; }
+        if (t.name === 'exTitle') { uiState.exDraftTitle = t.value; return; }
         if (t.dataset.bind) {
           const prev = t.dataset.bind === 'year.debut' ? w.year.debut : t.dataset.bind === 'year.fin' ? w.year.fin : null;
           setPath(w, t.dataset.bind, t.value);
@@ -388,26 +496,17 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
         if (t.dataset.color) {
           w.colors[t.dataset.color] = t.value;
           const item = t.closest('.color-item');
-          if (item) {
-            item.style.setProperty('--c', t.value);
-            const hx = item.querySelector('.color-hex');
-            if (hx) hx.textContent = t.value;
-          }
+          if (item) item.style.setProperty('--c', t.value);
         }
         if (t.dataset.tpl) {
           const cell = w.timetable.template[t.dataset.tpl] || { catalogId: '', locked: false, groupId: '' };
           const prevCatalog = cell.catalogId;
-          const val = t.type === 'checkbox' ? t.checked : t.value;
-          if (t.dataset.field === 'freq') {
-            if (val === 'weekly') delete cell.freq;
-            else cell.freq = val;
-          } else {
-            cell[t.dataset.field] = val;
-          }
+          cell[t.dataset.field] = t.type === 'checkbox' ? t.checked : t.value;
           w.timetable.template[t.dataset.tpl] = cell;
           if (t.dataset.field === 'catalogId') {
             const eSub = cell.catalogId ? entryOf(ctx.cat, w, cell.catalogId) : null;
             if (eSub?.specialist && !cell.locked) cell.locked = true;
+            if (!cell.catalogId) delete cell.freq;
             if (Boolean(prevCatalog) !== Boolean(cell.catalogId) || eSub?.specialist) {
               const key = t.dataset.tpl;
               render(form);
@@ -425,6 +524,12 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
         }
       });
       form.addEventListener('change', (e) => {
+        if (e.target.name === 'exIsRange') {
+          uiState.exIsRange = e.target.checked;
+          if (uiState.exIsRange && uiState.exDraftFrom && !uiState.exDraftTo) uiState.exDraftTo = uiState.exDraftFrom;
+          render(form);
+          return;
+        }
         if (e.target.dataset.rerender !== undefined) {
           const role = roleOf(ctx.cat, w);
           w.profile.subjectIds = [];
@@ -500,19 +605,32 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
             const cell = w.timetable.template[v] || { catalogId: '', locked: false, groupId: '' };
             cell.locked = !cell.locked;
             w.timetable.template[v] = cell;
-            break;
+            render(form);
+            form.querySelector(`[data-op="tpl-lock"][data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
+            return;
+          }
+          case 'tpl-freq': {
+            const cell = w.timetable.template[v] || { catalogId: '', locked: false, groupId: '' };
+            const cur = cell.freq === 'biweekly_a' || cell.freq === 'biweekly_b' ? cell.freq : 'weekly';
+            const next = FREQ_CYCLE[(FREQ_CYCLE.indexOf(cur) + 1) % FREQ_CYCLE.length];
+            if (next === 'weekly') delete cell.freq;
+            else cell.freq = next;
+            w.timetable.template[v] = cell;
+            render(form);
+            form.querySelector(`[data-op="tpl-freq"][data-v="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
+            return;
           }
           case 'tpl-suggest': {
             const hasExisting = Object.values(w.timetable.template).some((t) => t?.catalogId);
             if (hasExisting) {
-              const ok = await confirmDialog('Remplacer votre horaire-type actuel par un horaire de départ adapté à votre profil ?', {
-                title: 'Suggérer un horaire-type', ok: 'Remplacer l’horaire-type',
+              const ok = await confirmDialog('Remplacer votre horaire-type actuel par un exemple adapté à votre profil ?', {
+                title: 'Remplir un exemple d’horaire', ok: 'Remplacer l’horaire-type',
                 details: '<p class="hint">Vos séances déjà placées dans le calendrier ne sont pas touchées.</p>',
               });
               if (!ok) return;
             }
             w.timetable.template = suggestedTemplate(ctx.cat, w);
-            ctx.toast('Horaire-type suggéré — ajustez-le selon votre école.');
+            ctx.toast('Exemple d’horaire rempli — ajustez-le selon votre école.');
             break;
           }
           case 'tpl-copy-mon': {
@@ -574,19 +692,35 @@ export async function openSettings(ctx, startTab = 'annee', { onboarding = false
             stopRoutine(w, v, w.year.debut);
             ctx.toast('Routine arrêtée (séances planifiées retirées).');
             break;
-          case 'ex-add': w.calendarExceptions.push({ date: '', type: 'pedago', titre: '' }); break;
-          case 'ex-range': {
-            const from = form.rangeFrom?.value;
-            const to = form.rangeTo?.value;
-            const type = form.rangeType?.value === 'pedago' ? 'pedago' : 'conge';
-            const titre = (form.rangeTitle?.value || '').trim();
-            if (!isValidISO(from) || !isValidISO(to) || from > to) {
-              showError('Choisissez une date de début et de fin valide pour la plage.');
+          case 'ex-quick-add': {
+            const from = form.exFrom?.value || '';
+            const to = form.exTo?.value || from;
+            const type = form.exType?.value === 'conge' ? 'conge' : 'pedago';
+            const titre = (form.exTitle?.value || '').trim();
+            uiState.exDraftType = type;
+            if (!isValidISO(from)) {
+              showError('Choisissez une date valide.');
+              form.exFrom?.focus();
               return;
             }
-            const added = addExceptionRange(w, from, to, type, titre);
-            ctx.toast(`${added} journée(s) ajoutée(s) (hors fins de semaine).`);
-            break;
+            if (uiState.exIsRange) {
+              if (!isValidISO(to) || from > to) {
+                showError('Choisissez une plage de dates valide.');
+                form.exTo?.focus();
+                return;
+              }
+              const added = addExceptionRange(w, from, to, type, titre);
+              ctx.toast(`${added} journée(s) ajoutée(s) (hors fins de semaine).`);
+            } else {
+              w.calendarExceptions = w.calendarExceptions.filter((x) => x.date !== from);
+              w.calendarExceptions.push({ date: from, type, titre });
+            }
+            uiState.exDraftFrom = '';
+            uiState.exDraftTo = '';
+            uiState.exDraftTitle = '';
+            render(form);
+            form.exFrom?.focus();
+            return;
           }
           case 'ex-qc': {
             const hols = quebecHolidays(w.year.debut, w.year.fin);

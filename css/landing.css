@@ -36,9 +36,9 @@ html.theme-dark .landing::before {
 @keyframes landing-in { from { opacity: 0; } to { opacity: 1; } }
 
 .landing-header {
-  width: min(900px, calc(100% - 2rem)); margin-inline: auto;
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: 1.4rem 0;
+  width: 100%;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  padding: 1.25rem clamp(1.1rem, 2.6vw, 2.2rem);
 }
 .landing-brand { display: flex; flex-direction: column; align-items: flex-start; gap: .12rem; }
 .landing-brand-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
@@ -110,30 +110,31 @@ html.theme-dark .mw-slot.is-accent { background: color-mix(in srgb, var(--accent
 .mw-slot.is-morph-in { animation: mw-appear 540ms var(--ease) both; }
 
 @keyframes mw-appear {
-  from { opacity: .14; filter: blur(1px); transform: translateY(2px) scale(.98); }
-  to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+  0% { opacity: .14; filter: blur(1px); transform: translateY(2px) scale(.98); box-shadow: 0 0 10px color-mix(in srgb, var(--brand-fg) 35%, transparent); }
+  100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); box-shadow: none; }
 }
 
 .mw-vapor {
   position: absolute; border-radius: 999px; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--vc, var(--brand-fg)) 24%, transparent), transparent 72%);
-  filter: blur(4px);
-  animation: mw-vapor-rise 1150ms cubic-bezier(.22, .61, .36, 1) forwards;
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--vc, var(--brand-fg)) 46%, transparent), transparent 72%);
+  filter: blur(5px);
+  animation: mw-vapor-rise 1200ms cubic-bezier(.22, .61, .36, 1) forwards;
 }
 @keyframes mw-vapor-rise {
   0% { opacity: 0; transform: translate(-50%, 0) scale(.82); }
-  28% { opacity: .78; transform: translate(-50%, -6px) scale(1.06); }
-  100% { opacity: 0; transform: translate(-50%, -18px) scale(1.28); }
+  28% { opacity: .92; transform: translate(-50%, -8px) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -22px) scale(1.38); }
 }
 
 .mw-spark {
   position: absolute; border-radius: 50%; pointer-events: none;
   background: var(--vc, var(--brand-fg));
-  animation: mw-spark-float var(--dur, 1050ms) cubic-bezier(.2, .7, .3, 1) var(--delay, 0ms) forwards;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--vc, var(--brand-fg)) 75%, transparent);
+  animation: mw-spark-float var(--dur, 1100ms) cubic-bezier(.2, .7, .3, 1) var(--delay, 0ms) forwards;
 }
 @keyframes mw-spark-float {
-  0% { opacity: 0; transform: translate(0, 0) scale(.5); }
-  25% { opacity: .54; transform: translate(calc(var(--dx) * .35), -5px) scale(1); }
+  0% { opacity: 0; transform: translate(0, 0) scale(.55); }
+  25% { opacity: .88; transform: translate(calc(var(--dx) * .35), -7px) scale(1.08); }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); }
 }
 html.theme-dark .mw-spark { filter: brightness(1.18); }
@@ -152,10 +153,11 @@ html.theme-dark .mw-spark { filter: brightness(1.18); }
 }
 .landing-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
 .landing-card.is-featured {
-  background: color-mix(in srgb, var(--brand) 2.5%, var(--surface));
-  border-color: color-mix(in srgb, var(--brand-fg) 28%, var(--line));
+  background: color-mix(in srgb, var(--brand) 4.5%, var(--surface));
+  border-color: color-mix(in srgb, var(--brand-fg) 38%, var(--line));
+  box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--brand-fg) 22%, transparent), var(--shadow);
 }
-.landing-card.is-featured:hover { border-color: color-mix(in srgb, var(--brand-fg) 50%, var(--line)); }
+.landing-card.is-featured:hover { border-color: color-mix(in srgb, var(--brand-fg) 56%, var(--line)); }
 .landing-card-single { border-left: 3px solid var(--brand-fg); }
 
 .landing-mode-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; width: 100%; margin-bottom: .1rem; }
@@ -264,17 +266,21 @@ html.landing-leaving .landing { opacity: 0; visibility: hidden; transition: opac
 
 @media (prefers-reduced-motion: reduce) {
   .mw-fx { display: none; }
-  .mw-slot { transition: none; }
+  .mw-slot { transition: opacity 550ms ease, background 550ms ease, border-color 550ms ease; }
+  .mw-slot.is-morph-out { opacity: .35; filter: none; transform: none; }
+  .mw-slot.is-morph-in { animation: none; }
 }
 
 @media (max-width: 760px) {
   .landing::before { background-size: 40px 40px; }
-  .landing-header { padding: 1.05rem 0; align-items: flex-start; }
+  .landing-header { padding: 1rem 1.1rem; align-items: flex-start; }
   .landing-brand .brand-title { font-size: 1.55rem; }
   .landing-content { padding: .8rem 0 1.8rem; }
-  .landing-hero { grid-template-columns: 1fr; gap: .8rem; margin-bottom: 1.1rem; }
-  .mini-week { display: none; }
+  .landing-hero { grid-template-columns: 1fr; gap: .9rem; margin-bottom: 1.1rem; }
   .landing-modes { grid-template-columns: 1fr; }
   .landing-card { padding: 1.05rem 1.1rem; }
   .landing-util-bar { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 560px) {
+  .mini-week { display: none; }
 }
