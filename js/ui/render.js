@@ -1,6 +1,6 @@
 import { esc, safeUrl } from '../util.js';
 import { entryOf, selectableEntries, shortNiveau } from '../catalog.js';
-import { periodById, lessonCells } from '../calendar.js';
+import { periodById, lessonCells, teachingPeriods } from '../calendar.js';
 import { isBlankLesson } from '../moves.js';
 import { EVAL_TAG } from '../storage.js';
 import { icon, subjectIcon } from './icons.js';
@@ -26,6 +26,10 @@ export function groupOptions(doc, selected = '', { all = false } = {}) {
   return `${all ? '<option value="">Tous les groupes</option>' : '<option value="">— Aucun —</option>'}${doc.groups
     .map((g) => `<option value="${esc(g.id)}" ${g.id === selected ? 'selected' : ''}>${esc(g.nom || 'Groupe sans nom')}${g.niveauIds.length ? ` (${g.niveauIds.map(shortNiveau).join(', ')})` : ''}</option>`)
     .join('')}`;
+}
+
+export function periodOptions(doc, selected = '') {
+  return teachingPeriods(doc).map((p, i) => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>Période ${i + 1} (${esc(p.debut)}–${esc(p.fin)})</option>`).join('');
 }
 
 export function lessonTitle(cat, doc, l) {

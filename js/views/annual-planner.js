@@ -626,7 +626,7 @@ function renderPickerListInnerHtml(ctx, data, scoped, { presco, pickerFilter, pi
   });
 
   if (!filtered.length) {
-    return `<p class="hint" style="margin:.4rem 0">${pickerFilter === 'unplaced' ? 'Toutes les notions de ce filtre sont déjà placées ! Passez sur « Toutes » pour ajouter des réinvestissements en spirale.' : 'Aucune notion ne correspond à ce filtre.'}</p>`;
+    return `<p class="hint" style="margin:.4rem 0">${!terms.length && pickerFilter === 'unplaced' ? 'Toutes les notions de ce filtre sont déjà placées ! Passez sur « Toutes » pour ajouter des réinvestissements en spirale.' : 'Aucune notion ne correspond à la recherche et aux filtres actifs.'}</p>`;
   }
 
   const bySubj = new Map();

@@ -1,7 +1,7 @@
 // Fictitious demo data, kept in memory only (never written to localStorage).
 import { defaultDoc, normalizeLesson } from './storage.js';
 import { addDays, mondayOf, isSchoolDay, termOf, weekday, inYear } from './calendar.js';
-import { competencesFor } from './catalog.js';
+import { competencesFor, profileSubjectIds } from './catalog.js';
 import { applyTemplate } from './moves.js';
 import { uid } from './util.js';
 
@@ -30,7 +30,7 @@ export function buildDemoDoc(cat, today) {
       .map((date) => ({ date, type: 'pedago', titre: 'Journée pédagogique' })),
   ];
   doc.profile.niveauIds = ['3'];
-  doc.groups = [{ id: 'g1', nom: '3e année — groupe 301', niveauIds: ['3'] }];
+  doc.groups = [{ id: 'g1', nom: '3e année — groupe 301', niveauIds: ['3'], subjectIds: profileSubjectIds(cat, doc), subjectIdsConfigured: true }];
   doc.substitutionBlock = [
     'Local : 301 · Collègue-ressource : classe 302 (voisine)',
     'Accueil : causerie de 10 minutes au tapis, puis lecture silencieuse.',

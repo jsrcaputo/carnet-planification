@@ -10,13 +10,11 @@ export function renderDashboard(ctx, el) {
   const { cat, ui } = ctx;
   const levels = ctx.niveaux();
   const { niveauId } = ui;
-  const subjects = trackedSubjects(cat, doc).filter((s) => scopeNotions([s], niveauId).length);
+  const subjects = trackedSubjects(cat, doc, '', ui.groupId).filter((s) => scopeNotions([s], niveauId).length);
   const selected = subjects.find((s) => s.id === ui.dashboardSubject)?.id || '';
   const counts = notionVisitCounts(doc, ui);
   const mastery = notionMasteryInScope(doc, ui);
   const notions = niveauId ? scopeNotions(subjects, niveauId) : [];
-  const seen = notions.filter((n) => counts.has(n.id)).length;
-  const acquired = notions.filter((n) => mastery.counts.get(n.id) === mastery.total).length;
   const groupName = doc.groups.find((g) => g.id === (ui.groupId || mastery.groupId))?.nom || 'Tous les groupes';
 
   const renderList = (query) => {
@@ -44,11 +42,6 @@ export function renderDashboard(ctx, el) {
   el.innerHTML = `<div class="view-toolbar">
       <div class="view-nav-cluster"><h2 class="view-title">Tableau de bord</h2><span class="term-badge">${esc(doc.year.libelle)}</span></div>
       <span class="hint">${esc(groupName)}${niveauId ? ` · ${esc(niveauName(cat, niveauId))}` : ''}</span>
-    </div>
-    <div class="dash-summary" aria-label="Bilan de l’année">
-      <div class="section-card"><strong class="num">${notions.length}</strong><span>Notions au catalogue</span></div>
-      <div class="section-card"><strong class="num">${seen}</strong><span>Vues au moins une fois</span></div>
-      <div class="section-card"><strong class="num">${acquired}</strong><span>${mastery.total > 1 ? 'Acquises dans tous les groupes' : 'Marquées acquises'}</span></div>
     </div>
     <div class="dash-filters">
       <label class="field">Rechercher une notion

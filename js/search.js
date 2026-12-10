@@ -1,5 +1,5 @@
 import { normalizeText } from './util.js';
-import { entryOf, roleOf, shortNiveau, resolveCompetenceId, STATUT_LABELS, profileSubjectIds } from './catalog.js';
+import { entryOf, roleOf, shortNiveau, resolveCompetenceId, STATUT_LABELS, profileSubjectIds, groupSubjectIds } from './catalog.js';
 import { formatDate, todayISO, diffDays } from './calendar.js';
 import { notionStatuses, statusOf, targetNotionSet } from './coverage.js';
 import { EVAL_TAG } from './storage.js';
@@ -14,7 +14,7 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
     limit = opts.limit ?? 25;
     refDate = opts.refDate || todayISO();
   }
-  const { groupId = '', niveauId = '' } = opts || {};
+  const { groupId = '', niveauId = '', expanded = false } = opts || {};
   const terms = normalizeText(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
   const hit = (text) => {
@@ -23,13 +23,13 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
   };
   const tagLabel = (id) => doc.tagDefs.find((t) => t.id === id)?.label || '';
   const multiGroup = doc.groups.length > 1;
-  const groupName = (id) => (multiGroup ? doc.groups.find((g) => g.id === id)?.nom || '' : '');
+  const groupName = (id) => doc.groups.find((g) => g.id === id)?.nom || '';
 
   const lessons = [];
   for (const l of doc.lessons) {
     const subject = entryOf(cat, doc, l.catalogId);
     const linkedNames = l.linkedCatalogIds.map((id) => entryOf(cat, doc, id)?.nom || '').filter(Boolean);
-    const notionNames = l.notionIds.map((id) => cat.notionById.get(id)?.titre || '').join(' ');
+    const notionNames = l.notionIds.map((id) => cat.notionById.get(id)?._searchNorm || '').join(' ');
     const compNames = l.competenceIds.map((id) => cat.competenceById.get(resolveCompetenceId(cat, id))?.nom || '').join(' ');
     const gName = groupName(l.groupId);
     const hay = [
@@ -44,6 +44,7 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
       const evalTxt = l.tagIds.includes(EVAL_TAG) ? 'Éval.' : '';
       const subjPart = linkedNames.length ? `${subject?.nom || ''} + ${linkedNames.join(', ')}` : subject?.nom;
       lessons.push({
+        titleMatch: hit(l.titre),
         score: groupBias + dist * 2 + upcomingBias,
         item: {
           kind: 'lesson',
@@ -51,27 +52,31 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
           id: l.id,
           date: l.date,
           title: l.titre || subject?.nom || 'Séance',
-          subtitle: [formatDate(l.date, { weekday: 'short', day: 'numeric', month: 'short' }), subjPart, gName, evalTxt, statusTxt].filter(Boolean).join(' · '),
+          subtitle: [formatDate(l.date, { weekday: 'short', day: 'numeric', month: 'short' }), subjPart, multiGroup && gName, evalTxt, statusTxt].filter(Boolean).join(' · '),
           color: subject?.couleur,
         },
       });
     }
   }
-  lessons.sort((a, b) => a.score - b.score);
+  lessons.sort((a, b) => Number(b.titleMatch) - Number(a.titleMatch) || a.score - b.score);
 
   const ideas = [];
   for (const i of doc.ideas) {
     const e = i.catalogId ? entryOf(cat, doc, i.catalogId) : null;
     if (hit(`${i.titre} ${i.notes} ${e?.nom || ''}`)) {
       ideas.push({
-        kind: 'idea',
-        group: 'Bac à idées',
-        id: i.id,
-        title: i.titre || 'Idée',
-        subtitle: `Bac à idées${e ? ` · ${e.nom}` : ''}`,
-        color: e?.couleur,
+        titleMatch: hit(i.titre),
+        item: {
+          kind: 'idea',
+          group: 'Bac à idées',
+          id: i.id,
+          title: i.titre || 'Idée',
+          subtitle: `Bac à idées${e ? ` · ${e.nom}` : ''}`,
+          color: e?.couleur,
+        },
       });
     }
+    ideas.sort((a, b) => Number(b.titleMatch) - Number(a.titleMatch));
   }
 
   const notes = [];
@@ -108,7 +113,8 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
   notes.sort((a, b) => a.score - b.score);
 
   const activeNiveaux = new Set(doc.profile.niveauIds.length ? doc.profile.niveauIds : roleOf(cat, doc)?.niveauxDisponibles || []);
-  const activeSubjects = new Set(profileSubjectIds(cat, doc));
+  const activeGroup = doc.groups.find((g) => g.id === groupId);
+  const activeSubjects = new Set(activeGroup ? groupSubjectIds(cat, doc, activeGroup) : profileSubjectIds(cat, doc));
   const covMap = notionStatuses(doc, { groupId, niveauId });
   const targetSet = targetNotionSet(doc, { groupId, niveauId });
   const notions = [];
@@ -122,6 +128,9 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
     const st = statusOf(covMap, n.id);
     const objLabel = targetSet.has(n.id) ? 'Objectif' : '';
     notions.push({
+      titleMatch: hit(n.titre),
+      categoryMatch: hit(n.categorie),
+      activeLevel: niveauId ? n.niveaux.includes(niveauId) : inLevel,
       rank: (inLevel ? 2 : 0) + (inSubject ? 1 : 0),
       item: {
         kind: 'notion',
@@ -133,16 +142,19 @@ export function search(doc, cat, query, limit = 25, refDate = todayISO(), opts =
       },
     });
   }
-  notions.sort((a, b) => b.rank - a.rank);
+  notions.sort((a, b) => Number(b.titleMatch) - Number(a.titleMatch)
+    || Number(b.activeLevel) - Number(a.activeLevel)
+    || Number(b.categoryMatch) - Number(a.categoryMatch)
+    || b.rank - a.rank);
 
-  const maxLessons = Math.min(lessons.length, 9);
-  const maxIdeas = Math.min(ideas.length, 4);
-  const maxNotes = Math.min(notes.length, 4);
-  const maxNotions = Math.min(notions.length, Math.max(8, limit - maxLessons - maxIdeas - maxNotes));
+  const maxLessons = expanded ? lessons.length : Math.min(lessons.length, 9);
+  const maxIdeas = expanded ? ideas.length : Math.min(ideas.length, 4);
+  const maxNotes = expanded ? notes.length : Math.min(notes.length, 4);
+  const maxNotions = expanded ? notions.length : Math.min(notions.length, Math.max(8, limit - maxLessons - maxIdeas - maxNotes));
   return [
     ...lessons.slice(0, maxLessons).map((x) => x.item),
-    ...ideas.slice(0, maxIdeas),
+    ...ideas.slice(0, maxIdeas).map((x) => x.item),
     ...notes.slice(0, maxNotes).map((x) => x.item),
     ...notions.slice(0, maxNotions).map((x) => x.item),
-  ].slice(0, limit);
+  ].slice(0, expanded ? undefined : limit);
 }

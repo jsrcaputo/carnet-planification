@@ -16,7 +16,7 @@ export function lines(text) {
 }
 
 export function normalizeText(s) {
-  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u02bc]/g, "'").toLowerCase();
 }
 
 export function safeUrl(url) {

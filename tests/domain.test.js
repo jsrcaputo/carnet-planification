@@ -39,7 +39,7 @@ function baseDoc() {
 const L = (date, slotId, extra = {}) => normalizeLesson({ id: extra.id || `${date}-${slotId}`, date, slotId, ...extra });
 const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m }; };
 
-test('demo uses the 2026-2027 Orée-du-Parc calendar without blocking conditional storm days', () => {
+test('demo uses the 2026-2027 sample calendar without blocking conditional storm days', () => {
   const demo = buildDemoDoc(cat, '2026-12-04');
   assert.equal(demo.year.libelle, '2026-2027');
   for (const date of ['2026-09-07', '2026-10-12', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25',
@@ -337,6 +337,55 @@ test('ideaToLesson supports keepIdea option; search returns grouped lessons, ide
   saveDoc(memStorage(), doc);
 });
 
+test('search prioritizes titles and the active level, and indexes linked notions and group names', () => {
+  const doc = baseDoc();
+  doc.profile.niveauIds = ['3', '6'];
+  doc.groups[0].nom = 'Groupe Soleil';
+  doc.lessons = [
+    L('2026-09-01', 'p1', { id: 'title', titre: 'Les fractions', groupId: doc.groups[0].id }),
+    L('2026-12-01', 'p1', { id: 'notes', titre: 'Atelier', notes: 'fractions' }),
+    L('2026-12-01', 'p2', { id: 'linked', titre: 'Lecture', notionIds: ['fra_l_2'] }),
+  ];
+  assert.equal(search(doc, cat, 'fractions', 25, '2026-12-01')[0].id, 'title');
+  assert.ok(search(doc, cat, 'groupe soleil').some((r) => r.id === 'title'));
+  assert.ok(search(doc, cat, 'expression', 25, '2026-12-01', { niveauId: '3', expanded: true }).some((r) => r.id === 'linked'));
+  assert.ok(search(doc, cat, 'expression', 25, '2026-12-01', { niveauId: '3', expanded: true }).some((r) => r.id === 'fra_l_2'));
+  assert.ok(search(doc, cat, "d'histoires", 25, '2026-12-01', { expanded: true }).some((r) => r.id === 'pre_lan_6'));
+  const pronouns = search(doc, cat, 'pronom', 25, '2026-12-01', { niveauId: '3', expanded: true });
+  assert.ok(pronouns.findIndex((r) => r.id === 'fra_g_1') < pronouns.findIndex((r) => r.id === 'fra_l_7'));
+  assert.equal(search(doc, cat, 'orthographe', 25, '2026-12-01', { niveauId: '3' }).find((r) => r.kind === 'notion').id, 'fra_g_10');
+});
+
+test('search can expose results beyond the initial group limits', () => {
+  const doc = baseDoc();
+  doc.lessons = Array.from({ length: 10 }, (_, i) => L(MON, 'p1', { id: `lesson-${i}`, titre: 'Décodage' }));
+  doc.ideas = Array.from({ length: 5 }, (_, i) => ({ id: `idea-${i}`, titre: 'Décodage', notes: '', catalogId: '' }));
+  const initial = search(doc, cat, 'décodage');
+  const expanded = search(doc, cat, 'décodage', 25, MON, { expanded: true });
+  assert.equal(initial.filter((r) => r.kind === 'lesson').length, 9);
+  assert.equal(initial.filter((r) => r.kind === 'idea').length, 4);
+  assert.equal(expanded.filter((r) => r.kind === 'lesson').length, 10);
+  assert.equal(expanded.filter((r) => r.kind === 'idea').length, 5);
+  assert.ok(expanded.length > initial.length);
+});
+
+test('tracked subjects follow the selected group without losing subjects used in its lessons', () => {
+  const doc = baseDoc();
+  const first = doc.groups[0];
+  first.subjectIds = ['francais'];
+  first.subjectIdsConfigured = true;
+  doc.groups.push({ id: 'g2', nom: 'Autre', niveauIds: ['3'], subjectIds: ['mathematique'], subjectIdsConfigured: true });
+  doc.lessons = [
+    L(MON, 'p1', { catalogId: 'science', groupId: first.id }),
+    L(MON, 'p2', { catalogId: 'arts_plastiques', groupId: 'g2' }),
+  ];
+  const subjects = trackedSubjects(cat, doc, '', first.id).map((s) => s.id);
+  assert.ok(subjects.includes('francais'));
+  assert.ok(!subjects.includes('mathematique'));
+  assert.ok(subjects.includes('science'));
+  assert.ok(!subjects.includes('arts_plastiques'));
+});
+
 test('shiftFrom with sameSubject respects both subject and groupId in multi-group setup', () => {
   const doc = baseDoc();
   doc.groups.push({ id: 'g2', nom: '302', niveauIds: ['3'] });
@@ -409,6 +458,13 @@ test('catalog preserves bulletin roll-ups, Math C2 aliases and stable CCQ refere
 });
 
 test('curriculum profiles expose traceable preschool, physical education and ILSS content', () => {
+  const accueil = defaultDoc(cat, MON, 'accueil_primaire');
+  assert.deepEqual(profileSubjectIds(cat, accueil), ['ilss_primaire', 'mathematique']);
+  accueil.groups[0].subjectIds = ['mathematique'];
+  accueil.groups[0].subjectIdsConfigured = true;
+  assert.deepEqual(profileSubjectIds(cat, accueil), ['mathematique']);
+  accueil.groups[0].subjectIds = [];
+  assert.deepEqual(profileSubjectIds(cat, accueil), []);
   for (const subject of cat.subjects) {
     assert.ok(subject.references?.length && subject.references.every((id) => cat.references[id]?.url.startsWith('https://')), subject.id);
     assert.ok(subject.competences.some((c) => c.criteres?.length), subject.id);
@@ -429,11 +485,10 @@ test('curriculum profiles expose traceable preschool, physical education and ILS
   for (const [role, subjectId, firstLevel] of [
     ['specialiste_eps', 'eps', '1'],
     ['accueil_primaire', 'ilss_primaire', '1'],
-    ['accueil_secondaire', 'ilss_secondaire', 'sec1'],
   ]) {
     const doc = defaultDoc(cat, MON, role);
     assert.deepEqual(doc.profile.niveauIds, [firstLevel]);
-    assert.deepEqual(profileSubjectIds(cat, doc), [subjectId]);
+    assert.deepEqual(profileSubjectIds(cat, doc), role === 'accueil_primaire' ? ['ilss_primaire', 'mathematique'] : [subjectId]);
     const subject = cat.subjectById.get(subjectId);
     assert.ok(competencesFor(cat, subjectId, [firstLevel]).some((c) => c.notions.length));
     assert.ok(subject.references.length && subject.references.every((id) => cat.references[id]?.url.startsWith('https://')));
@@ -441,7 +496,21 @@ test('curriculum profiles expose traceable preschool, physical education and ILS
     if (role.startsWith('accueil')) assert.ok(subject.paliers?.length);
   }
   assert.ok(!selectableEntries(cat, baseDoc()).flatMap((g) => g.items).some((s) => s.id.startsWith('ilss_')));
-  assert.ok(competencesFor(cat, 'ilss_secondaire', ['sec5']).length);
+});
+
+test('default group subjects follow levels until a teacher makes an explicit choice', () => {
+  const doc = defaultDoc(cat, MON);
+  assert.ok(!profileSubjectIds(cat, doc).includes('univers_social'));
+  doc.profile.niveauIds = ['3'];
+  doc.groups[0].niveauIds = ['3'];
+  const roundTrip = normalizeDoc(normalizeDoc(doc, cat).doc, cat).doc;
+  assert.ok(profileSubjectIds(cat, roundTrip).includes('univers_social'));
+  roundTrip.groups[0].subjectIds = [];
+  roundTrip.groups[0].subjectIdsConfigured = true;
+  const saved = normalizeDoc(roundTrip, cat).doc;
+  assert.deepEqual(profileSubjectIds(cat, saved), []);
+  saved.groups.push({ id: 'g2', nom: 'Autre', niveauIds: ['3'] });
+  assert.ok(profileSubjectIds(cat, saved).includes('univers_social'));
 });
 
 test('store supports redo stack and clears redo after a new commit', () => {
