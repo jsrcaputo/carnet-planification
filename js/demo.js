@@ -121,7 +121,6 @@ export function buildDemoDoc(cat, today) {
   const ccq = competencesFor(cat, 'ccq', ['3']).flatMap((c) => c.notions);
   const arts = competencesFor(cat, 'arts_plastiques', ['3']).flatMap((c) => c.notions);
   const pickIds = (arr, start, count) => arr.slice(start, start + count).map((n) => n.id);
-  const es3 = ccq.find((n) => n.obligatoireES);
 
   const e1Notions = [...new Set([
     ...pickIds(nf, 0, 4),
@@ -142,7 +141,7 @@ export function buildDemoDoc(cat, today) {
     ...pickIds(nm, 6, 4),
     ...pickIds(nu, 3, 2),
     ...pickIds(sci, 4, 2),
-    ...(es3 ? [es3.id] : []),
+    ...pickIds(ccq, 2, 1),
     ...pickIds(arts, 1, 1),
   ])];
 
@@ -227,7 +226,7 @@ export function buildDemoDoc(cat, today) {
       periode: 'Mai–Juin',
       note: 'Exposition des projets · Activités de clôture',
       couleur: '#0284c7',
-      notionIds: [...(es3 ? [es3.id] : []), ...pickIds(arts, 1, 1)].filter(Boolean),
+      notionIds: [...pickIds(ccq, 2, 1), ...pickIds(arts, 1, 1)],
     },
   ];
   return doc;

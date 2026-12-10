@@ -45,6 +45,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
   const isFresh = isNew || isBlankLesson(original);
   const l = structuredClone(original);
   const presco = isPrescolaire(cat, doc);
+  const accueil = roleOf(cat, doc)?.modeSuivi === 'accueil';
   const termInfo = termWeekInfo(doc, l.date);
 
   const st = {
@@ -201,7 +202,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       <div class="ld-pda-head">
         <span class="ld-pda-summary-left">
           ${icon('book', 'ico ico-sm')}
-          <span>${presco ? 'Programme (Préscolaire)' : 'Programme (PDA)'}</span>
+          <span>${presco ? 'Programme (Préscolaire)' : accueil ? 'Programme (ILSS)' : 'Programme (PDA)'}</span>
           <span class="ld-pda-count" data-pda-count hidden></span>
         </span>
         <button type="button" class="ld-pda-toggle" data-pda-toggle aria-expanded="false">
@@ -479,7 +480,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       const mat = entryOf(cat, doc, (n || c)?.matiereId || '');
       const kind = n ? 'notion' : 'comp';
       return `<button type="button" class="chip" aria-pressed="true" style="--c:${esc(mat?.couleur || '#4338ca')}" data-unpin-${kind}="${esc(id)}" title="Cliquer pour retirer">
-        <span class="chip-dot"></span><span>${c ? 'Comp. : ' : ''}${esc(n?.titre || c?.nom || id)}</span>${n?.obligatoireES ? '<span class="comp-meta-tag is-es">ÉS</span>' : ''}${icon('close', 'ico ico-xs')}
+        <span class="chip-dot"></span><span>${c ? 'Comp. : ' : ''}${esc(n?.titre || c?.nom || id)}</span>${icon('close', 'ico ico-xs')}
       </button>`;
     });
 
@@ -607,7 +608,6 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
               <span class="pda-notion-meta">
                 ${badges}
                 ${isObj ? `<span class="pda-obj-pill">Objectif Ét. ${termInfo.termIndex}</span>` : ''}
-                ${n.obligatoireES ? '<span class="comp-meta-tag is-es" title="Contenu obligatoire en éducation à la sexualité">ÉS</span>' : ''}
                 <span class="pda-cov-pill st-${cov}">${esc(STATUT_LABELS[cov])}</span>
               </span>
             </span>

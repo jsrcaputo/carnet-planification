@@ -1,11 +1,11 @@
 import { esc, uid } from '../util.js';
-import { roleOf, shortNiveau, entryOf, profileSubjectIds } from '../catalog.js';
+import { roleOf, shortNiveau, entryOf, profileSubjectIds, selectableEntries } from '../catalog.js';
 import {
   DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours, formatDate,
   quebecHolidays, holidayRanges, schoolDayCount, periodById,
   mondayOf, todayISO, schoolDays, templateCellActiveOn, weekParity, firstWeekdayOnOrAfter,
 } from '../calendar.js';
-import { normalizeDoc, MAX_PERIODS, MIN_PERIODS, substitutionTemplateFor } from '../storage.js';
+import { normalizeDoc, MAX_PERIODS, MIN_PERIODS, YEAR_TERM_COUNTS, setYearTermCount, substitutionTemplateFor } from '../storage.js';
 import { generateRoutine, stopRoutine, suggestedTemplate } from '../moves.js';
 import { formDialog, confirmDialog, $ } from './dom.js';
 import { subjectOptions } from './render.js';
@@ -399,10 +399,7 @@ function tabHtml(ctx, w, tab, uiState) {
   if (tab === 'profil') {
     const role = roleOf(cat, w);
     const singleGroup = w.groups.length === 1 && !role?.multiGroupes;
-    const activeNiv = new Set(w.profile.niveauIds.length ? w.profile.niveauIds : role?.niveauxDisponibles || []);
-    const activeSubjIds = new Set(profileSubjectIds(cat, w));
-    const hasCustomSubjects = Array.isArray(w.profile.subjectIds) && w.profile.subjectIds.length > 0;
-    const availSubjects = cat.subjects.filter((s) => s.niveaux.some((n) => activeNiv.has(n)) || activeSubjIds.has(s.id));
+    const activeSubjIds = profileSubjectIds(cat, w);
     const specialists = w.customBlocks.map((b, i) => ({ b, i })).filter(({ b }) => b.specialist);
     const existingSpecNames = new Set(w.customBlocks.map((b) => b.nom.trim().toLowerCase()));
     const availPresets = SPECIALIST_PRESETS.filter((p) => !existingSpecNames.has(p.nom.toLowerCase()));
@@ -426,17 +423,16 @@ function tabHtml(ctx, w, tab, uiState) {
       <fieldset class="field"><legend>Niveau(x) enseigné(s)</legend><div class="chips">
         ${(role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="profile-niveau" data-v="${esc(nv)}" aria-pressed="${w.profile.niveauIds.includes(nv)}">${esc(cat.niveaux.find((n) => n.id === nv)?.nom || nv)}</button>`).join('')}
       </div></fieldset>
-      <fieldset class="field">
-        <legend>Matières que j’enseigne ${hasCustomSubjects ? `<button type="button" class="link-btn" style="font-size:.76rem;margin-left:.45rem" data-op="profile-subjects-reset">Réinitialiser selon le profil</button>` : ''}</legend>
+      <div class="field">
+        <strong>${role?.modeSuivi === 'prescolaire' ? 'Domaines de développement' : 'Matières du profil'}</strong>
         <div class="chips">
-          ${availSubjects.map((s) => {
-            const e = entryOf(cat, w, s.id);
-            const on = activeSubjIds.has(s.id);
-            return `<button type="button" class="chip" data-op="profile-subject" data-v="${esc(s.id)}" aria-pressed="${on}" style="--c:${esc(e?.couleur || s.couleur)}"><span class="chip-dot"></span><span>${esc(s.nom)}</span></button>`;
+          ${activeSubjIds.map((id) => {
+            const e = entryOf(cat, w, id);
+            return `<span class="chip" style="--c:${esc(e.couleur)};cursor:default"><span class="chip-dot"></span><span>${esc(e.nom)}</span></span>`;
           }).join('')}
         </div>
-        <small class="hint">Cliquez pour activer ou retirer les matières de votre tâche (sélecteurs et suivi annuel).</small>
-      </fieldset>
+        <small class="hint">Tous les éléments de ce périmètre sont inclus dans le suivi annuel.</small>
+      </div>
     </section>
 
     <section class="st-section">
@@ -487,6 +483,9 @@ function tabHtml(ctx, w, tab, uiState) {
             <label class="field">Libellé <input data-bind="year.libelle" value="${esc(w.year.libelle)}" placeholder="Ex. : 2026-2027"></label>
             <label class="field">Début de l’année <input type="date" data-bind="year.debut" value="${esc(w.year.debut)}"></label>
             <label class="field">Fin de l’année <input type="date" data-bind="year.fin" value="${esc(w.year.fin)}"></label>
+            <label class="field">Nombre d’étapes
+              <select name="yearTermCount">${YEAR_TERM_COUNTS.map((count) => `<option value="${count}" ${w.year.terms.length === count ? 'selected' : ''}>${count}</option>`).join('')}</select>
+            </label>
           </div>
           <div class="st-terms-list">
             ${w.year.terms.map((t, i) => `<div class="st-term-row">
@@ -496,7 +495,7 @@ function tabHtml(ctx, w, tab, uiState) {
               <input type="date" data-bind="year.terms.${i}.fin" value="${esc(t.fin)}" aria-label="Étape ${i + 1} fin">
             </div>`).join('')}
           </div>
-          <p class="hint" style="margin:0">Les 3 étapes doivent se suivre sans chevauchement. Modifier les bornes de l’année ajuste automatiquement le début de l’Étape 1 et la fin de l’Étape 3 s’ils coïncidaient.</p>
+          <p class="hint" style="margin:0">Les étapes se suivent sans chevauchement. Modifier les bornes de l’année ajuste celles des première et dernière étapes si elles coïncidaient. En mode 4 étapes, la dernière étape est divisée en deux au départ ; les pondérations du bulletin ne sont pas appliquées.</p>
         </div>
       </details>
     </section>
@@ -617,7 +616,8 @@ function tabHtml(ctx, w, tab, uiState) {
   }
 
   if (tab === 'perso') {
-    const ids = [...new Set([...profileSubjectIds(cat, w), ...cat.subjects.filter((s) => s.niveaux.some((n) => w.profile.niveauIds.includes(n))).map((s) => s.id), ...cat.blocks.filter((b) => !b.separateur).map((b) => b.id)])];
+    const ids = [...selectableEntries(cat, w, { onlySubjects: true }).flatMap((g) => g.items.map((s) => s.id)),
+      ...cat.blocks.filter((b) => !b.separateur).map((b) => b.id)];
     const otherBlocks = w.customBlocks.map((b, i) => ({ b, i })).filter(({ b }) => !b.specialist);
     return `<section class="st-section">
       <div class="st-section-head">
@@ -749,9 +749,10 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
             const el = form.querySelector('[data-bind="year.terms.0.debut"]');
             if (el) el.value = t.value;
           }
-          if (t.dataset.bind === 'year.fin' && w.year.terms[2] && w.year.terms[2].fin === prev) {
-            w.year.terms[2].fin = t.value;
-            const el = form.querySelector('[data-bind="year.terms.2.fin"]');
+          const lastIndex = w.year.terms.length - 1;
+          if (t.dataset.bind === 'year.fin' && w.year.terms[lastIndex]?.fin === prev) {
+            w.year.terms[lastIndex].fin = t.value;
+            const el = form.querySelector(`[data-bind="year.terms.${lastIndex}.fin"]`);
             if (el) el.value = t.value;
           }
           if (t.dataset.bind.startsWith('timetable.periods.')) refreshHours();
@@ -793,6 +794,18 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
         }
       });
       form.addEventListener('change', (e) => {
+        if (e.target.name === 'yearTermCount') {
+          const error = setYearTermCount(w, Number(e.target.value));
+          if (error) {
+            e.target.value = String(w.year.terms.length);
+            showError(error);
+          } else {
+            uiState.yearOpen = true;
+            render(form);
+            form.elements.yearTermCount.focus();
+          }
+          return;
+        }
         if (e.target.name === 'exIsRange') {
           uiState.exIsRange = e.target.checked;
           if (uiState.exIsRange && uiState.exDraftFrom && !uiState.exDraftTo) uiState.exDraftTo = uiState.exDraftFrom;
@@ -801,7 +814,6 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
         }
         if (e.target.dataset.rerender !== undefined) {
           const role = roleOf(ctx.cat, w);
-          w.profile.subjectIds = [];
           w.profile.niveauIds = w.profile.niveauIds.filter((n) => role.niveauxDisponibles.includes(n));
           if (!w.profile.niveauIds.length && role.niveauxDisponibles.length) w.profile.niveauIds = [role.niveauxDisponibles[0]];
           syncProfileGroups(w);
@@ -821,19 +833,6 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
           case 'profile-niveau':
             w.profile.niveauIds = tog(w.profile.niveauIds, v);
             syncProfileGroups(w);
-            break;
-          case 'profile-subject': {
-            const cur = profileSubjectIds(ctx.cat, w);
-            const next = tog(cur, v);
-            if (!next.length) {
-              showError('Gardez au moins une matière enseignée dans votre profil.');
-              return;
-            }
-            w.profile.subjectIds = next;
-            break;
-          }
-          case 'profile-subjects-reset':
-            w.profile.subjectIds = [];
             break;
           case 'spec-preset':
             w.customBlocks.push({
@@ -867,6 +866,7 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
             if (gid) {
               for (const cell of Object.values(w.timetable.template)) if (cell.groupId === gid) cell.groupId = '';
               w.annualTargets = w.annualTargets.filter((t) => t.groupId !== gid);
+              w.notionMastery = w.notionMastery.filter((m) => m.groupId !== gid);
             }
             break;
           }

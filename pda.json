@@ -1,8 +1,218 @@
 {
   "meta": {
-    "version": "1.3.0",
-    "source": "PFEQ, Progressions des apprentissages (PDA), Programme-cycle de l'éducation préscolaire, CCQ, Cadres d'évaluation et Apprentissages à prioriser (MEQ)",
-    "description": "Banque pédagogique globale filtrable par rôle, cycle et niveau, incluant les repères de progression officiels du MEQ (en développement, attendu en fin d'année, réinvesti).",
+    "version": "1.4.0",
+    "source": "Ministère de l’Éducation du Québec : programmes du PFEQ, progressions des apprentissages, cadres d’évaluation et paliers ILSS.",
+    "description": "Banque de planification sélective par rôle, cycle et niveau. Elle ne remplace pas les documents ministériels et ne certifie pas les progressions, pondérations ou priorités du catalogue.",
+    "noteReferences": "Toute notion sans référence individuelle (« reference ») n'a pas été vérifiée ligne par ligne. Une référence individuelle indique le passage d'appui, pas une validation de tous les champs de la notion. Les critères sont des résumés de planification ; les repères de rétroaction sont signalés. En arts, le cadre disciplinaire s'applique au primaire seulement ; au préscolaire, les activités relèvent de l'éveil aux arts du Programme-cycle.",
+    "notePorteePrescolaire": "Les portées à 4 et 5 ans sont des exemples de jeu et d'observation à adapter au cheminement de l’enfant. Les attentes ministérielles s’apprécient en fin de cycle, et non comme des cibles annuelles par notion.",
+    "references": {
+      "presco_programme": {
+        "titre": "Programme-cycle de l’éducation préscolaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/prescolaire/Programme-cycle-prescolaire.pdf",
+        "version": "2e édition, 2023"
+      },
+      "presco_axes": {
+        "titre": "Domaines de développement, compétences, axes de développement et composantes",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/prescolaire/Prescolaire-tableau-domaines-competences.pdf"
+      },
+      "presco_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Éducation préscolaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/prescolaire/Cadre-evaluation-prescolaire.pdf"
+      },
+      "fra_programme": {
+        "titre": "PFEQ — Français, langue d’enseignement, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-francais-langue-enseignement-primaire.pdf",
+        "version": "Programme en vigueur en 2026-2027, avant l’implantation du programme actualisé"
+      },
+      "fra_pda": {
+        "titre": "Progression des apprentissages — Français, langue d’enseignement, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-francais-langue-enseignement-primaire.pdf",
+        "version": "24 août 2009 ; ajout du volet Communication orale le 22 août 2011"
+      },
+      "fra_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Français, langue d’enseignement, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-francais-langue-enseignement-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "mat_programme": {
+        "titre": "PFEQ — Mathématique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-mathematique-primaire.pdf"
+      },
+      "mat_pda": {
+        "titre": "Progression des apprentissages — Mathématique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-mathematique-primaire.pdf",
+        "version": "6 octobre 2009"
+      },
+      "mat_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Mathématique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-mathematique-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "us_programme": {
+        "titre": "PFEQ — Géographie, histoire et éducation à la citoyenneté, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-univers-social-primaire.pdf"
+      },
+      "us_pda": {
+        "titre": "Progression des apprentissages — Géographie, histoire et éducation à la citoyenneté, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-univers-social-primaire.pdf",
+        "version": "14 septembre 2009"
+      },
+      "us_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Géographie, histoire et éducation à la citoyenneté, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-univers-social-primaire.pdf",
+        "version": "21 avril 2011 — 2e et 3e cycles"
+      },
+      "sci_programme": {
+        "titre": "PFEQ — Science et technologie, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-science-technologie-primaire.pdf"
+      },
+      "sci_pda": {
+        "titre": "Progression des apprentissages — Science et technologie, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-science-technologie-primaire.pdf",
+        "version": "24 août 2009"
+      },
+      "sci_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Science et technologie, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-science-technologie-primaire.pdf",
+        "version": "21 avril 2011 — 2e et 3e cycles"
+      },
+      "ccq_programme": {
+        "titre": "PFEQ — Culture et citoyenneté québécoise, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-culture-citoyennete-quebecoise-Primaire.pdf"
+      },
+      "ccq_pda": {
+        "titre": "Progression des apprentissages — Culture et citoyenneté québécoise, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-culture-citoyennete-quebecoise-primaire.pdf",
+        "version": "2e édition, 2024"
+      },
+      "ccq_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Culture et citoyenneté québécoise, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-culture-citoyennete-quebecoise-primaire.pdf"
+      },
+      "als_programme_c1": {
+        "titre": "PFEQ — Anglais, langue seconde, primaire, 1er cycle",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-anglais-langue-seconde-1er-cycle-primaire.pdf"
+      },
+      "als_programme_c2_c3": {
+        "titre": "PFEQ — Anglais, langue seconde, primaire, 2e et 3e cycles",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-anglais-langue-seconde-2e-3e-cycles-primaire.pdf"
+      },
+      "als_pda": {
+        "titre": "Progression des apprentissages — Anglais, langue seconde, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-anglais-langue-seconde-primaire.pdf",
+        "version": "24 août 2009"
+      },
+      "als_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Anglais, langue seconde, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-anglais-langue-seconde-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "ap_programme": {
+        "titre": "PFEQ — Arts plastiques, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-arts-plastiques-primaire.pdf"
+      },
+      "ap_pda": {
+        "titre": "Progression des apprentissages — Arts plastiques, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-arts-plastiques-primaire.pdf",
+        "version": "24 août 2009"
+      },
+      "ap_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Arts plastiques, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluatioon-arts-plastiques-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "mus_programme": {
+        "titre": "PFEQ — Musique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-musique-primaire.pdf"
+      },
+      "mus_pda": {
+        "titre": "Progression des apprentissages — Musique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-musique-primaire.pdf",
+        "version": "24 août 2009"
+      },
+      "mus_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Musique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-musique-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "ad_programme": {
+        "titre": "PFEQ — Art dramatique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-art-dramatique-primaire.pdf"
+      },
+      "ad_pda": {
+        "titre": "Progression des apprentissages — Art dramatique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-art-dramatique-primaire.pdf",
+        "version": "24 août 2009"
+      },
+      "ad_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Art dramatique, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-art-dramatique-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "dan_programme": {
+        "titre": "PFEQ — Danse, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-danse-primaire.pdf"
+      },
+      "dan_pda": {
+        "titre": "Progression des apprentissages — Danse, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-danse-primaire.pdf",
+        "version": "24 août 2009"
+      },
+      "dan_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Danse, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-danse-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "eps_programme": {
+        "titre": "PFEQ — Éducation physique et à la santé, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-education-physique-primaire.pdf"
+      },
+      "eps_pda": {
+        "titre": "Progression des apprentissages — Éducation physique et à la santé, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/progressions-apprentissages/PFEQ-progression-apprentissages-education-physique-primaire.pdf",
+        "version": "24 août 2009"
+      },
+      "eps_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Éducation physique et à la santé, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-education-physique-primaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "ilss_pri_programme": {
+        "titre": "PFEQ — Intégration linguistique, scolaire et sociale, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/programmes/PFEQ-integration-linguistique-scolaire-sociale-primaire.pdf",
+        "version": "2014"
+      },
+      "ilss_pri_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Intégration linguistique, scolaire et sociale, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/primaire/francais/PFEQ-cadre-evaluation-integration-linguistique-scolaire-sociale-primaire.pdf",
+        "version": "Décembre 2014"
+      },
+      "ilss_pri_paliers": {
+        "titre": "Paliers pour l’évaluation du français — ILSS, primaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/primaire/PFEQ-paliers-evaluation-integration-scolaire-linguistique-primaire.pdf",
+        "version": "Décembre 2014"
+      },
+      "ilss_sec_programme": {
+        "titre": "PFEQ — Intégration linguistique, scolaire et sociale, secondaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/secondaire/programmes/PFEQ-integration-linguistique-scolaire-sociale-secondaire.pdf"
+      },
+      "ilss_sec_pda": {
+        "titre": "Progression des apprentissages — Intégration linguistique, scolaire et sociale, secondaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/secondaire/progressions-apprentissages/PFEQ-progression-apprentissages-integration-linguistique-scolaire-sociale-secondaire.pdf",
+        "version": "20 août 2010"
+      },
+      "ilss_sec_cadre": {
+        "titre": "Cadre d’évaluation des apprentissages — Intégration linguistique, scolaire et sociale, secondaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/cadres-evaluation/secondaire/francais/PFEQ-cadre-evaluation-integration-linguistique-scolaire-sociale-secondaire.pdf",
+        "version": "21 avril 2011"
+      },
+      "ilss_sec_paliers": {
+        "titre": "Paliers pour l’évaluation du français — ILSS, secondaire",
+        "url": "https://cdn-contenu.quebec.ca/cdn-contenu/education/pfeq/secondaire/PFEQ-paliers-evaluation-integration-scolaire-linguistique-secondaire.pdf",
+        "version": "2011"
+      }
+    },
+    "notePaliersILSS": "Les cinq paliers sont propres à chaque ordre d’enseignement et décrivent un continuum en français, sans correspondance avec l’année scolaire ou le cycle. Les notions de cette banque regroupent plusieurs apprentissages et ne reçoivent pas de palier. La PDA secondaire précise la progression par palier ; au primaire, le programme présente la progression des compétences et aucun document de PDA distinct n’est répertorié sur la page ministérielle.",
     "statutsPlanif": [
       "a_voir",
       "planifie",
@@ -206,6 +416,55 @@
       "matieresParDefaut": [
         "danse"
       ]
+    },
+    {
+      "id": "specialiste_eps",
+      "nom": "Spécialiste — Éducation physique et à la santé (EPS)",
+      "niveauxDisponibles": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "eps"
+      ]
+    },
+    {
+      "id": "accueil_primaire",
+      "nom": "Accueil — ILSS au primaire",
+      "niveauxDisponibles": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "modeSuivi": "accueil",
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "ilss_primaire"
+      ]
+    },
+    {
+      "id": "accueil_secondaire",
+      "nom": "Accueil — ILSS au secondaire",
+      "niveauxDisponibles": [
+        "sec1",
+        "sec2",
+        "sec3",
+        "sec4",
+        "sec5"
+      ],
+      "modeSuivi": "accueil",
+      "multiGroupes": true,
+      "matieresParDefaut": [
+        "ilss_secondaire"
+      ]
     }
   ],
   "niveaux": [
@@ -248,6 +507,31 @@
       "id": "6",
       "nom": "6e année",
       "cycle": "c3"
+    },
+    {
+      "id": "sec1",
+      "nom": "1re secondaire",
+      "cycle": "sec_c1"
+    },
+    {
+      "id": "sec2",
+      "nom": "2e secondaire",
+      "cycle": "sec_c1"
+    },
+    {
+      "id": "sec3",
+      "nom": "3e secondaire",
+      "cycle": "sec_c2"
+    },
+    {
+      "id": "sec4",
+      "nom": "4e secondaire",
+      "cycle": "sec_c2"
+    },
+    {
+      "id": "sec5",
+      "nom": "5e secondaire",
+      "cycle": "sec_c2"
     }
   ],
   "blocsHorsMatieres": [
@@ -368,6 +652,11 @@
     {
       "id": "presco_physique",
       "nom": "Domaine physique et moteur",
+      "references": [
+        "presco_programme",
+        "presco_axes",
+        "presco_cadre"
+      ],
       "couleur": "#10b981",
       "niveaux": [
         "presco4",
@@ -377,6 +666,39 @@
         {
           "id": "pre_phy_c1",
           "nom": "Accroître son développement physique et moteur",
+          "axes": [
+            {
+              "nom": "Motricité",
+              "composantes": [
+                "Exploration sensorielle",
+                "Conscience du corps",
+                "Motricité globale",
+                "Motricité fine",
+                "Repères dans l’espace",
+                "Repères dans le temps",
+                "Découverte de la latéralité",
+                "Variété des façons de bouger"
+              ]
+            },
+            {
+              "nom": "Saines habitudes de vie",
+              "composantes": [
+                "Découverte des aliments",
+                "Façons de se détendre",
+                "Pratiques d’hygiène",
+                "Attention à la sécurité"
+              ]
+            }
+          ],
+          "attenteFinCycle": "L’enfant gagne en aisance et en précision, reconnaît ses possibilités motrices et adapte ses gestes à l’espace et aux autres. Il met en pratique des règles d’hygiène et de sécurité.",
+          "criteres": [
+            "Observer la variété des gestes, l’ajustement de l’équilibre et la précision en jeu.",
+            "Observer comment l’enfant adapte ses déplacements aux autres et reprend les habitudes de sécurité, d’hygiène ou de détente."
+          ],
+          "referenceCriteres": {
+            "id": "presco_programme",
+            "repere": "Domaine physique et moteur — Éléments d’observation et attentes de fin de l’éducation préscolaire"
+          },
           "notions": [
             {
               "id": "pre_phy_1",
@@ -386,9 +708,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Dans un parcours libre, essayer de franchir un coussin, rouler un ballon ou retrouver son équilibre après un saut.",
+                "presco5": "Dans un circuit inventé en équipe, enchaîner un déplacement et un lancer puis ajuster son élan selon le matériel."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Physique et moteur — Motricité : motricité globale"
               },
               "essentiel": true
             },
@@ -400,9 +726,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Construire en pâte à modeler ou transférer de gros objets avec une pince pour essayer différentes prises.",
+                "presco5": "Fabriquer un accessoire pour un jeu symbolique : choisir ses outils, découper ou dessiner selon le détail recherché."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Physique et moteur — Motricité : motricité fine"
               },
               "essentiel": true
             },
@@ -414,9 +744,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Dans un jeu de miroir, montrer ou bouger la partie du corps imitée, sans imposer un côté.",
+                "presco5": "Inventer des postures à faire en duo et remarquer quel côté aide le mieux à tenir ou à manier un objet, sans imposer de préférence."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Physique et moteur — Motricité : schéma corporel et latéralité"
               },
               "essentiel": true
             },
@@ -428,9 +762,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Suivre des consignes ludiques comme passer sous un ruban, s’arrêter au tambour ou repartir.",
+                "presco5": "Préparer un trajet pour une figurine et le refaire soi-même en décrivant l’ordre et l’emplacement de quelques étapes."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Physique et moteur — Motricité : organisation spatiale et temporelle"
               },
               "essentiel": true
             },
@@ -442,25 +780,50 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "À la collation, explorer les aliments sans obligation de goûter et retrouver la routine de lavage des mains avec des images.",
+                "presco5": "Revenir d’un jeu actif, choisir une façon de retrouver son calme et expliquer une règle de sécurité utile au groupe."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Physique et moteur — Saines habitudes de vie : alimentation, détente, hygiène et sécurité"
               },
               "essentiel": true
             },
             {
               "id": "pre_phy_6",
               "titre": "Jeu actif, activités physiques extérieures et plaisir de bouger",
-              "categorie": "Saines habitudes de vie",
+              "categorie": "Motricité",
               "niveaux": [
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Dehors, choisir de marcher sur une ligne, transporter un objet ou imiter une démarche d’animal.",
+                "presco5": "Proposer une variante à un jeu de déplacement dehors pour qu’il reste agréable et que chacun trouve une façon d’y participer."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Physique et moteur — Motricité : différentes façons de bouger"
               },
               "essentiel": true
+            },
+            {
+              "id": "pre_phy_7",
+              "titre": "Exploration sensorielle des matières et des objets",
+              "categorie": "Motricité",
+              "niveaux": [
+                "presco4",
+                "presco5"
+              ],
+              "portee": {
+                "presco4": "Dans un bac, manipuler librement des matières et montrer celles qui piquent, roulent ou font du bruit.",
+                "presco5": "Lors d’une promenade, comparer deux objets naturels à l’aide de plusieurs sens puis expliquer l’indice utilisé pour les distinguer."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Physique et moteur — Motricité : perceptions sensorielles"
+              }
             }
           ]
         }
@@ -469,6 +832,11 @@
     {
       "id": "presco_affectif",
       "nom": "Domaine affectif",
+      "references": [
+        "presco_programme",
+        "presco_axes",
+        "presco_cadre"
+      ],
       "couleur": "#f43f5e",
       "niveaux": [
         "presco4",
@@ -478,6 +846,33 @@
         {
           "id": "pre_aff_c1",
           "nom": "Construire sa conscience de soi",
+          "axes": [
+            {
+              "nom": "Connaissance de soi",
+              "composantes": [
+                "Reconnaissance de ses besoins",
+                "Reconnaissance de ses caractéristiques",
+                "Expression de ses émotions",
+                "Régulation de ses émotions"
+              ]
+            },
+            {
+              "nom": "Sentiment de confiance en soi",
+              "composantes": [
+                "Essais en autonomie",
+                "Réactions avec assurance"
+              ]
+            }
+          ],
+          "attenteFinCycle": "L’enfant identifie mieux ses besoins, intérêts et forces, fait des choix et s’engage dans des défis à sa mesure. Il peut réguler ses émotions avec l’accompagnement d’un adulte.",
+          "criteres": [
+            "Observer comment l’enfant exprime ses besoins et émotions, exerce ses choix et sollicite un appui.",
+            "Observer les initiatives, les essais pour relever un défi et les moyens de retrouver son calme."
+          ],
+          "referenceCriteres": {
+            "id": "presco_programme",
+            "repere": "Domaine affectif — Éléments d’observation et attentes de fin de l’éducation préscolaire"
+          },
           "notions": [
             {
               "id": "pre_aff_1",
@@ -487,9 +882,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Pendant le jeu libre, choisir un espace ou signaler avec un geste ou une image un besoin de pause ou d’aide.",
+                "presco5": "Dans un échange sur les jeux de la classe, dire ce qu’on aime faire, repérer une force ou choisir une aide selon son besoin."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Affectif — Connaissance de soi : besoins et caractéristiques"
               },
               "essentiel": true
             },
@@ -501,9 +900,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Essayer un nouveau matériel avec un adulte proche et montrer une petite réussite dont on est fier.",
+                "presco5": "Choisir un défi de construction, expliquer ce qu’on pense pouvoir essayer et recommencer ou solliciter un coup de main."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Affectif — Sentiment de confiance en soi : assurance"
               },
               "essentiel": true
             },
@@ -515,9 +918,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "À partir d’une marionnette, reconnaître ou mimer une émotion puis découvrir un moyen d’apaisement accompagné.",
+                "presco5": "Après une frustration en jeu, nommer ce qui aide et essayer une stratégie connue avec le soutien de l’adulte si nécessaire."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Affectif — Connaissance de soi : expression et régulation des émotions"
               },
               "essentiel": true
             },
@@ -529,9 +936,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Pendant l’habillage, choisir une première action à faire et s’appuyer sur des images ou un adulte.",
+                "presco5": "Préparer le matériel d’un atelier choisi, le ranger et déterminer l’étape où demander un soutien."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Affectif — Sentiment de confiance en soi : autonomie"
               },
               "essentiel": true
             }
@@ -542,6 +953,11 @@
     {
       "id": "presco_social",
       "nom": "Domaine social",
+      "references": [
+        "presco_programme",
+        "presco_axes",
+        "presco_cadre"
+      ],
       "couleur": "#f59e0b",
       "niveaux": [
         "presco4",
@@ -551,6 +967,34 @@
         {
           "id": "pre_soc_c1",
           "nom": "Vivre des relations harmonieuses avec les autres",
+          "axes": [
+            {
+              "nom": "Appartenance au groupe",
+              "composantes": [
+                "Ouverture aux autres",
+                "Participation à la vie du groupe",
+                "Collaboration"
+              ]
+            },
+            {
+              "nom": "Habiletés sociales",
+              "composantes": [
+                "Appropriation graduelle des règles de vie",
+                "Création de liens",
+                "Régulation des comportements",
+                "Résolution de différends"
+              ]
+            }
+          ],
+          "attenteFinCycle": "L’enfant contribue à la vie du groupe, adapte ses réactions, partage ou apporte de l’aide. Avec un adulte, il essaie différentes façons de résoudre un désaccord.",
+          "criteres": [
+            "Observer les façons de rejoindre un jeu, d’écouter, de proposer de l’aide ou de contribuer à une tâche commune.",
+            "Observer l’ajustement aux règles et la recherche de solutions lors d’un désaccord, en notant le soutien offert."
+          ],
+          "referenceCriteres": {
+            "id": "presco_programme",
+            "repere": "Domaine social — Éléments d’observation et attentes de fin de l’éducation préscolaire"
+          },
           "notions": [
             {
               "id": "pre_soc_1",
@@ -560,23 +1004,31 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Se joindre à un jeu collectif en transportant des blocs ou en tenant un rôle suggéré.",
+                "presco5": "Organiser un jeu de magasin avec des pairs, se répartir les rôles et revoir le partage du matériel ensemble."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Social — Appartenance au groupe : participation et collaboration"
               },
               "essentiel": true
             },
             {
               "id": "pre_soc_2",
               "titre": "Intégrer les règles de vie et réguler son comportement",
-              "categorie": "Appartenance au groupe",
+              "categorie": "Habiletés sociales",
               "niveaux": [
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Dans un jeu de bulles, attendre un tour avec un objet-repère ou suivre un signal pour s’arrêter.",
+                "presco5": "Convenir d’une règle pour un jeu à plusieurs et expliquer comment l’ajuster si des enfants n’ont pas pu jouer."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Social — Habiletés sociales : règles de vie et régulation du comportement"
               },
               "essentiel": true
             },
@@ -588,9 +1040,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Inviter un pair par un regard, un geste ou en lui offrant une figurine pendant un jeu parallèle.",
+                "presco5": "Accueillir le choix d’un autre enfant et adapter le scénario du jeu pour lui faire une place."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Social — Appartenance au groupe : ouverture ; habiletés sociales : création de liens"
               },
               "essentiel": true
             },
@@ -602,9 +1058,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Avec un adulte, signaler un désaccord sur un jouet et choisir une solution concrète, comme alterner.",
+                "presco5": "Écouter le point de vue d’un pair au sujet d’un espace de jeu, puis convenir d’un essai et voir ensemble s’il aide."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Social — Habiletés sociales : résolution de différends"
               },
               "essentiel": true
             }
@@ -615,6 +1075,11 @@
     {
       "id": "presco_langagier",
       "nom": "Domaine langagier",
+      "references": [
+        "presco_programme",
+        "presco_axes",
+        "presco_cadre"
+      ],
       "couleur": "#3b82f6",
       "niveaux": [
         "presco4",
@@ -624,6 +1089,36 @@
         {
           "id": "pre_lan_c1",
           "nom": "Communiquer à l'oral et à l'écrit",
+          "axes": [
+            {
+              "nom": "Langage oral",
+              "composantes": [
+                "Interactions verbales et non verbales",
+                "Manifestations de la compréhension",
+                "Enrichissement du vocabulaire",
+                "Variété des énoncés",
+                "Conscience phonologique"
+              ]
+            },
+            {
+              "nom": "Langage écrit",
+              "composantes": [
+                "Interactions avec l’écrit",
+                "Conventions de la lecture et de l’écriture",
+                "Découverte des usages de l’écrit",
+                "Connaissance des lettres de l’alphabet"
+              ]
+            }
+          ],
+          "attenteFinCycle": "L’enfant s’intéresse à l’oral et à l’écrit, se fait comprendre et montre sa compréhension. Il tente de lire ou d’écrire, repère des syllabes, des rimes et des phonèmes, et connaît le nom et le son de la plupart des lettres majuscules et minuscules.",
+          "criteres": [
+            "Observer les façons de comprendre et de s’exprimer en conversation, en jeu et autour d’un récit.",
+            "Observer l’intérêt pour l’écrit et les essais spontanés de lecture, d’écriture ou de jeux avec les sons."
+          ],
+          "referenceCriteres": {
+            "id": "presco_programme",
+            "repere": "Domaine langagier — Éléments d’observation et attentes de fin de l’éducation préscolaire"
+          },
           "notions": [
             {
               "id": "pre_lan_1",
@@ -633,9 +1128,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Au coin cuisine, demander ou offrir quelque chose par geste ou avec quelques mots et réagir à ce que dit un pair.",
+                "presco5": "Au conseil de jeu, raconter une idée, poser une question pour clarifier un propos et essayer un mot entendu dans un autre contexte."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Langagier — Langage oral : interaction, compréhension, vocabulaire et variété des énoncés"
               },
               "essentiel": true
             },
@@ -648,36 +1147,48 @@
                 "presco5"
               ],
               "essentiel": true,
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Pendant un album partagé, montrer un détail de l’image ou reprendre un refrain avec le groupe.",
+                "presco5": "Revenir sur un album pour anticiper une action, discuter de l’intention d’un personnage ou raconter l’épisode à un pair."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Langagier — Langage écrit : interactions avec l’écrit ; langage oral : compréhension"
               }
             },
             {
               "id": "pre_lan_2",
               "titre": "Conscience phonologique (rimes, syllabes, sons)",
-              "categorie": "Langage écrit",
+              "categorie": "Langage oral",
               "niveaux": [
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Jouer avec les rimes d’une comptine et marquer dans ses mains les syllabes de quelques prénoms.",
+                "presco5": "Dans une devinette orale, regrouper des objets dont le nom commence par le même son ou inventer une rime amusante."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Langagier — Langage oral : conscience phonologique"
               },
               "essentiel": true
             },
             {
               "id": "pre_lan_4",
-              "titre": "Connaissance du nom et du son de la plupart des lettres",
+              "titre": "Découverte des lettres et des liens entre lettres et sons",
               "categorie": "Langage écrit",
               "niveaux": [
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Repérer une lettre qui revient dans son prénom, la toucher ou la retrouver sur une affiche.",
+                "presco5": "Comparer des lettres de mots utiles au jeu ; essayer de dire leur nom, le son associé ou retrouver leur forme majuscule ou minuscule."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Langagier — Langage écrit : lettres de l’alphabet ; note sur l’attente de fin de cycle"
               },
               "essentiel": true
             },
@@ -689,9 +1200,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Manipuler un album, repérer sa couverture et observer l’adulte tourner les pages pendant une lecture choisie.",
+                "presco5": "Chercher une information dans une recette, une affiche ou un album et comparer à quoi sert l’écrit dans chaque situation."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Langagier — Langage écrit : conventions de la lecture et de l’écriture et fonctions de l’écrit"
               },
               "essentiel": true
             },
@@ -703,9 +1218,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Faire des marques pour signer un dessin ou dicter à l’adulte un message destiné à un autre enfant.",
+                "presco5": "Écrire à sa façon une liste de courses ou une invitation pour un jeu, puis expliquer au destinataire ce qu’on a voulu noter."
+              },
+              "reference": {
+                "id": "presco_programme",
+                "repere": "Domaine langagier — Langage écrit : interagir avec l’écrit et découvrir ses fonctions"
               },
               "essentiel": true
             }
@@ -716,6 +1235,11 @@
     {
       "id": "presco_cognitif",
       "nom": "Domaine cognitif",
+      "references": [
+        "presco_programme",
+        "presco_axes",
+        "presco_cadre"
+      ],
       "couleur": "#8b5cf6",
       "niveaux": [
         "presco4",
@@ -725,6 +1249,33 @@
         {
           "id": "pre_cog_c1",
           "nom": "Découvrir le monde qui l'entoure",
+          "axes": [
+            {
+              "nom": "Pensée",
+              "composantes": [
+                "Découvertes en mathématique, en arts, en univers social et en science et technologie",
+                "Exercice du raisonnement",
+                "Mobilisation de l’imagination"
+              ]
+            },
+            {
+              "nom": "Stratégies",
+              "composantes": [
+                "Engagement dans une action",
+                "Essai de plusieurs façons d’agir",
+                "Récit de ses actions"
+              ]
+            }
+          ],
+          "attenteFinCycle": "L’enfant manifeste sa curiosité, raisonne et fait des liens pour comprendre ce qui l’entoure. Dans un jeu ou un projet, il imagine, essaie et ajuste ses actions puis peut expliquer sa démarche.",
+          "criteres": [
+            "Observer les questions, liens, comparaisons et idées imaginées pendant le jeu ou l’exploration.",
+            "Observer comment l’enfant engage une démarche, essaie une variante et raconte ce qu’il a fait ou découvert."
+          ],
+          "referenceCriteres": {
+            "id": "presco_programme",
+            "repere": "Domaine cognitif — Éléments d’observation et attentes de fin de l’éducation préscolaire"
+          },
           "notions": [
             {
               "id": "pre_cog_1",
@@ -734,9 +1285,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Dans un pique-nique imaginaire, donner une assiette à chaque figurine et remarquer s’il en manque.",
+                "presco5": "Au magasin de la classe, comparer deux paniers en comptant ou en appariant, puis dire comment on a trouvé lequel en contient davantage."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Cognitif — Pensée : initiation à la mathématique et raisonnement"
               },
               "essentiel": true
             },
@@ -749,9 +1304,13 @@
                 "presco5"
               ],
               "essentiel": true,
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Assembler des formes ou prolonger un motif de deux couleurs avec des objets choisis.",
+                "presco5": "Pour construire un pont de jeu, comparer des longueurs à l’aide de blocs et décrire comment on a choisi les pièces."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Cognitif — Pensée : initiation à la mathématique et raisonnement"
               }
             },
             {
@@ -762,9 +1321,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Observer une trace dans la neige ou un objet apporté au coin découverte et montrer ce qui attire l’attention.",
+                "presco5": "Lors d’une promenade près de l’école, questionner l’usage d’un lieu ou comparer deux observations et proposer une explication."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Cognitif — Pensée : initiation à la science, à la technologie et à l’univers social"
               },
               "essentiel": true
             },
@@ -776,9 +1339,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Mélanger des couleurs, choisir un son ou transformer un geste en réponse à une chanson.",
+                "presco5": "En petit groupe, inventer une façon sonore ou visuelle de représenter la pluie puis présenter les choix faits."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Cognitif — Pensée : initiation aux arts et imagination"
               },
               "essentiel": true
             },
@@ -791,9 +1358,13 @@
                 "presco5"
               ],
               "essentiel": true,
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Transformer un carton en maison de figurine et faire semblant d’y préparer une activité.",
+                "presco5": "Inventer un trajet en autobus avec des pairs, transformer le décor à partir d’un imprévu et poursuivre un scénario commun."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Cognitif — Pensée : imagination"
               }
             },
             {
@@ -804,9 +1375,13 @@
                 "presco4",
                 "presco5"
               ],
-              "progression": {
-                "presco4": "dev",
-                "presco5": "acquis"
+              "portee": {
+                "presco4": "Pendant une construction, oser placer une première pièce, en essayer une autre et montrer ce qui a changé.",
+                "presco5": "Se donner un but pour un abri de jouet, tester deux assemblages et expliquer avec des objets ou des mots l’ajustement retenu."
+              },
+              "reference": {
+                "id": "presco_axes",
+                "repere": "Cognitif — Stratégies : engagement, expérimentation et récit des actions"
               },
               "essentiel": true
             }
@@ -817,6 +1392,11 @@
     {
       "id": "francais",
       "nom": "Français",
+      "references": [
+        "fra_programme",
+        "fra_pda",
+        "fra_cadre"
+      ],
       "couleur": "#2563eb",
       "niveaux": [
         "1",
@@ -830,6 +1410,15 @@
         {
           "id": "fra_lire",
           "nom": "Lire des textes variés",
+          "criteres": [
+            "Dégager le sens des éléments importants et défendre une interprétation plausible par des indices du texte.",
+            "Justifier sa réaction ; en appréciation littéraire, porter un jugement appuyé sur l’œuvre.",
+            "Pour la rétroaction : choisir et ajuster ses stratégies de lecture."
+          ],
+          "referenceCriteres": {
+            "id": "fra_cadre",
+            "repere": "Lire des textes variés et Apprécier des œuvres littéraires — critères et annexe"
+          },
           "notions": [
             {
               "id": "fra_l_1",
@@ -1028,6 +1617,15 @@
         {
           "id": "fra_ecrire",
           "nom": "Écrire des textes variés",
+          "criteres": [
+            "Écrire pour le destinataire et l’intention de la tâche en reliant et organisant les idées.",
+            "Choisir des mots précis et construire des phrases correctement ponctuées ; appliquer l’orthographe lexicale et grammaticale travaillée.",
+            "Pour la rétroaction : travailler la présentation et les stratégies de planification ou de révision."
+          ],
+          "referenceCriteres": {
+            "id": "fra_cadre",
+            "repere": "Écrire des textes variés — critères et annexe"
+          },
           "notions": [
             {
               "id": "fra_e_1",
@@ -1194,6 +1792,14 @@
         {
           "id": "fra_langue",
           "nom": "Conventions linguistiques (Grammaire, Conjugaison, Orthographe)",
+          "criteres": [
+            "Réinvestir le lexique, la conjugaison et les accords en écriture.",
+            "Vérifier la syntaxe, la ponctuation et l’orthographe à la révision, sans créer un résultat de bulletin distinct."
+          ],
+          "referenceCriteres": {
+            "id": "fra_cadre",
+            "repere": "Écrire des textes variés — maîtrise des connaissances"
+          },
           "notions": [
             {
               "id": "fra_g_3",
@@ -1545,6 +2151,15 @@
         {
           "id": "fra_oral",
           "nom": "Communiquer oralement",
+          "criteres": [
+            "Réagir de façon pertinente à ce qui a été entendu ; adapter la prise de parole et la voix à la situation.",
+            "Formuler des propos clairs, avec un vocabulaire qui convient au message.",
+            "Pour la rétroaction : ajuster ses stratégies d’écoute ou de prise de parole."
+          ],
+          "referenceCriteres": {
+            "id": "fra_cadre",
+            "repere": "Communiquer oralement — critères et annexe"
+          },
           "notions": [
             {
               "id": "fra_o_1",
@@ -1648,6 +2263,11 @@
     {
       "id": "mathematique",
       "nom": "Mathématique",
+      "references": [
+        "mat_programme",
+        "mat_pda",
+        "mat_cadre"
+      ],
       "couleur": "#c2410c",
       "niveaux": [
         "1",
@@ -1661,6 +2281,15 @@
         {
           "id": "mat_c1",
           "nom": "Résoudre une situation-problème (C1)",
+          "criteres": [
+            "Montrer sa compréhension des données, du but et des contraintes de la situation.",
+            "Choisir des concepts et des procédés qui conduisent à une solution et en expliquer les étapes utiles.",
+            "Pour la rétroaction : vérifier la solution par rapport à la situation et expliquer l’ajustement au besoin."
+          ],
+          "referenceCriteres": {
+            "id": "mat_cadre",
+            "repere": "Résoudre une situation-problème mathématique — critères et annexe"
+          },
           "notions": [
             {
               "id": "mat_c1_1",
@@ -1720,6 +2349,15 @@
         {
           "id": "mat_c2",
           "nom": "Raisonner à l’aide de concepts et de processus mathématiques (C2)",
+          "criteres": [
+            "Utiliser correctement les concepts et les procédés adaptés à la tâche.",
+            "Justifier clairement une action, un résultat ou une conclusion à l’aide d’arguments mathématiques.",
+            "Pour la rétroaction en communication mathématique : choisir des représentations, des termes et des symboles adaptés au message."
+          ],
+          "referenceCriteres": {
+            "id": "mat_cadre",
+            "repere": "Raisonner à l’aide de concepts et de processus mathématiques ; Communiquer à l’aide du langage mathématique"
+          },
           "aliasCompetenceIds": [
             "mat_c2_arith",
             "mat_c2_geo",
@@ -1740,6 +2378,10 @@
             {
               "id": "mat_a_1",
               "titre": "Sens du nombre, valeur de position, décomposition et comparaison",
+              "reference": {
+                "id": "mat_pda",
+                "repere": "Arithmétique — Sens et écriture des nombres"
+              },
               "categorie": "Arithmétique — Nombres naturels",
               "niveaux": [
                 "1",
@@ -2348,6 +2990,11 @@
     {
       "id": "univers_social",
       "nom": "Univers social",
+      "references": [
+        "us_programme",
+        "us_pda",
+        "us_cadre"
+      ],
       "couleur": "#d97706",
       "niveaux": [
         "3",
@@ -2359,6 +3006,14 @@
         {
           "id": "us_c1",
           "nom": "Lire l'organisation d'une société sur son territoire",
+          "criteres": [
+            "Situer une société dans le temps et l’espace ; établir des faits et relever les caractéristiques de son territoire.",
+            "Relier des faits au sujet de son organisation et de son territoire à partir de connaissances pertinentes."
+          ],
+          "referenceCriteres": {
+            "id": "us_cadre",
+            "repere": "2e et 3e cycles — Critères communs et opérations intellectuelles de l’annexe"
+          },
           "notions": [
             {
               "id": "us_1",
@@ -2399,6 +3054,10 @@
             {
               "id": "us_2",
               "titre": "Société iroquoienne vers 1500",
+              "reference": {
+                "id": "us_pda",
+                "repere": "Connaissances liées à l’organisation d’une société sur son territoire — La société iroquoienne vers 1500"
+              },
               "categorie": "Sociétés étudiées (2e cycle)",
               "niveaux": [
                 "3",
@@ -2521,6 +3180,14 @@
         {
           "id": "us_c2",
           "nom": "Interpréter le changement dans une société et sur son territoire",
+          "criteres": [
+            "Comparer des faits situés dans le temps pour dégager des changements et des continuités.",
+            "Appuyer l’interprétation par des faits pertinents et établir, quand la tâche le demande, des liens de cause à effet."
+          ],
+          "referenceCriteres": {
+            "id": "us_cadre",
+            "repere": "2e et 3e cycles — Critères communs et opérations intellectuelles de l’annexe"
+          },
           "notions": [
             {
               "id": "us_6",
@@ -2567,6 +3234,14 @@
         {
           "id": "us_c3",
           "nom": "S'ouvrir à la diversité des sociétés et de leur territoire",
+          "criteres": [
+            "Situer les sociétés comparées et relever les caractéristiques utiles de chacune et de son territoire.",
+            "Dégager des ressemblances ou des différences pertinentes et les appuyer sur des faits."
+          ],
+          "referenceCriteres": {
+            "id": "us_cadre",
+            "repere": "2e et 3e cycles — Critères communs et opérations intellectuelles de l’annexe"
+          },
           "notions": [
             {
               "id": "us_8",
@@ -2601,6 +3276,11 @@
     {
       "id": "science",
       "nom": "Science et technologie",
+      "references": [
+        "sci_programme",
+        "sci_pda",
+        "sci_cadre"
+      ],
       "couleur": "#16a34a",
       "niveaux": [
         "1",
@@ -2614,6 +3294,14 @@
         {
           "id": "sci_c1_cycle1",
           "nom": "Explorer le monde de la science et de la technologie (1er cycle)",
+          "criteres": [
+            "Repères d’exploration, sans résultat disciplinaire au bulletin : observer, questionner, essayer un procédé simple puis décrire ce qu’on a remarqué avec des mots appropriés.",
+            "S’initier à des façons de raisonner et à l’usage d’outils simples dans des situations proches de l’expérience de l’enfant."
+          ],
+          "referenceCriteres": {
+            "id": "sci_programme",
+            "repere": "1er cycle — Explorer le monde de la science et de la technologie"
+          },
           "bulletin": {
             "evaluable": false
           },
@@ -2665,6 +3353,15 @@
         {
           "id": "sci_demarche",
           "nom": "Proposer des explications ou des solutions et utiliser des outils (2e–3e cycles)",
+          "criteres": [
+            "Cerner le problème puis planifier, mettre en œuvre et ajuster une démarche pertinente.",
+            "Utiliser adéquatement les instruments, outils et techniques, en respectant les règles de sécurité.",
+            "Soutenir une explication ou une solution par des connaissances et utiliser le vocabulaire et les conventions scientifiques ou technologiques."
+          ],
+          "referenceCriteres": {
+            "id": "sci_cadre",
+            "repere": "2e et 3e cycles — Critères communs des trois compétences et annexe"
+          },
           "bulletin": {
             "evaluable": true,
             "resultatUnique": true
@@ -2917,6 +3614,11 @@
     {
       "id": "ccq",
       "nom": "Culture et citoyenneté québécoise (CCQ)",
+      "references": [
+        "ccq_programme",
+        "ccq_pda",
+        "ccq_cadre"
+      ],
       "couleur": "#7c3aed",
       "niveaux": [
         "1",
@@ -2930,6 +3632,16 @@
         {
           "id": "ccq_c1",
           "nom": "Explorer / Examiner / Réfléchir sur des réalités culturelles (CCQ)",
+          "criteres": [
+            "Tous les cycles : mobiliser les connaissances utiles à la réalité culturelle étudiée dans une démarche rigoureuse pour le cycle.",
+            "1er cycle : observer, comparer et exprimer un constat clair qui montre sa compréhension.",
+            "2e cycle : examiner des informations ou des points de vue et formuler des constats cohérents.",
+            "3e cycle : examiner des informations, des points de vue ou des repères et développer une réponse justifiée à la question."
+          ],
+          "referenceCriteres": {
+            "id": "ccq_cadre",
+            "repere": "1er, 2e et 3e cycles — tableaux de critères et précisions par cycle"
+          },
           "nomParCycle": {
             "c1": "Explorer des réalités culturelles",
             "c2": "Examiner des réalités culturelles",
@@ -2966,13 +3678,12 @@
             },
             {
               "id": "ccq_es_1",
-              "titre": "ÉS obligatoire (1re) : Vie affective, règles de sécurité et prévention de l’agression sexuelle",
-              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "titre": "Vie affective, règles de sécurité et prévention de l’agression sexuelle",
+              "categorie": "Éducation à la sexualité",
               "niveaux": [
                 "1"
               ],
               "essentiel": true,
-              "obligatoireES": true,
               "progression": {
                 "1": "acquis"
               }
@@ -3003,13 +3714,12 @@
             },
             {
               "id": "ccq_es_2",
-              "titre": "ÉS obligatoire (2e) : Grossesse et naissance, stéréotypes sexuels et prévention de l’agression sexuelle",
-              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "titre": "Grossesse et naissance, stéréotypes sexuels et prévention de l’agression sexuelle",
+              "categorie": "Éducation à la sexualité",
               "niveaux": [
                 "2"
               ],
               "essentiel": true,
-              "obligatoireES": true,
               "progression": {
                 "2": "acquis"
               }
@@ -3040,13 +3750,12 @@
             },
             {
               "id": "ccq_es_3",
-              "titre": "ÉS obligatoire (3e) : Croissance globale, image corporelle, rôles sexuels et prévention",
-              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "titre": "Croissance globale, image corporelle, rôles sexuels et prévention",
+              "categorie": "Éducation à la sexualité",
               "niveaux": [
                 "3"
               ],
               "essentiel": true,
-              "obligatoireES": true,
               "progression": {
                 "3": "acquis"
               }
@@ -3077,13 +3786,12 @@
             },
             {
               "id": "ccq_es_4",
-              "titre": "ÉS obligatoire (4e) : Changements de la puberté, relations interpersonnelles et prévention",
-              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "titre": "Changements de la puberté, relations interpersonnelles et prévention",
+              "categorie": "Éducation à la sexualité",
               "niveaux": [
                 "4"
               ],
               "essentiel": true,
-              "obligatoireES": true,
               "progression": {
                 "4": "acquis"
               }
@@ -3114,13 +3822,12 @@
             },
             {
               "id": "ccq_es_5",
-              "titre": "ÉS obligatoire (5e) : Puberté, image corporelle et violence dans les relations",
-              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "titre": "Puberté, image corporelle et violence dans les relations",
+              "categorie": "Éducation à la sexualité",
               "niveaux": [
                 "5"
               ],
               "essentiel": true,
-              "obligatoireES": true,
               "progression": {
                 "5": "acquis"
               }
@@ -3151,13 +3858,12 @@
             },
             {
               "id": "ccq_es_6",
-              "titre": "ÉS obligatoire (6e) : Puberté, éveil amoureux, consentement et violence sexuelle/en ligne",
-              "categorie": "Éducation à la sexualité (obligatoire MEQ)",
+              "titre": "Puberté, éveil amoureux, consentement et violence sexuelle/en ligne",
+              "categorie": "Éducation à la sexualité",
               "niveaux": [
                 "6"
               ],
               "essentiel": true,
-              "obligatoireES": true,
               "progression": {
                 "6": "acquis"
               }
@@ -3213,6 +3919,12 @@
     {
       "id": "als",
       "nom": "Anglais, langue seconde (ALS)",
+      "references": [
+        "als_programme_c1",
+        "als_programme_c2_c3",
+        "als_pda",
+        "als_cadre"
+      ],
       "couleur": "#0284c7",
       "niveaux": [
         "1",
@@ -3226,6 +3938,14 @@
         {
           "id": "als_c1_cycle1",
           "nom": "Agir afin de comprendre des textes (1er cycle)",
+          "criteres": [
+            "Montrer sa compréhension d’une chanson, d’une comptine ou d’un récit par le geste, la reprise d’expressions ou la reconstitution d’une histoire.",
+            "En 2e année, réutiliser des mots ou expressions de textes connus pour en créer une version personnelle."
+          ],
+          "referenceCriteres": {
+            "id": "als_cadre",
+            "repere": "1er cycle — Agir de façon à comprendre des textes ; annexe sur la compréhension"
+          },
           "notions": [
             {
               "id": "als_1_1",
@@ -3250,6 +3970,14 @@
         {
           "id": "als_c2_cycle1",
           "nom": "Communiquer oralement en anglais (1er cycle)",
+          "criteres": [
+            "Réagir de façon pertinente à des messages entendus dans une interaction familière.",
+            "Employer des mots ou de courtes expressions en anglais pour prendre la parole ou répondre."
+          ],
+          "referenceCriteres": {
+            "id": "als_cadre",
+            "repere": "1er cycle — Communiquer oralement en anglais"
+          },
           "notions": [
             {
               "id": "als_1_2",
@@ -3274,10 +4002,22 @@
         {
           "id": "als_c1",
           "nom": "Interagir oralement en anglais (2e et 3e cycles)",
+          "criteres": [
+            "Prendre l’initiative, répondre et soutenir l’échange en anglais.",
+            "Réutiliser le langage fonctionnel pour formuler un message personnel et intelligible."
+          ],
+          "referenceCriteres": {
+            "id": "als_cadre",
+            "repere": "2e et 3e cycles — Interagir oralement en anglais et annexe"
+          },
           "notions": [
             {
               "id": "als_2_1",
               "titre": "Langage fonctionnel de classe et échanges spontanés",
+              "reference": {
+                "id": "als_pda",
+                "repere": "Catégorie 1 — Langage contextuel et langage fonctionnel"
+              },
               "categorie": "Interaction orale",
               "niveaux": [
                 "3",
@@ -3323,6 +4063,14 @@
         {
           "id": "als_c2",
           "nom": "Réinvestir sa compréhension de textes (2e et 3e cycles)",
+          "criteres": [
+            "Montrer sa compréhension des textes lus ou entendus.",
+            "Sélectionner et organiser les idées utiles puis les réutiliser, avec des mots du texte ou de son répertoire, dans une nouvelle production."
+          ],
+          "referenceCriteres": {
+            "id": "als_cadre",
+            "repere": "2e et 3e cycles — Réinvestir sa compréhension de textes lus et entendus"
+          },
           "notions": [
             {
               "id": "als_2_3",
@@ -3390,6 +4138,14 @@
         {
           "id": "als_c3",
           "nom": "Écrire des textes (2e et 3e cycles)",
+          "criteres": [
+            "Produire un texte pertinent, structuré et adapté au sujet, au destinataire et au type de texte demandé.",
+            "Employer le vocabulaire et les conventions linguistiques travaillés pour rendre le texte compréhensible."
+          ],
+          "referenceCriteres": {
+            "id": "als_cadre",
+            "repere": "2e et 3e cycles — Écrire des textes et annexe"
+          },
           "notions": [
             {
               "id": "als_2_5",
@@ -3444,6 +4200,12 @@
     {
       "id": "arts_plastiques",
       "nom": "Arts plastiques",
+      "references": [
+        "ap_programme",
+        "ap_pda",
+        "ap_cadre",
+        "presco_programme"
+      ],
       "couleur": "#db2777",
       "niveaux": [
         "presco4",
@@ -3459,6 +4221,14 @@
         {
           "id": "ap_c1",
           "nom": "Réaliser des créations plastiques personnelles",
+          "criteres": [
+            "Employer les gestes, les outils et les éléments du langage plastique qui servent son idée.",
+            "Composer une image cohérente et personnelle en lien avec la proposition de création."
+          ],
+          "referenceCriteres": {
+            "id": "ap_cadre",
+            "repere": "Primaire seulement — Réaliser des créations plastiques personnelles et médiatiques"
+          },
           "notions": [
             {
               "id": "ap_1",
@@ -3517,6 +4287,14 @@
         {
           "id": "ap_c2",
           "nom": "Réaliser des créations plastiques médiatiques",
+          "criteres": [
+            "Choisir des éléments visuels et des gestes qui rendent le message perceptible au destinataire.",
+            "Organiser l’image en fonction de l’intention de communication et de la proposition."
+          ],
+          "referenceCriteres": {
+            "id": "ap_cadre",
+            "repere": "Primaire seulement — Réaliser des créations plastiques personnelles et médiatiques ; annexe"
+          },
           "notions": [
             {
               "id": "ap_3",
@@ -3549,6 +4327,14 @@
         {
           "id": "ap_c3",
           "nom": "Apprécier des œuvres d'art et des réalisations",
+          "criteres": [
+            "Appuyer son appréciation sur des éléments observables et leurs effets en utilisant un vocabulaire plastique adapté.",
+            "Aux 2e et 3e cycles, mettre en lien certains aspects de l’œuvre avec son contexte socioculturel."
+          ],
+          "referenceCriteres": {
+            "id": "ap_cadre",
+            "repere": "Primaire seulement — Apprécier des œuvres, des images et des réalisations ; annexe"
+          },
           "notions": [
             {
               "id": "ap_4",
@@ -3588,6 +4374,12 @@
     {
       "id": "musique",
       "nom": "Musique",
+      "references": [
+        "mus_programme",
+        "mus_pda",
+        "mus_cadre",
+        "presco_programme"
+      ],
       "couleur": "#9333ea",
       "niveaux": [
         "presco4",
@@ -3603,6 +4395,14 @@
         {
           "id": "mus_c1",
           "nom": "Inventer des pièces vocales ou instrumentales",
+          "criteres": [
+            "Choisir des sons, des techniques et des éléments musicaux qui soutiennent l’idée de départ.",
+            "Organiser les motifs ou les phrases d’une façon cohérente avec l’intention."
+          ],
+          "referenceCriteres": {
+            "id": "mus_cadre",
+            "repere": "Primaire seulement — Inventer des pièces vocales ou instrumentales et Interpréter des pièces musicales"
+          },
           "notions": [
             {
               "id": "mus_1",
@@ -3639,6 +4439,14 @@
         {
           "id": "mus_c2",
           "nom": "Interpréter des pièces musicales",
+          "criteres": [
+            "Mobiliser les techniques et le langage musical nécessaires à l’exécution.",
+            "Respecter les caractéristiques expressives de la pièce ainsi que les signaux et règles du jeu d’ensemble."
+          ],
+          "referenceCriteres": {
+            "id": "mus_cadre",
+            "repere": "Primaire seulement — Inventer des pièces vocales ou instrumentales et Interpréter des pièces musicales ; annexe"
+          },
           "notions": [
             {
               "id": "mus_2",
@@ -3695,6 +4503,14 @@
         {
           "id": "mus_c3",
           "nom": "Apprécier des œuvres musicales",
+          "criteres": [
+            "Fonder son appréciation sur des caractères sonores ou musicaux et expliquer l’effet produit.",
+            "Choisir le vocabulaire de la musique pour s’exprimer et, aux 2e et 3e cycles, établir des liens avec le contexte socioculturel."
+          ],
+          "referenceCriteres": {
+            "id": "mus_cadre",
+            "repere": "Primaire seulement — Apprécier des œuvres musicales et des réalisations ; annexe"
+          },
           "notions": [
             {
               "id": "mus_4",
@@ -3734,6 +4550,12 @@
     {
       "id": "art_dramatique",
       "nom": "Art dramatique",
+      "references": [
+        "ad_programme",
+        "ad_pda",
+        "ad_cadre",
+        "presco_programme"
+      ],
       "couleur": "#ea580c",
       "niveaux": [
         "presco4",
@@ -3749,6 +4571,14 @@
         {
           "id": "ad_c1",
           "nom": "Inventer des séquences dramatiques",
+          "criteres": [
+            "Mettre les moyens de jeu ou de théâtralisation au service de l’intention et de la proposition.",
+            "Relier les actions, les personnages et les éléments de la séquence de façon cohérente."
+          ],
+          "referenceCriteres": {
+            "id": "ad_cadre",
+            "repere": "Primaire seulement — Inventer et Interpréter des séquences dramatiques"
+          },
           "notions": [
             {
               "id": "ad_1",
@@ -3785,6 +4615,14 @@
         {
           "id": "ad_c2",
           "nom": "Interpréter des séquences dramatiques",
+          "criteres": [
+            "Utiliser le corps, la voix et les techniques scéniques pour rendre le personnage et la situation lisibles.",
+            "Respecter la séquence de jeu et ajuster ses interventions à celles des partenaires."
+          ],
+          "referenceCriteres": {
+            "id": "ad_cadre",
+            "repere": "Primaire seulement — Inventer et Interpréter des séquences dramatiques ; annexe"
+          },
           "notions": [
             {
               "id": "ad_2",
@@ -3821,6 +4659,14 @@
         {
           "id": "ad_c3",
           "nom": "Apprécier des œuvres théâtrales",
+          "criteres": [
+            "Fonder son appréciation sur des éléments du jeu ou de la représentation et sur les effets perçus, avec le vocabulaire de l’art dramatique.",
+            "Aux 2e et 3e cycles, relier certains éléments de l’œuvre à son contexte socioculturel."
+          ],
+          "referenceCriteres": {
+            "id": "ad_cadre",
+            "repere": "Primaire seulement — Apprécier des œuvres théâtrales et des réalisations ; annexe"
+          },
           "notions": [
             {
               "id": "ad_3",
@@ -3860,6 +4706,12 @@
     {
       "id": "danse",
       "nom": "Danse",
+      "references": [
+        "dan_programme",
+        "dan_pda",
+        "dan_cadre",
+        "presco_programme"
+      ],
       "couleur": "#0d9488",
       "niveaux": [
         "presco4",
@@ -3875,6 +4727,14 @@
         {
           "id": "dan_c1",
           "nom": "Inventer des danses",
+          "criteres": [
+            "Utiliser le langage de la danse et la technique du mouvement pour répondre à la proposition.",
+            "Organiser et relier des mouvements en fonction de l’intention de création."
+          ],
+          "referenceCriteres": {
+            "id": "dan_cadre",
+            "repere": "Primaire seulement — Inventer et Interpréter des danses"
+          },
           "notions": [
             {
               "id": "dan_1",
@@ -3911,6 +4771,14 @@
         {
           "id": "dan_c2",
           "nom": "Interpréter des danses",
+          "criteres": [
+            "Exécuter les mouvements en respectant les caractéristiques et l’expression de la danse.",
+            "Coordonner sa prestation avec ses partenaires en appliquant les règles de mouvement d’ensemble."
+          ],
+          "referenceCriteres": {
+            "id": "dan_cadre",
+            "repere": "Primaire seulement — Inventer et Interpréter des danses ; annexe"
+          },
           "notions": [
             {
               "id": "dan_2",
@@ -3947,6 +4815,14 @@
         {
           "id": "dan_c3",
           "nom": "Apprécier des œuvres chorégraphiques",
+          "criteres": [
+            "Appuyer son appréciation sur des mouvements ou des procédés observés et décrire leurs effets avec le vocabulaire de la danse.",
+            "Aux 2e et 3e cycles, établir des liens avec le contexte socioculturel."
+          ],
+          "referenceCriteres": {
+            "id": "dan_cadre",
+            "repere": "Primaire seulement — Apprécier des œuvres chorégraphiques et des réalisations ; annexe"
+          },
           "notions": [
             {
               "id": "dan_3",
@@ -3982,6 +4858,664 @@
         "resultatUnique": true,
         "prescoEveil": true
       }
+    },
+    {
+      "id": "eps",
+      "nom": "Éducation physique et à la santé (EPS)",
+      "couleur": "#0f766e",
+      "niveaux": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "references": [
+        "eps_programme",
+        "eps_pda",
+        "eps_cadre"
+      ],
+      "competences": [
+        {
+          "id": "eps_c1",
+          "nom": "Agir dans divers contextes de pratique d’activités physiques",
+          "criteres": [
+            "Choisir des actions motrices et des enchaînements qui conviennent à ses capacités et aux contraintes.",
+            "Exécuter et ajuster ses mouvements de façon sécuritaire en mobilisant les connaissances travaillées.",
+            "Revenir sur la démarche et les résultats pour expliquer l’efficacité des choix."
+          ],
+          "referenceCriteres": {
+            "id": "eps_cadre",
+            "repere": "Critères communs — Cohérence de la planification, efficacité de l’exécution et pertinence du retour réflexif"
+          },
+          "notions": [
+            {
+              "id": "eps_1_1",
+              "titre": "Repères du corps, de l’espace et du temps dans un déplacement",
+              "categorie": "Connaissances motrices",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 1 — Connaissances : éléments liés au corps et repères de temps et d’espace"
+              }
+            },
+            {
+              "id": "eps_1_2",
+              "titre": "Se déplacer, varier ses appuis et ajuster son équilibre",
+              "categorie": "Savoir-faire moteur",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 1 — Savoir-faire moteur : actions de locomotion et de non-locomotion"
+              }
+            },
+            {
+              "id": "eps_1_3",
+              "titre": "Manipuler un objet selon la distance, la cible ou la trajectoire",
+              "categorie": "Savoir-faire moteur",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 1 — Savoir-faire moteur : actions de manipulation"
+              }
+            }
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
+        },
+        {
+          "id": "eps_c2",
+          "nom": "Interagir dans divers contextes de pratique d’activités physiques",
+          "criteres": [
+            "Au 1er cycle, choisir et ajuster des façons de coopérer ; aux 2e et 3e cycles, choisir aussi des stratégies d’opposition ou de coopération-opposition et élaborer un plan d’action.",
+            "Communiquer avec ses partenaires, appliquer les stratégies prévues et agir de façon sécuritaire et respectueuse.",
+            "Faire un retour sur la démarche et sur les résultats de l’équipe."
+          ],
+          "referenceCriteres": {
+            "id": "eps_cadre",
+            "repere": "Critères communs — Annexe, choix des stratégies, application des plans d’action et retour réflexif"
+          },
+          "notions": [
+            {
+              "id": "eps_2_1",
+              "titre": "Communiquer, coopérer et coordonner ses actions avec un partenaire",
+              "categorie": "Coopération",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 2 — Connaissances : principes de communication ; Savoir-faire moteur"
+              }
+            },
+            {
+              "id": "eps_2_2",
+              "titre": "Choisir et ajuster des stratégies de jeu en coopération ou en opposition",
+              "categorie": "Stratégies et plan d’action",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 2 — Stratégies (principes d’action)"
+              }
+            },
+            {
+              "id": "eps_2_3",
+              "titre": "Respecter les règles et faire preuve d’esprit sportif",
+              "categorie": "Éthique",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 2 — Savoir-être : éléments liés à l’éthique"
+              }
+            }
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
+        },
+        {
+          "id": "eps_c3",
+          "nom": "Adopter un mode de vie sain et actif",
+          "criteres": [
+            "Mobiliser ses connaissances sur les habitudes de vie pour pratiquer des activités physiques à l’école régulièrement et en sécurité.",
+            "Aux 2e et 3e cycles, élaborer un plan réaliste de pratique physique ou de maintien ou d’amélioration d’une habitude de vie.",
+            "Faire un bilan de sa démarche ; donner une rétroaction sur la mise en œuvre du plan personnel, sans la compter dans le résultat."
+          ],
+          "referenceCriteres": {
+            "id": "eps_cadre",
+            "repere": "Critères communs — Annexe, plans d’habitudes de vie et pratique d’activités physiques"
+          },
+          "notions": [
+            {
+              "id": "eps_3_1",
+              "titre": "Habitudes favorables au bien-être et à une pratique physique sécuritaire",
+              "categorie": "Habitudes de vie",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 3 — Connaissances (habitudes de vie)"
+              }
+            },
+            {
+              "id": "eps_3_2",
+              "titre": "Activité physique, sédentarité et réactions du corps",
+              "categorie": "Santé et activité physique",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_pda",
+                "repere": "Compétence 3 — Connaissances (effets de la sédentarité) et Connaissances (structure et fonctionnement du corps)"
+              }
+            },
+            {
+              "id": "eps_3_3",
+              "titre": "Élaborer un plan de pratique physique ou de maintien d’une habitude de vie",
+              "categorie": "Plan d’action et bilan",
+              "niveaux": [
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "eps_cadre",
+                "repere": "Annexe — Cohérence de la planification : élaboration de plans, 2e et 3e cycles"
+              }
+            }
+          ],
+          "bulletin": {
+            "evaluable": true,
+            "resultatUnique": true
+          }
+        }
+      ],
+      "bulletin": {
+        "evaluable": true,
+        "resultatUnique": true
+      }
+    },
+    {
+      "id": "ilss_primaire",
+      "nom": "Intégration linguistique, scolaire et sociale (ILSS) — Primaire",
+      "couleur": "#6d28d9",
+      "modeSuivi": "accueil",
+      "niveaux": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "references": [
+        "ilss_pri_programme",
+        "ilss_pri_cadre",
+        "ilss_pri_paliers"
+      ],
+      "paliers": [
+        "Palier 1",
+        "Palier 2",
+        "Palier 3",
+        "Palier 4",
+        "Palier 5"
+      ],
+      "competences": [
+        {
+          "id": "ilss_pri_oral",
+          "nom": "Communiquer oralement en français dans des situations variées",
+          "criteres": [
+            "Adapter ses interventions à la situation, à l’intention et à la personne à qui l’on parle.",
+            "Produire des énoncés intelligibles avec les mots et les formes utiles au message.",
+            "Pour la rétroaction : essayer des stratégies pour comprendre le message ou maintenir l’échange."
+          ],
+          "referenceCriteres": {
+            "id": "ilss_pri_cadre",
+            "repere": "Communiquer oralement en français dans des situations variées — critères et annexe"
+          },
+          "notions": [
+            {
+              "id": "ilss_pri_o_1",
+              "titre": "Comprendre des consignes et répondre dans les routines de l’école",
+              "categorie": "Compréhension orale",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 1 — Sens de la compétence"
+              }
+            },
+            {
+              "id": "ilss_pri_o_2",
+              "titre": "Demander de l’aide, exprimer un besoin et échanger avec des pairs",
+              "categorie": "Interaction orale",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 1 — Sens de la compétence et composantes"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ilss_pri_lire",
+          "nom": "Lire des textes variés en français",
+          "criteres": [
+            "Montrer une compréhension fidèle des informations et du sens du texte.",
+            "Expliquer sa réaction en lien avec ce qui a été lu.",
+            "Pour la rétroaction : mobiliser des stratégies adaptées au texte et à la tâche."
+          ],
+          "referenceCriteres": {
+            "id": "ilss_pri_cadre",
+            "repere": "Lire des textes variés en français — critères et annexe"
+          },
+          "notions": [
+            {
+              "id": "ilss_pri_l_1",
+              "titre": "Reconnaître des mots de l’environnement de classe et décoder des mots nouveaux",
+              "categorie": "Décodage et lexique",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 2 — Sens de la compétence et progression des apprentissages"
+              }
+            },
+            {
+              "id": "ilss_pri_l_2",
+              "titre": "Repérer le sens et réagir à des textes courants ou littéraires",
+              "categorie": "Compréhension écrite",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 2 — Lire des textes variés en français"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ilss_pri_ecrire",
+          "nom": "Écrire des textes variés en français",
+          "criteres": [
+            "Écrire pour l’intention et le destinataire de la tâche et organiser les idées pour que le texte se suive.",
+            "Choisir des mots et des constructions de phrase qui transmettent le sens ; appliquer les conventions travaillées.",
+            "Pour la rétroaction : planifier, relire et améliorer sa production avec des outils appropriés."
+          ],
+          "referenceCriteres": {
+            "id": "ilss_pri_cadre",
+            "repere": "Écrire des textes variés en français — critères et annexe"
+          },
+          "notions": [
+            {
+              "id": "ilss_pri_e_1",
+              "titre": "Produire des messages écrits utiles à la vie de classe",
+              "categorie": "Production écrite",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 3 — Sens de la compétence et composantes"
+              }
+            },
+            {
+              "id": "ilss_pri_e_2",
+              "titre": "Relier des idées, mettre en texte et réviser à l’aide de ressources",
+              "categorie": "Organisation et révision",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 3 — Écrire des textes variés en français"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ilss_pri_integration",
+          "nom": "S’adapter à la culture de son milieu",
+          "criteres": [
+            "Observer comment l’élève comprend des façons de faire de son école et participe aux activités du milieu.",
+            "Observer comment l’élève découvre et met en relation des repères de la culture scolaire et de la société québécoise ; ces apprentissages sont évalués à travers les compétences langagières, sans résultat distinct."
+          ],
+          "referenceCriteres": {
+            "id": "ilss_pri_programme",
+            "repere": "Compétence 4 — Sens de la compétence et composantes ; voir aussi la note du cadre sur le bulletin"
+          },
+          "notions": [
+            {
+              "id": "ilss_pri_i_1",
+              "titre": "Découvrir les personnes, règles, routines et lieux utiles de l’école",
+              "categorie": "Culture scolaire",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 4 — Sens de la compétence : découverte du milieu scolaire"
+              }
+            },
+            {
+              "id": "ilss_pri_i_2",
+              "titre": "Découvrir des repères du milieu québécois par les textes et la vie scolaire",
+              "categorie": "Repères du milieu",
+              "niveaux": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ],
+              "reference": {
+                "id": "ilss_pri_programme",
+                "repere": "Compétence 4 — Sens de la compétence : découverte de la société québécoise"
+              }
+            }
+          ],
+          "bulletin": {
+            "evaluable": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "ilss_secondaire",
+      "nom": "Intégration linguistique, scolaire et sociale (ILSS) — Secondaire",
+      "couleur": "#7e22ce",
+      "modeSuivi": "accueil",
+      "niveaux": [
+        "sec1",
+        "sec2",
+        "sec3",
+        "sec4",
+        "sec5"
+      ],
+      "references": [
+        "ilss_sec_programme",
+        "ilss_sec_pda",
+        "ilss_sec_cadre",
+        "ilss_sec_paliers"
+      ],
+      "paliers": [
+        "Palier 1",
+        "Palier 2",
+        "Palier 3",
+        "Palier 4",
+        "Palier 5"
+      ],
+      "competences": [
+        {
+          "id": "ilss_sec_oral",
+          "nom": "Communiquer oralement en français dans des situations variées",
+          "criteres": [
+            "Montrer sa compréhension des messages et ajuster ses propos au sujet, au destinataire et au contexte.",
+            "Utiliser des mots, la prononciation et les structures appropriés à la situation.",
+            "Pour la rétroaction : réguler l’interaction et adapter ses stratégies de communication."
+          ],
+          "referenceCriteres": {
+            "id": "ilss_sec_cadre",
+            "repere": "Communiquer oralement en français dans des situations variées — critères et annexe"
+          },
+          "notions": [
+            {
+              "id": "ilss_sec_o_1",
+              "titre": "Comprendre et utiliser le vocabulaire de la vie scolaire et des disciplines",
+              "categorie": "Lexique oral",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_pda",
+                "repere": "Lexique"
+              }
+            },
+            {
+              "id": "ilss_sec_o_2",
+              "titre": "Ajuster sa prononciation et son intonation en situation d’échange",
+              "categorie": "Phonétique",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_pda",
+                "repere": "Phonétique et orthographe"
+              }
+            },
+            {
+              "id": "ilss_sec_o_3",
+              "titre": "Participer à des échanges spontanés ou préparés et clarifier un message",
+              "categorie": "Interaction orale",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_programme",
+                "repere": "Compétence 1 — Sens de la compétence et composantes"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ilss_sec_ecrit",
+          "nom": "Lire et écrire des textes variés en français",
+          "criteres": [
+            "Lecture : rendre compte des éléments importants et du sens du texte.",
+            "Écriture : produire un texte cohérent pour l’intention, le destinataire et le type de texte demandé.",
+            "Écriture : employer adéquatement le lexique, la syntaxe, la ponctuation et l’orthographe travaillés.",
+            "Pour la rétroaction : ajuster ses démarches de lecture et d’écriture selon la tâche."
+          ],
+          "referenceCriteres": {
+            "id": "ilss_sec_cadre",
+            "repere": "Deux volets d’évaluation distincts : Lire des textes variés en français ; Écrire des textes variés en français"
+          },
+          "notions": [
+            {
+              "id": "ilss_sec_e_1",
+              "titre": "Comprendre le sens et la structure de textes liés à la vie scolaire ou sociale",
+              "categorie": "Compréhension écrite",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_pda",
+                "repere": "Grammaire du texte"
+              }
+            },
+            {
+              "id": "ilss_sec_e_2",
+              "titre": "Construire et relier des phrases pour écrire un message ou un texte",
+              "categorie": "Production écrite",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_pda",
+                "repere": "Grammaire du texte ; Grammaire de la phrase"
+              }
+            },
+            {
+              "id": "ilss_sec_e_3",
+              "titre": "Choisir des stratégies et des outils pour lire et réviser un texte",
+              "categorie": "Stratégies",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_pda",
+                "repere": "Stratégies d’apprentissage"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ilss_sec_integration",
+          "nom": "S’intégrer au milieu scolaire et à la société québécoise",
+          "criteres": [
+            "Observer la participation à la vie scolaire et la manière de s’appuyer sur des informations ou des ressources pour s’orienter.",
+            "Observer la compréhension de repères de la société québécoise à travers les échanges, les lectures et les productions ; il n’y a pas de résultat distinct au bulletin."
+          ],
+          "referenceCriteres": {
+            "id": "ilss_sec_programme",
+            "repere": "Compétence 3 — Sens de la compétence et composantes ; voir aussi la note du cadre sur le bulletin"
+          },
+          "notions": [
+            {
+              "id": "ilss_sec_i_1",
+              "titre": "Utiliser les ressources et les codes du milieu scolaire pour participer à sa vie",
+              "categorie": "Culture scolaire",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_pda",
+                "repere": "Repères culturels"
+              }
+            },
+            {
+              "id": "ilss_sec_i_2",
+              "titre": "Situer et comprendre des repères territoriaux et sociaux de la société québécoise",
+              "categorie": "Société québécoise",
+              "niveaux": [
+                "sec1",
+                "sec2",
+                "sec3",
+                "sec4",
+                "sec5"
+              ],
+              "reference": {
+                "id": "ilss_sec_pda",
+                "repere": "Connaissance de la société québécoise"
+              }
+            }
+          ],
+          "bulletin": {
+            "evaluable": false
+          }
+        }
+      ]
     }
   ]
 }

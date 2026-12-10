@@ -123,6 +123,22 @@ export function holidayRanges(debut, fin) {
   return { fetes, relache };
 }
 
+export function splitLastTerm(terms) {
+  const last = terms.at(-1);
+  if (!last || !isValidISO(last.debut) || !isValidISO(last.fin) || last.debut >= last.fin) return null;
+  const midpoint = addDays(last.debut, Math.ceil(diffDays(last.debut, last.fin) / 2));
+  const monday = mondayOf(addDays(midpoint, 3));
+  const debut = monday > last.debut && monday <= last.fin ? monday : midpoint;
+  const usedIds = new Set(terms.map((t) => t.id));
+  let nextId = terms.length + 1;
+  while (usedIds.has(`e${nextId}`)) nextId++;
+  return [
+    ...terms.slice(0, -1),
+    { ...last, fin: addDays(debut, weekday(debut) === 1 && diffDays(last.debut, debut) >= 3 ? -3 : -1) },
+    { id: `e${nextId}`, debut, fin: last.fin },
+  ];
+}
+
 /** Realistic Quebec primary school year defaults (~180 school days, Mon–Fri bounds, contiguous terms). */
 export function quebecSchoolYear(startYear) {
   const y = Number(startYear) || 2026;

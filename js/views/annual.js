@@ -1,6 +1,6 @@
 import { esc, uid } from '../util.js';
 import {
-  trackedSubjects, competencesFor, progressionBadges, shortNiveau, niveauName, entryOf, groupByCategory,
+  trackedSubjects, competencesFor, progressionBadges, shortNiveau, niveauName, entryOf, groupByCategory, roleOf,
   isPrescolaire, isBulletinEvaluable, competenceWeightLabel, hasEpreuveMEQ, suggestedBulletinCompetences,
   bulletinCompetenceId, STATUT_LABELS,
 } from '../catalog.js';
@@ -8,10 +8,11 @@ import { formatDate, termWeekInfo, termOf, todayISO, teachingPeriods } from '../
 import {
   notionStatuses, statusOf, evaluations, termSummary, scopeNotions, targetNotionSet, targetEvalSet,
   targetsFor, lessonsForNotion, lessonsForCompetenceEval, groupCoverageCounts,
+  notionVisitCounts, notionMasteryInScope,
 } from '../coverage.js';
 import {
   renderAnnualPlannerHtml, bindAnnualPlanner, setNotionInTerm, moveNotionBetweenTerms,
-  shiftThemeToTerm, bulkAssignNotions, openThemeDialog, openTermEvalsPicker, printAnnualOverviewHtml,
+  shiftThemeToTerm, openThemeDialog, openTermEvalsPicker, printAnnualOverviewHtml,
 } from './annual-planner.js';
 import { nextFreeCell, newLesson } from '../moves.js';
 import { EVAL_TAG } from '../storage.js';
@@ -20,6 +21,8 @@ import { openLessonDialog } from '../ui/lesson-dialog.js';
 import { lessonTitle } from '../ui/render.js';
 import { printHtml } from '../print.js';
 import { icon } from '../ui/icons.js';
+import { masteryBadge, masteryButton, toggleMastery, visitBadge } from '../ui/notion-progress.js';
+import { notionPedagogyHtml } from '../ui/pedagogy.js';
 
 const ORDER = ['reinvesti', 'vu', 'planifie', 'a_voir'];
 
@@ -45,11 +48,13 @@ function computeAnnualData(ctx, subjectId = '') {
   const subjects = trackedSubjects(cat, doc, subjectId);
   const perTerm = doc.year.terms.map((t) => notionStatuses(doc, { ...scope, from: t.debut, to: t.fin, termId: t.id }));
   const evalTerm = doc.year.terms.map((t) => evaluations(doc, cat, { ...scope, from: t.debut, to: t.fin, termId: t.id }));
-  const year = notionStatuses(doc, scope);
+  const year = notionStatuses(doc, { ...scope, from: doc.year.debut, to: doc.year.fin });
   const targetSets = doc.year.terms.map((t) => targetNotionSet(doc, { ...scope, termId: t.id }));
   const evalTargetSets = doc.year.terms.map((t) => targetEvalSet(doc, { ...scope, termId: t.id }, cat));
   const allTargets = new Set(targetSets.flatMap((s) => [...s]));
-  return { subjects, scope, perTerm, evalTerm, year, targetSets, evalTargetSets, allTargets };
+  const visits = notionVisitCounts(doc, scope);
+  const mastery = notionMasteryInScope(doc, scope);
+  return { subjects, scope, perTerm, evalTerm, year, targetSets, evalTargetSets, allTargets, visits, mastery };
 }
 
 export function termCardsHtml(ctx, { print = false, data = null } = {}) {
@@ -67,7 +72,7 @@ export function termCardsHtml(ctx, { print = false, data = null } = {}) {
     });
     const info = t.debut ? termWeekInfo(doc, t.debut) : null;
     const isCurrent = t.id === activeTermId;
-    const weight = !presco ? cat.ponderationEtapes?.[t.id] : null;
+    const weight = !presco && doc.year.terms.length === 3 ? cat.ponderationEtapes?.[t.id] : null;
     const evalDoneLabel = `${s.evalDone} faite${s.evalDone > 1 ? 's' : ''}`;
     const evalPlannedLabel = `${s.evalPlanned} prévue${s.evalPlanned > 1 ? 's' : ''}`;
     const warnLabel = presco
@@ -136,12 +141,12 @@ export function annualTablesHtml(ctx, { print = false, subjectId = '', filter = 
     const onlyThisLevel = isMultiNiveau && nv && classNiveaux.filter((x) => n.niveaux.includes(x)).length === 1;
     const gc = showGroupCounts ? groupCoverageCounts(doc, n.id, { niveauId: nv }) : null;
     return `<tr data-notion-row="${esc(n.id)}">
-      <td>${print ? `${esc(n.titre)}${n.essentiel && !presco ? '&nbsp;<span class="essential" style="margin-left:0" title="Apprentissage à prioriser" aria-label="Apprentissage à prioriser"></span>' : ''}` : `<button type="button" class="notion-link" data-notion-lessons="${esc(n.id)}" title="Détails, portée et séances liées">${esc(n.titre)}${n.essentiel && !presco ? '&nbsp;<span class="essential" style="margin-left:0" title="Apprentissage à prioriser" aria-label="Apprentissage à prioriser"></span>' : ''}</button>`}${n.obligatoireES ? ' <span class="comp-meta-tag is-es" title="Contenu obligatoire en éducation à la sexualité">ÉS</span>' : ''}${onlyThisLevel ? ` <span class="comp-meta-tag" title="Présent uniquement pour ce niveau de votre classe multiniveau">${esc(shortNiveau(nv))} seule</span>` : ''}</td>
+      <td>${print ? `${esc(n.titre)}${n.essentiel && !presco ? '&nbsp;<span class="essential" style="margin-left:0" title="Apprentissage à prioriser" aria-label="Apprentissage à prioriser"></span>' : ''}` : `<button type="button" class="notion-link" data-notion-lessons="${esc(n.id)}" title="Détails, portée et séances liées">${esc(n.titre)}${n.essentiel && !presco ? '&nbsp;<span class="essential" style="margin-left:0" title="Apprentissage à prioriser" aria-label="Apprentissage à prioriser"></span>' : ''}</button>`}${onlyThisLevel ? ` <span class="comp-meta-tag" title="Présent uniquement pour ce niveau de votre classe multiniveau">${esc(shortNiveau(nv))} seule</span>` : ''}</td>
       <td class="prog-cell">${print ? badges : `<button type="button" class="cell-link" data-notion-lessons="${esc(n.id)}" title="Repères de progression par niveau">${badges || '—'}</button>`}</td>
       ${d.perTerm.map((m, i) => `<td>${statusCell(m, n.id, i)}</td>`).join('')}
       <td>${print
         ? `<span class="status is-readonly st-${yearSt}">${STATUT_LABELS[yearSt]}</span>`
-        : `<button type="button" class="status is-readonly st-${yearSt}" data-notion-lessons="${esc(n.id)}" title="Voir les séances qui couvrent cette notion">${STATUT_LABELS[yearSt]}</button>${gc ? `<span class="group-cov-pill num" title="${gc.seen} groupe(s) sur ${gc.total} ont vu cette notion">${gc.seen}/${gc.total} gr.</span>` : ''}`}</td>
+        : `<button type="button" class="status is-readonly st-${yearSt}" data-notion-lessons="${esc(n.id)}" title="Voir les séances qui couvrent cette notion">${STATUT_LABELS[yearSt]}</button> <span class="notion-progress">${visitBadge(d.visits.get(n.id) || 0)} ${masteryBadge(d.mastery, n.id)}</span>${gc ? `<span class="group-cov-pill num" title="${gc.seen} groupe(s) sur ${gc.total} ont vu cette notion">${gc.seen}/${gc.total} gr.</span>` : ''}`}</td>
     </tr>`;
   };
 
@@ -229,7 +234,7 @@ function toggleTarget(ctx, termIndex, key, id) {
   }, { undoLabel: 'objectif annuel' });
 }
 
-function planLessonFromAnnual(ctx, { catalogId, notionIds = [], competenceIds = [], tagIds = [], fromDate = '', termIndex = -1 }) {
+function planLessonFromAnnual(ctx, { catalogId, notionIds = [], competenceIds = [], tagIds = [], fromDate = '', termIndex = -1, coverageAction = 'vu' }) {
   const doc = ctx.doc();
   const firstSlot = teachingPeriods(doc)[0]?.id || 'p1';
   let refDate = fromDate;
@@ -251,8 +256,14 @@ function planLessonFromAnnual(ctx, { catalogId, notionIds = [], competenceIds = 
     notionIds,
     competenceIds,
     tagIds,
+    coverageAction,
+    niveauIds: ctx.ui.niveauId ? [ctx.ui.niveauId] : [],
     groupId: ctx.ui.groupId,
   }));
+}
+
+function reinvestNotion(ctx, notion) {
+  planLessonFromAnnual(ctx, { catalogId: notion.matiereId, notionIds: [notion.id], coverageAction: 'reinvesti' });
 }
 
 async function openCompetenceEvalsDialog(ctx, compId, termIndex) {
@@ -317,7 +328,9 @@ export async function openNotionLessonsDialog(ctx, notionId, termIndex = -1) {
   const notion = cat.notionById.get(notionId);
   if (!notion) return;
   const presco = isPrescolaire(cat, doc);
-  const list = lessonsForNotion(doc, notionId, { groupId: ctx.ui.groupId, niveauId: ctx.ui.niveauId });
+  const list = lessonsForNotion(doc, notionId, { ...ctx.ui, from: doc.year.debut, to: doc.year.fin });
+  const visits = list.filter((l) => l.statut === 'faite').length;
+  const mastery = notionMasteryInScope(doc, ctx.ui);
   let chosen = null;
   const subject = entryOf(cat, doc, notion.matiereId);
   const competence = cat.competenceById.get(notion.competenceId);
@@ -332,18 +345,21 @@ export async function openNotionLessonsDialog(ctx, notionId, termIndex = -1) {
       <div><dt>${presco ? 'Domaine' : 'Compétence'}</dt><dd>${esc(competence?.nom || '')}</dd></div>
       ${notion.categorie ? `<div><dt>Catégorie</dt><dd>${esc(notion.categorie)}</dd></div>` : ''}
       ${notion.essentiel && !presco ? '<div><dt>Statut</dt><dd><span class="essential" style="margin:0 .3rem 0 0"></span>Apprentissage à prioriser</dd></div>' : ''}
-      ${notion.obligatoireES ? '<div><dt>MEQ</dt><dd><span class="comp-meta-tag is-es">Éducation à la sexualité obligatoire</span></dd></div>' : ''}
     </dl>
     ${reperes.length ? `<div class="notion-reperes" aria-label="Repères de progression MEQ">${reperes.map((b) => `<span class="notion-repere${b.niveau === ctx.ui.niveauId ? ' is-active' : ''}" title="${esc(b.label)}"><strong>${esc(shortNiveau(b.niveau))}</strong><span class="prog-${esc(b.key)}">${esc(b.symbole)}</span><small>${esc(b.label)}</small></span>`).join('')}</div>` : ''}
     ${porteeEntries.length ? `<div class="section-card" style="padding:.55rem .75rem;gap:.25rem">
-      <div class="ld-card-title">Portée par niveau (PDA)</div>
+      <div class="ld-card-title">${presco ? 'Exemples de situations (non prescriptifs)' : 'Portée par niveau'}</div>
       <ul class="preview-list" style="margin:0">${porteeEntries.map((p) => `<li${p.active ? ' style="font-weight:600;color:var(--ink)"' : ''}><strong>${esc(shortNiveau(p.nv))} :</strong> ${esc(p.txt)}</li>`).join('')}</ul>
-    </div>` : ''}`;
+    </div>` : ''}${notionPedagogyHtml(cat, notion, competence, presco)}`;
 
   const res = await formDialog({
     title: notion.titre,
     wide: true,
-    body: `${infoHtml}${list.length
+    body: `<div class="notion-progress notion-detail-progress">
+      ${visitBadge(visits)} <span>Séances faites</span>
+      <span data-notion-mastery>${masteryButton(mastery, notion)}</span>
+      ${mastery.total > 1 ? '<small class="hint">Choisissez un groupe pour modifier le statut acquis.</small>' : ''}
+    </div>${infoHtml}${list.length
       ? `<p class="hint" style="margin:0">${list.length} séance${list.length > 1 ? 's' : ''} liée${list.length > 1 ? 's' : ''} à cette notion (séances annulées et journées non scolaires exclues).</p>
          <ul class="edit-list" style="max-height:42vh;overflow:auto">
            ${list.map((l) => {
@@ -361,11 +377,22 @@ export async function openNotionLessonsDialog(ctx, notionId, termIndex = -1) {
       : '<p class="notice" style="margin:0">Aucune séance planifiée ou faite n’est encore associée à cette notion.</p>'}`,
     actions: [
       { label: 'Planifier cette notion…', value: 'plan', left: true, icon: icon('calendarPlus', 'ico ico-sm') },
+      ...(visits === 1 ? [{ label: 'Réinvestir…', value: 'reinvest', left: true, icon: icon('arrowRight', 'ico ico-sm') }] : []),
       { label: '+ Bac à idées', value: 'idea', left: true, icon: icon('lightbulb', 'ico ico-sm') },
       { label: 'Fermer', value: 'ok', primary: true },
     ],
     onMount(form, dlg) {
       form.addEventListener('click', (e) => {
+        const masteryAction = e.target.closest('[data-master-notion]');
+        if (masteryAction) {
+          const result = toggleMastery(ctx, notionId);
+          if (result?.ok) {
+            const wrap = form.querySelector('[data-notion-mastery]');
+            wrap.innerHTML = masteryButton(notionMasteryInScope(ctx.doc(), ctx.ui), notion);
+            wrap.querySelector('button')?.focus();
+          }
+          return;
+        }
         const b = e.target.closest('[data-jump]');
         if (!b) return;
         chosen = list.find((l) => l.id === b.dataset.jump) || null;
@@ -379,6 +406,8 @@ export async function openNotionLessonsDialog(ctx, notionId, termIndex = -1) {
     openLessonDialog(ctx, chosen.id);
   } else if (res?.action === 'plan') {
     planLessonFromAnnual(ctx, { catalogId: notion.matiereId, notionIds: [notion.id], termIndex });
+  } else if (res?.action === 'reinvest') {
+    reinvestNotion(ctx, notion);
   } else if (res?.action === 'idea') {
     ctx.run((d) => {
       d.ideas.unshift({ id: uid('idee'), titre: notion.titre, catalogId: notion.matiereId, notes: '' });
@@ -390,6 +419,7 @@ export function renderAnnual(ctx, el) {
   const doc = ctx.doc();
   const { cat } = ctx;
   const presco = isPrescolaire(cat, doc);
+  const accueil = roleOf(cat, doc)?.modeSuivi === 'accueil';
   const mode = ctx.ui.annualMode === 'tracking' ? 'tracking' : 'planner';
   const sel = ctx.ui.annualSubject || '';
   const filter = presco && ctx.ui.annualFilter === 'essentiel' ? 'all' : (ctx.ui.annualFilter || 'all');
@@ -411,6 +441,7 @@ export function renderAnnual(ctx, el) {
   const cSet = collapsedSet(ctx);
   const allCollapsed = visibleCompIds.length > 0 && visibleCompIds.every((id) => cSet.has(id));
   const totalEvalTargets = data.evalTargetSets.reduce((sum, s) => sum + s.size, 0);
+  const canSeedEvals = !presco && !accueil && nv && doc.year.terms.length === 3 && totalEvalTargets === 0;
 
   const niveauHtml = niveaux.length > 1
     ? `<label class="inline-field">Niveau <select data-ctx-niveau>${niveaux.map((id) => `<option value="${esc(id)}" ${id === nv ? 'selected' : ''}>${esc(niveauName(cat, id))}</option>`).join('')}</select></label>`
@@ -418,7 +449,7 @@ export function renderAnnual(ctx, el) {
 
   const modeSwitcher = `<div class="seg-control" role="tablist" aria-label="Mode de la vue annuelle">
     <button type="button" role="tab" data-annual-mode="planner" aria-pressed="${mode === 'planner'}" aria-selected="${mode === 'planner'}">${icon('columns', 'ico ico-xs')}Planificateur</button>
-    <button type="button" role="tab" data-annual-mode="tracking" aria-pressed="${mode === 'tracking'}" aria-selected="${mode === 'tracking'}">${icon('table', 'ico ico-xs')}Suivi PDA</button>
+    <button type="button" role="tab" data-annual-mode="tracking" aria-pressed="${mode === 'tracking'}" aria-selected="${mode === 'tracking'}">${icon('table', 'ico ico-xs')}${presco ? 'Suivi des domaines' : accueil ? 'Suivi ILSS' : 'Suivi PDA'}</button>
   </div>`;
 
   const trackingControls = `<div class="seg-control" role="group" aria-label="Filtrer les notions">
@@ -429,7 +460,7 @@ export function renderAnnual(ctx, el) {
     </div>
     <label class="inline-field">Matière <select data-subject><option value="">Toutes</option>${data.subjects.map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.nom)}</option>`).join('')}</select></label>
     ${visibleCompIds.length ? `<button type="button" class="btn btn-ghost btn-sm" data-act="toggle-all">${allCollapsed ? 'Déplier tout' : 'Replier tout'}</button>` : ''}
-    ${!presco && nv && totalEvalTargets === 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-act="seed-evals" title="Pré-coche une base indicative des compétences évaluées aux 3 étapes (modifiable)">${icon('bulletinFilled', 'ico ico-xs')}Pré-cocher le bulletin</button>` : ''}`;
+    ${canSeedEvals ? `<button type="button" class="btn btn-ghost btn-sm" data-act="seed-evals" title="Pré-coche une base indicative des compétences évaluées aux 3 étapes (modifiable)">${icon('bulletinFilled', 'ico ico-xs')}Pré-cocher le bulletin</button>` : ''}`;
 
   const bodyHtml = !nv
     ? '<div class="notice">Choisissez un niveau dans Paramètres › Profil pour afficher la planification annuelle.</div>'
@@ -481,8 +512,7 @@ export function renderAnnual(ctx, el) {
     const mob = e.target.closest('[data-mobile-term]');
     if (mob) { ctx.setUI({ annualMobileTerm: Number(mob.dataset.mobileTerm) }); return; }
     if (e.target.closest('[data-toggle-picker]')) {
-      const curOpen = Boolean(ctx.ui.annualPickerOpen);
-      ctx.setUI({ annualPickerOpen: !curOpen, annualPickerTarget: -1 });
+      ctx.setUI({ annualPickerOpen: !ctx.ui.annualPickerOpen });
       return;
     }
     const openTermPicker = e.target.closest('[data-open-picker-term]');
@@ -493,10 +523,6 @@ export function renderAnnual(ctx, el) {
     const pickTarget = e.target.closest('[data-picker-target]');
     if (pickTarget) {
       ctx.setUI({ annualPickerTarget: Number(pickTarget.dataset.pickerTarget) });
-      return;
-    }
-    if (e.target.closest('[data-picker-prio]')) {
-      ctx.setUI({ annualPickerOpen: true, annualPickerFilter: 'prio', annualPickerTarget: -1, annualSubject: '' });
       return;
     }
     if (e.target.closest('[data-toggle-prio-only]')) {
@@ -516,19 +542,13 @@ export function renderAnnual(ctx, el) {
     const mn = e.target.closest('[data-move-next]');
     if (mn) {
       const from = Number(mn.dataset.fromTerm);
-      if (from < 2) moveNotionBetweenTerms(ctx, mn.dataset.moveNext, from, from + 1);
+      if (from + 1 < doc.year.terms.length) moveNotionBetweenTerms(ctx, mn.dataset.moveNext, from, from + 1);
       return;
     }
     const pn = e.target.closest('[data-plan-notion]');
     if (pn) {
       const n = cat.notionById.get(pn.dataset.planNotion);
       if (n) planLessonFromAnnual(ctx, { catalogId: n.matiereId, notionIds: [n.id], termIndex: Number(pn.dataset.fromTerm) });
-      return;
-    }
-    const bc = e.target.closest('[data-bulk-cat]');
-    if (bc) {
-      const ids = bc.dataset.bulkCat.split(' ').filter(Boolean);
-      bulkAssignNotions(ctx, ids, Number(bc.dataset.term));
       return;
     }
     const at = e.target.closest('[data-add-theme]');
@@ -548,6 +568,8 @@ export function renderAnnual(ctx, el) {
       openNotionLessonsDialog(ctx, nl.dataset.notionLessons, ti);
       return;
     }
+    const reinvest = e.target.closest('[data-reinvest-notion]');
+    if (reinvest) { reinvestNotion(ctx, cat.notionById.get(reinvest.dataset.reinvestNotion)); return; }
     const ce = e.target.closest('[data-comp-evals]');
     if (ce) { openCompetenceEvalsDialog(ctx, ce.dataset.compEvals, Number(ce.dataset.term)); return; }
     const tc = e.target.closest('[data-toggle-collapse]');
@@ -566,7 +588,7 @@ export function renderAnnual(ctx, el) {
       ctx.setUI({});
       return;
     }
-    if (e.target.closest('[data-act=seed-evals]')) {
+    if (canSeedEvals && e.target.closest('[data-act=seed-evals]')) {
       const perTerm = suggestedBulletinCompetences(cat, doc, nv);
       ctx.run((d) => {
         d.year.terms.forEach((term, idx) => {
@@ -605,7 +627,7 @@ export function annualPrintPayload(ctx) {
     mode: 'annual',
     html: `<section class="print-annual"><h1>Planification annuelle ${esc(doc.year.libelle)}</h1>
     <p class="print-date">${esc([group?.nom, nv && niveauName(ctx.cat, nv)].filter(Boolean).join(' · '))}</p>
-    <div class="term-cards">${termCardsHtml(ctx, { print: true, data })}</div>
+    <div class="term-cards" style="--term-count:${doc.year.terms.length}">${termCardsHtml(ctx, { print: true, data })}</div>
     ${nv ? annualTablesHtml(ctx, { print: true, subjectId: sel, filter: ctx.ui.annualFilter || 'all', data }) : ''}</section>`,
   };
 }

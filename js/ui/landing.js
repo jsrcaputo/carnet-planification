@@ -1,4 +1,5 @@
 import { formDialog } from './dom.js';
+import { pedagogicalSourceList } from './pedagogy.js';
 
 // Page d'accueil affichée avant la vue principale.
 const SKIP_KEY = 'maplanif.accueil';
@@ -10,18 +11,20 @@ let ambientTimer = null;
 export function openAbout() {
   return formDialog({
     title: 'À propos',
-    body: `<p>Ma planif est un outil indépendant de planification scolaire au primaire, utilisable sans compte sur cet appareil ou avec une synchronisation entre appareils.</p>
+    body: `<p>Ma planif est un outil indépendant de planification pour le préscolaire, le primaire et l’accueil, utilisable sans compte sur cet appareil ou avec une synchronisation entre appareils.</p>
       <p class="hint"><strong>Sans compte :</strong> votre planification reste enregistrée sur cet appareil, et vous pouvez en sauvegarder une copie en fichier (<code>.json</code>) dans le menu à tout moment.</p>
       <p class="hint" style="margin:0"><strong>Avec un compte (optionnel) :</strong> connexion par Google personnel ou courriel/mot de passe, données hébergées au Canada sans aucun dossier d’élève, avec export et suppression de compte possibles en tout temps (<a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a>).</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
 }
 
-export function openSources() {
+export function openSources(cat) {
+  const refs = pedagogicalSourceList(cat);
   return formDialog({
     title: 'Sources pédagogiques',
-    body: `<p>Le catalogue s’appuie sur le PFEQ, les Progressions des apprentissages (PDA), le Programme-cycle de l’éducation préscolaire (2021), le programme Culture et citoyenneté québécoise (CCQ 2024 et contenus obligatoires en éducation à la sexualité), les Cadres d’évaluation et les Apprentissages à prioriser du MEQ.</p>
-      <p>Ces références figurent dans le <a href="pda.json" target="_blank" rel="noopener">catalogue pédagogique (JSON)</a>. Ajustez toujours le suivi selon les normes et modalités d’évaluation de votre école.</p>`,
+    body: `<p>Le catalogue réunit des repères du PFEQ, du Programme-cycle de l’éducation préscolaire et de l’intégration linguistique, scolaire et sociale (ILSS). Il ne remplace pas les documents officiels.</p>
+      ${refs.length ? `<ul class="pedagogical-sources">${refs.map((ref) => `<li>${ref}</li>`).join('')}</ul>` : ''}
+      <p>La fiche d’une notion distingue ses sources, les exemples et les critères résumés. Les références sont aussi dans le <a href="pda.json" target="_blank" rel="noopener">catalogue pédagogique (JSON)</a>.</p>`,
     actions: [{ label: 'Fermer', value: 'ok', primary: true }],
   });
 }
@@ -206,7 +209,6 @@ export function initLanding() {
   document.getElementById('btnEnter')?.addEventListener('click', () => enterApp());
   document.getElementById('btnEnterSingle')?.addEventListener('click', () => enterApp());
   document.getElementById('btnLandingAbout')?.addEventListener('click', openAbout);
-  document.getElementById('btnLandingSources')?.addEventListener('click', openSources);
   document.getElementById('btnHome')?.addEventListener('click', showLanding);
 
   syncMiniWeekToday();
