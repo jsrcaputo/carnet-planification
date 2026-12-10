@@ -4,7 +4,7 @@ import {
   isPrescolaire, isBulletinEvaluable, competenceWeightLabel, hasEpreuveMEQ, suggestedBulletinCompetences,
   bulletinCompetenceId, STATUT_LABELS,
 } from '../catalog.js';
-import { formatDate, termWeekInfo, termOf, todayISO, teachingPeriods } from '../calendar.js';
+import { formatDate, termWeekInfo, termOf, todayISO, teachingPeriods, isValidISO, lessonAt } from '../calendar.js';
 import {
   notionStatuses, statusOf, evaluations, termSummary, scopeNotions, targetNotionSet, targetEvalSet,
   targetsFor, lessonsForNotion, lessonsForCompetenceEval, groupCoverageCounts,
@@ -14,11 +14,11 @@ import {
   renderAnnualPlannerHtml, bindAnnualPlanner, setNotionInTerm, moveNotionBetweenTerms,
   shiftThemeToTerm, openThemeDialog, openTermEvalsPicker, printAnnualOverviewHtml,
 } from './annual-planner.js';
-import { nextFreeCell, newLesson } from '../moves.js';
+import { nextFreeCell, newLesson, isBlankLesson, placementError } from '../moves.js';
 import { EVAL_TAG } from '../storage.js';
 import { formDialog } from '../ui/dom.js';
 import { openLessonDialog } from '../ui/lesson-dialog.js';
-import { lessonTitle } from '../ui/render.js';
+import { lessonTitle, periodOptions } from '../ui/render.js';
 import { printHtml } from '../print.js';
 import { icon } from '../ui/icons.js';
 import { masteryBadge, masteryButton, toggleMastery, visitBadge } from '../ui/notion-progress.js';
@@ -45,7 +45,7 @@ function computeAnnualData(ctx, subjectId = '') {
   const { cat } = ctx;
   const nv = ctx.ui.niveauId;
   const scope = { groupId: ctx.ui.groupId, niveauId: nv };
-  const subjects = trackedSubjects(cat, doc, subjectId);
+  const subjects = trackedSubjects(cat, doc, subjectId, ctx.ui.groupId);
   const perTerm = doc.year.terms.map((t) => notionStatuses(doc, { ...scope, from: t.debut, to: t.fin, termId: t.id }));
   const evalTerm = doc.year.terms.map((t) => evaluations(doc, cat, { ...scope, from: t.debut, to: t.fin, termId: t.id }));
   const year = notionStatuses(doc, { ...scope, from: doc.year.debut, to: doc.year.fin });
@@ -262,8 +262,70 @@ function planLessonFromAnnual(ctx, { catalogId, notionIds = [], competenceIds = 
   }));
 }
 
-function reinvestNotion(ctx, notion) {
-  planLessonFromAnnual(ctx, { catalogId: notion.matiereId, notionIds: [notion.id], coverageAction: 'reinvesti' });
+async function planNotion(ctx, notion, { termIndex = -1, reinvest = false } = {}) {
+  const doc = ctx.doc();
+  const periods = teachingPeriods(doc);
+  if (!periods.length) {
+    ctx.toast('Ajoutez une période dans les paramètres de l’horaire.', { kind: 'error' });
+    return;
+  }
+  const term = doc.year.terms[termIndex];
+  const today = todayISO();
+  const refDate = term ? (today >= term.debut && today <= term.fin ? today : term.debut) : ctx.ui.date;
+  const probe = { id: '__plan__', date: refDate, slotId: periods[0].id, span: 1, catalogId: notion.matiereId, groupId: ctx.ui.groupId };
+  const suggested = nextFreeCell(doc, probe, refDate, periods[0].id, { preferSameSubject: true })
+    || { date: refDate, slotId: periods[0].id };
+  let choice;
+  const check = (form) => {
+    const current = ctx.doc();
+    const date = form.elements.date.value;
+    const slotId = form.elements.slot.value;
+    if (!isValidISO(date)) return { error: 'Choisissez une date valide.' };
+    if (!teachingPeriods(current).some((p) => p.id === slotId)) return { error: 'Choisissez une période valide.' };
+    const existing = lessonAt(current, date, slotId);
+    const blank = existing?.slotId === slotId && isBlankLesson(existing) ? existing : null;
+    if (blank && ctx.ui.groupId && blank.groupId && blank.groupId !== ctx.ui.groupId) {
+      return { error: 'Cette période est réservée à un autre groupe.' };
+    }
+    const error = placementError(current, probe, date, slotId, blank ? new Set([blank.id]) : new Set());
+    return { error, date, slotId, blank };
+  };
+  const res = await formDialog({
+    title: 'Planifier / Réinvestir',
+    body: `<p>Choisissez quand enseigner « ${esc(notion.titre)} ».</p>
+      <div class="form-grid">
+        <label class="field">Date <input type="date" name="date" value="${esc(suggested.date)}" min="${esc(doc.year.debut)}" max="${esc(doc.year.fin)}"></label>
+        <label class="field">Période <select name="slot">${periodOptions(doc, suggested.slotId)}</select></label>
+      </div>
+      <p class="hint" data-placement-check aria-live="polite"></p>`,
+    actions: [{ label: 'Annuler', value: 'cancel' }, { label: 'Continuer', value: 'ok', primary: true }],
+    onMount(form) {
+      const update = () => {
+        const result = check(form);
+        form.querySelector('[data-placement-check]').textContent = result.error
+          ? `Attention : ${result.error}`
+          : result.blank ? 'Cette séance vide de l’horaire sera complétée.' : 'Cette période est libre.';
+      };
+      form.elements.date.addEventListener('input', update);
+      form.elements.slot.addEventListener('change', update);
+      update();
+    },
+    onSubmit(_, form) {
+      choice = check(form);
+      return choice.error || true;
+    },
+  });
+  if (res?.action !== 'ok') return;
+  ctx.setUI({ view: 'week', date: choice.date });
+  const fields = {
+    catalogId: notion.matiereId,
+    notionIds: [notion.id],
+    coverageAction: reinvest ? 'reinvesti' : 'vu',
+    niveauIds: ctx.ui.niveauId ? [ctx.ui.niveauId] : [],
+    groupId: ctx.ui.groupId || choice.blank?.groupId || '',
+  };
+  if (choice.blank) await openLessonDialog(ctx, choice.blank.id, null, { prefill: fields });
+  else await openLessonDialog(ctx, null, newLesson(ctx.doc(), choice.date, choice.slotId, fields));
 }
 
 async function openCompetenceEvalsDialog(ctx, compId, termIndex) {
@@ -376,8 +438,7 @@ export async function openNotionLessonsDialog(ctx, notionId, termIndex = -1) {
          </ul>`
       : '<p class="notice" style="margin:0">Aucune séance planifiée ou faite n’est encore associée à cette notion.</p>'}`,
     actions: [
-      { label: 'Planifier cette notion…', value: 'plan', left: true, icon: icon('calendarPlus', 'ico ico-sm') },
-      ...(visits === 1 ? [{ label: 'Réinvestir…', value: 'reinvest', left: true, icon: icon('arrowRight', 'ico ico-sm') }] : []),
+      { label: 'Planifier / Réinvestir…', value: 'plan', left: true, icon: icon('calendarPlus', 'ico ico-sm') },
       { label: '+ Bac à idées', value: 'idea', left: true, icon: icon('lightbulb', 'ico ico-sm') },
       { label: 'Fermer', value: 'ok', primary: true },
     ],
@@ -405,9 +466,7 @@ export async function openNotionLessonsDialog(ctx, notionId, termIndex = -1) {
     ctx.setUI({ view: 'week', date: chosen.date });
     openLessonDialog(ctx, chosen.id);
   } else if (res?.action === 'plan') {
-    planLessonFromAnnual(ctx, { catalogId: notion.matiereId, notionIds: [notion.id], termIndex });
-  } else if (res?.action === 'reinvest') {
-    reinvestNotion(ctx, notion);
+    planNotion(ctx, notion, { termIndex, reinvest: visits > 0 });
   } else if (res?.action === 'idea') {
     ctx.run((d) => {
       d.ideas.unshift({ id: uid('idee'), titre: notion.titre, catalogId: notion.matiereId, notes: '' });
@@ -569,7 +628,11 @@ export function renderAnnual(ctx, el) {
       return;
     }
     const reinvest = e.target.closest('[data-reinvest-notion]');
-    if (reinvest) { reinvestNotion(ctx, cat.notionById.get(reinvest.dataset.reinvestNotion)); return; }
+    if (reinvest) {
+      const notion = cat.notionById.get(reinvest.dataset.reinvestNotion);
+      if (notion) planNotion(ctx, notion, { reinvest: true });
+      return;
+    }
     const ce = e.target.closest('[data-comp-evals]');
     if (ce) { openCompetenceEvalsDialog(ctx, ce.dataset.compEvals, Number(ce.dataset.term)); return; }
     const tc = e.target.closest('[data-toggle-collapse]');
@@ -589,7 +652,7 @@ export function renderAnnual(ctx, el) {
       return;
     }
     if (canSeedEvals && e.target.closest('[data-act=seed-evals]')) {
-      const perTerm = suggestedBulletinCompetences(cat, doc, nv);
+      const perTerm = suggestedBulletinCompetences(cat, doc, nv, ctx.ui.groupId);
       ctx.run((d) => {
         d.year.terms.forEach((term, idx) => {
           const ids = perTerm[idx] || [];
@@ -648,7 +711,7 @@ export async function openTermReport(ctx, termIndex) {
   const statuses = notionStatuses(doc, scope);
   const evals = evaluations(doc, cat, scope);
   const evalTargets = targetEvalSet(doc, scope, cat);
-  const subjects = trackedSubjects(cat, doc);
+  const subjects = trackedSubjects(cat, doc, '', ctx.ui.groupId);
   const summary = termSummary(doc, cat, subjects, term, { groupId: ctx.ui.groupId, niveauId: nv, statuses, evalMap: evals });
 
   const headerParts = [

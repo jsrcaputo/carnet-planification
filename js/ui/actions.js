@@ -9,7 +9,7 @@ import {
 import { normalizeDoc, normalizeLesson } from '../storage.js';
 import { formDialog, confirmDialog, openMenu, pickFile, $, $$ } from './dom.js';
 import { openLessonDialog } from './lesson-dialog.js';
-import { lessonTitle } from './render.js';
+import { lessonTitle, periodOptions } from './render.js';
 import { icon } from './icons.js';
 
 export function followUpLesson(ctx, lessonId) {
@@ -51,10 +51,6 @@ export function toggleDone(ctx, id) {
   }, { undoLabel: 'statut fait', success: nextDone ? 'Séance marquée faite.' : 'Séance remise en planifiée.', undoToast: true });
 }
 
-function periodSelect(doc, selected) {
-  return teachingPeriods(doc).map((p, i) => `<option value="${esc(p.id)}" ${p.id === selected ? 'selected' : ''}>Période ${i + 1} (${p.debut}–${p.fin})</option>`).join('');
-}
-
 /** Reporter / déplacer / copier vers une date et une période choisies. */
 export async function moveDialog(ctx, id, mode = 'move') {
   const doc = ctx.doc();
@@ -69,7 +65,7 @@ export async function moveDialog(ctx, id, mode = 'move') {
     body: `<p class="meta-line">« ${esc(lessonTitle(ctx.cat, doc, l))} » — ${esc(formatDate(l.date))}</p>
       <div class="form-grid">
         <label class="field">Date <input type="date" name="date" value="${esc(target.date)}" min="${esc(doc.year.debut)}" max="${esc(doc.year.fin)}"></label>
-        <label class="field">Période <select name="slot">${periodSelect(doc, target.slotId)}</select></label>
+        <label class="field">Période <select name="slot">${periodOptions(doc, target.slotId)}</select></label>
       </div>
       <p class="hint">Suggestion : prochaine case libre${subj ? ` de ${esc(subj.nom)}` : ''}.${isCopy ? ' L’originale reste en place.' : ' Seule cette séance bouge.'}</p>
       <p class="hint" data-check></p>`,

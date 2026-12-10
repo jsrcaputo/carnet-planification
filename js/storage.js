@@ -201,7 +201,13 @@ export function normalizeDoc(raw, cat) {
       niveauIds: raw.profile ? strArr(raw.profile.niveauIds) : base.profile.niveauIds,
     },
     groups: Array.isArray(raw.groups)
-      ? raw.groups.filter(isObj).map((g) => ({ id: str(g.id) || uid('g'), nom: str(g.nom), niveauIds: strArr(g.niveauIds) }))
+      ? raw.groups.filter(isObj).map((g) => ({
+          id: str(g.id) || uid('g'),
+          nom: str(g.nom),
+          niveauIds: strArr(g.niveauIds),
+          subjectIds: Array.isArray(g.subjectIds) ? strArr(g.subjectIds) : [],
+          subjectIdsConfigured: g.subjectIdsConfigured !== false && Array.isArray(g.subjectIds),
+        }))
       : base.groups,
     customBlocks: Array.isArray(raw.customBlocks)
       ? raw.customBlocks.filter(isObj).map((b) => ({

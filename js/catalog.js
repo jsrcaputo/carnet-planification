@@ -43,7 +43,7 @@ export function buildCatalog(pda) {
         competenceId: c.id,
         matiereId: subject.id,
         _norm: normalizeText(n.titre),
-        _searchNorm: normalizeText([n.titre, n.categorie, c.nom, subject.nom].filter(Boolean).join(' ')),
+        _searchNorm: normalizeText([n.titre, n.categorie, c.nom, subject.nom, ...Object.values(n.portee || {})].filter(Boolean).join(' ')),
       }));
       const niv = new Set(notions.flatMap((n) => n.niveaux));
       const competence = {
@@ -93,11 +93,23 @@ export function roleOf(cat, doc) {
   return cat.roles.find((r) => r.id === doc.profile.roleId) || cat.roles[0];
 }
 
-export function profileSubjectIds(cat, doc) {
+function defaultProfileSubjectIds(cat, doc, niveauIds) {
   const role = roleOf(cat, doc);
   if (role?.multiGroupes || role?.modeSuivi === 'prescolaire') return role.matieresParDefaut || [];
-  const levels = new Set(doc.profile.niveauIds.length ? doc.profile.niveauIds : role?.niveauxDisponibles || []);
+  const levels = new Set(niveauIds.length ? niveauIds : role?.niveauxDisponibles || []);
   return cat.subjects.filter((s) => subjectFits(s, role, levels)).map((s) => s.id);
+}
+
+export function groupSubjectIds(cat, doc, group) {
+  if (group?.subjectIdsConfigured && Array.isArray(group.subjectIds)) {
+    return group.subjectIds.filter((id) => cat.subjectById.has(id));
+  }
+  return defaultProfileSubjectIds(cat, doc, group?.niveauIds.length ? group.niveauIds : doc.profile.niveauIds);
+}
+
+export function profileSubjectIds(cat, doc) {
+  if (!doc.groups.length) return defaultProfileSubjectIds(cat, doc, doc.profile.niveauIds);
+  return [...new Set(doc.groups.flatMap((group) => groupSubjectIds(cat, doc, group)))];
 }
 
 function subjectFits(s, role, levels) {
@@ -180,9 +192,11 @@ export function selectableEntries(cat, doc, { onlySubjects = false } = {}) {
 }
 
 /** Subjects relevant for coverage: profile subjects + any subject used in planning (plus optional extraId). */
-export function trackedSubjects(cat, doc, extraId = '') {
-  const ids = new Set(profileSubjectIds(cat, doc));
+export function trackedSubjects(cat, doc, extraId = '', groupId = '') {
+  const group = doc.groups.find((g) => g.id === groupId);
+  const ids = new Set(group ? groupSubjectIds(cat, doc, group) : profileSubjectIds(cat, doc));
   for (const l of doc.lessons) {
+    if (group && l.groupId && l.groupId !== group.id) continue;
     for (const id of [l.catalogId, ...l.linkedCatalogIds]) if (cat.subjectById.has(id)) ids.add(id);
   }
   if (extraId && cat.subjectById.has(extraId)) ids.add(extraId);
@@ -206,9 +220,9 @@ export function competencesFor(cat, subjectId, niveauIds = []) {
 }
 
 /** Indicative starter bulletin competence selection per term for primary grades 1-6 (never Prescolaire). */
-export function suggestedBulletinCompetences(cat, doc, niveauId) {
+export function suggestedBulletinCompetences(cat, doc, niveauId, groupId = '') {
   if (!/^[1-6]$/.test(niveauId) || roleOf(cat, doc)?.modeSuivi === 'accueil') return [[], [], []];
-  const subjects = trackedSubjects(cat, doc);
+  const subjects = trackedSubjects(cat, doc, '', groupId);
   const perTerm = [[], [], []];
   for (const s of subjects) {
     const comps = competencesFor(cat, s.id, [niveauId]).filter((c) => isBulletinEvaluable(cat, c, niveauId));

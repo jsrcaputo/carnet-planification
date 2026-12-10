@@ -106,6 +106,8 @@ async function boot() {
   const loaded = loadDoc(localStorage, cat);
   const startup = [];
   let doc = loaded.doc;
+  let firstSetupPending = !loaded.doc && !loaded.errors.length;
+  let cloudReady = Promise.resolve();
   if (loaded.raw) {
     try { localStorage.setItem(`${STORAGE_KEY}.corrompu`, loaded.raw); } catch { /* best effort */ }
     startup.push({ kind: 'error', text: `${loaded.errors[0]} Une copie a été conservée (clé « ${STORAGE_KEY}.corrompu »). Importez une sauvegarde .json pour récupérer vos données.` });
@@ -176,6 +178,7 @@ async function boot() {
     normalizeDoc,
     onStatusChange: () => render('chrome'),
     onRemoteApply(remoteDoc) {
+      firstSetupPending = false;
       suppressDirtyMark = true;
       dirtySinceFileSave = false;
       store.replace(remoteDoc);
@@ -517,7 +520,7 @@ async function boot() {
     const cloudSyncedOk = cloudClient.isAuthenticated()
       && ['synced', 'idle', 'syncing', 'pending'].includes(cloudState.state);
     if (store.isDemo()) {
-      items.push({ kind: 'demo', text: 'Démo 2026-2027 : données fictives, calendrier de l’Orée-du-Parc. Rien n’est enregistré.', action: 'Quitter la démo', run: () => { exitDemo(); toast('Retour à vos données.'); } });
+      items.push({ kind: 'demo', text: 'Démo 2026-2027 : données fictives avec horaire modèle. Rien n’est enregistré.', action: 'Quitter la démo', run: () => { exitDemo(); toast('Retour à vos données.'); } });
     } else {
       if (cloudState.state === 'conflict' && cloudState.conflict) {
         items.push({ kind: 'warn', text: 'Deux versions de votre planification existent (cet appareil et le cloud).', action: 'Choisir la version', run: () => promptConflictOnce(cloudState.conflict) });
@@ -717,9 +720,9 @@ async function boot() {
       const row = document.querySelector(`[data-notion-row="${CSS.escape(ui.highlightNotionId)}"]`);
       ui.highlightNotionId = '';
       if (row) {
-        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.scrollIntoView({ behavior: 'auto', block: 'center' });
         row.classList.add('is-flash');
-        setTimeout(() => row.classList.remove('is-flash'), 1800);
+        setTimeout(() => row.classList.remove('is-flash'), 2300);
       }
     }
   }
@@ -786,7 +789,7 @@ async function boot() {
         ],
     });
     if (!res || res.action === 'cancel') return false;
-    if (res.action === 'backup_import') await exportJson({ saveAs: true });
+    if (res.action === 'backup_import' && !(await exportJson({ saveAs: true }))) return false;
     if (store.isDemo()) exitDemo();
     attachFileHandle(handle);
     dirtySinceFileSave = false;
@@ -794,6 +797,7 @@ async function boot() {
     const replaced = store.replace(next, { undoLabel: 'import' });
     suppressDirtyMark = false;
     if (replaced) {
+      firstSetupPending = false;
       ui.date = inYear(next, todayISO()) ? todayISO() : next.year.debut;
       ui.welcome = false;
       ctx.toast(handle ? `Fichier « ${file.name} » ouvert (Ctrl+S l’enregistrera directement).` : 'Sauvegarde ouverte.', { undo: true });
@@ -817,7 +821,7 @@ async function boot() {
       },
     });
     if (!res || res.action !== 'ok') return;
-    await exportJson();
+    if (!(await exportJson())) return;
     clearLinkedFile();
     const next = cloneForNewYear(store.get(), { keepAnnualTargets: keepAnnual });
     if (store.replace(next, { undoLabel: 'nouvelle année' })) {
@@ -910,6 +914,7 @@ async function boot() {
     if (e.key !== STORAGE_KEY || store.isDemo()) return;
     const reloaded = loadDoc(localStorage, cat);
     if (reloaded.doc && !reloaded.errors.length) {
+      firstSetupPending = false;
       suppressDirtyMark = true;
       store.replace(reloaded.doc);
       suppressDirtyMark = false;
@@ -1094,7 +1099,8 @@ async function boot() {
   const input = $('#search');
   const results = $('#searchResults');
   let found = [];
-  const closeSearch = () => { results.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  let timer;
+  const closeSearch = () => { clearTimeout(timer); results.hidden = true; input.setAttribute('aria-expanded', 'false'); };
   const closeMobileSearchBar = () => {
     $('#topbar')?.classList.remove('search-open');
     $('#btnSearchToggle')?.setAttribute('aria-expanded', 'false');
@@ -1122,7 +1128,9 @@ async function boot() {
       const n = cat.notionById.get(r.id);
       if (!n) return;
       const niveaux = syncContext(store.get());
-      const nv = n.niveaux.find((x) => niveaux.includes(x));
+      const nv = niveaux.includes(ui.niveauId) && n.niveaux.includes(ui.niveauId)
+        ? ui.niveauId
+        : n.niveaux.find((x) => niveaux.includes(x));
       if (!nv) {
         openNotionLessonsDialog(ctx, n.id);
         return;
@@ -1130,46 +1138,60 @@ async function boot() {
       ctx.setUI({ view: 'year', annualMode: 'tracking', annualSubject: n.matiereId, annualFilter: 'all', highlightNotionId: n.id, niveauId: nv });
     }
   };
-  let timer;
+  const updateSearch = (expanded = false) => {
+    clearTimeout(timer);
+    if (!input.value.trim()) {
+      found = [];
+      results.innerHTML = '';
+      closeSearch();
+      return;
+    }
+    const options = { groupId: ui.groupId, niveauId: ui.niveauId };
+    const all = search(store.get(), cat, input.value, 25, todayISO(), { ...options, expanded: true });
+    found = expanded ? all : search(store.get(), cat, input.value, 25, todayISO(), options);
+    if (!found.length) {
+      results.innerHTML = '<li class="search-empty" role="presentation">Aucun résultat</li>';
+    } else {
+      let lastGroup = '';
+      results.innerHTML = found.map((r, i) => {
+        const head = r.group && r.group !== lastGroup ? `<li class="search-group" role="presentation">${esc(r.group)}</li>` : '';
+        lastGroup = r.group;
+        return `${head}<li role="option" data-i="${i}" tabindex="-1" style="--c:${esc(r.color || 'var(--line)')}"><strong>${esc(r.title)}</strong><small>${esc(r.subtitle || '')}</small></li>`;
+      }).join('');
+      if (all.length > found.length) {
+        results.innerHTML += `<li role="option" data-more tabindex="-1"><strong>Afficher les ${all.length - found.length} autres résultats</strong></li>`;
+      }
+    }
+    results.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  };
   input.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      found = search(store.get(), cat, input.value, 25, todayISO(), { groupId: ui.groupId, niveauId: ui.niveauId });
-      if (!input.value.trim()) {
-        results.innerHTML = '';
-        closeSearch();
-        return;
-      }
-      if (!found.length) {
-        results.innerHTML = '<li class="search-empty" role="presentation">Aucun résultat</li>';
-      } else {
-        let lastGroup = '';
-        results.innerHTML = found.map((r, i) => {
-          const head = r.group && r.group !== lastGroup ? `<li class="search-group" role="presentation">${esc(r.group)}</li>` : '';
-          lastGroup = r.group;
-          return `${head}<li role="option" data-i="${i}" tabindex="-1" style="--c:${esc(r.color || 'var(--line)')}"><strong>${esc(r.title)}</strong><small>${esc(r.subtitle || '')}</small></li>`;
-        }).join('');
-      }
-      results.hidden = false;
-      input.setAttribute('aria-expanded', 'true');
-    }, 60);
+    found = [];
+    closeSearch();
+    timer = setTimeout(() => updateSearch(), 60);
   });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); choose(found[0]); }
-    if (e.key === 'Escape') { input.value = ''; closeSearch(); closeMobileSearchBar(); }
-    if (e.key === 'ArrowDown') { e.preventDefault(); results.querySelector('[data-i]')?.focus(); }
+    if (e.key === 'Enter') { e.preventDefault(); updateSearch(); choose(found[0]); }
+    if (e.key === 'Escape') { clearTimeout(timer); input.value = ''; found = []; closeSearch(); closeMobileSearchBar(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (results.hidden) updateSearch(); results.querySelector('[data-i], [data-more]')?.focus(); }
   });
   results.addEventListener('keydown', (e) => {
-    const li = e.target.closest('[data-i]');
+    const li = e.target.closest('[data-i], [data-more]');
     if (!li) return;
-    const opts = [...results.querySelectorAll('[data-i]')];
+    const opts = [...results.querySelectorAll('[data-i], [data-more]')];
     const idx = opts.indexOf(li);
-    if (e.key === 'Enter') { e.preventDefault(); choose(found[Number(li.dataset.i)]); }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (li.hasAttribute('data-more')) { updateSearch(true); results.querySelector(`[data-i="${idx}"]`)?.focus(); }
+      else choose(found[Number(li.dataset.i)]);
+    }
     if (e.key === 'ArrowDown') { e.preventDefault(); opts[idx + 1]?.focus(); }
     if (e.key === 'ArrowUp') { e.preventDefault(); (opts[idx - 1] || input).focus(); }
     if (e.key === 'Escape') { e.preventDefault(); closeSearch(); input.focus(); }
   });
   results.addEventListener('click', (e) => {
+    if (e.target.closest('[data-more]')) { const idx = found.length; updateSearch(true); results.querySelector(`[data-i="${idx}"]`)?.focus(); return; }
     const li = e.target.closest('[data-i]');
     if (li) choose(found[Number(li.dataset.i)]);
   });
@@ -1231,7 +1253,7 @@ async function boot() {
   render('all');
 
   if (cloudClient.isConfigured()) {
-    cloudClient.init().then(async (res) => {
+    cloudReady = cloudClient.init().then(async (res) => {
       if (res.event === 'error' && res.error) {
         toast(res.error, { kind: 'error' });
       }
@@ -1249,6 +1271,21 @@ async function boot() {
       render('chrome');
     });
   }
+
+  const startFirstSetup = async () => {
+    await cloudReady;
+    if (!firstSetupPending || isLandingOpen() || store.isDemo()) return;
+    if (cloudClient.isAuthenticated() && !['idle', 'synced', 'pending'].includes(cloudSync.getState().state)) return;
+    const activeDialog = document.querySelector('dialog[open]');
+    if (activeDialog) {
+      activeDialog.addEventListener('close', startFirstSetup, { once: true });
+      return;
+    }
+    firstSetupPending = false;
+    await openSettings(ctx, 'profil', { onboarding: true });
+  };
+  window.addEventListener('maplanif:entered', startFirstSetup);
+  if (!isLandingOpen()) startFirstSetup();
 }
 
 boot();

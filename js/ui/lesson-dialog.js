@@ -36,7 +36,7 @@ function switchRow({ name, label, hint = '', checked = false, ico = '', disabled
 
 const CHECK_BOX = `<span class="pda-check" aria-hidden="true">${icon('check', '')}</span>`;
 
-export async function openLessonDialog(ctx, lessonId, draft = null) {
+export async function openLessonDialog(ctx, lessonId, draft = null, { prefill = null } = {}) {
   const doc = ctx.doc();
   const { cat } = ctx;
   const original = draft || doc.lessons.find((l) => l.id === lessonId);
@@ -44,6 +44,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
   const isNew = !!draft;
   const isFresh = isNew || isBlankLesson(original);
   const l = structuredClone(original);
+  if (prefill) Object.assign(l, prefill);
   const presco = isPrescolaire(cat, doc);
   const accueil = roleOf(cat, doc)?.modeSuivi === 'accueil';
   const termInfo = termWeekInfo(doc, l.date);
@@ -585,7 +586,7 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       const e = entryOf(cat, doc, sid);
       return competencesFor(cat, sid, niv).map((c) => {
         const compMatch = qTerms.length > 0 && matchesQ(c.nom);
-        const filteredNotions = c.notions.filter((n) => matchesQuick(n) && (compMatch || matchesQ(n.titre, n.categorie, c.nom)));
+        const filteredNotions = c.notions.filter((n) => matchesQuick(n) && (compMatch || matchesQ(n._searchNorm)));
         if ((qTerms.length || st.pdaQuickFilter !== 'all') && !filteredNotions.length) return '';
 
         const selectedInComp = c.notions.filter((n) => st.notions.has(n.id)).length;
@@ -882,6 +883,10 @@ export async function openLessonDialog(ctx, lessonId, draft = null) {
       form.makeRoutine?.addEventListener('change', () => renderMoreSummary(form));
 
       form.pdaFilter.addEventListener('input', () => {
+        if (!st.pdaQuery && form.pdaFilter.value.trim()) {
+          st.pdaQuickFilter = 'all';
+          st.pdaQuickUserTouched = true;
+        }
         st.pdaQuery = form.pdaFilter.value;
         renderPda(form);
       });

@@ -1,5 +1,5 @@
 import { esc, uid } from '../util.js';
-import { roleOf, shortNiveau, entryOf, profileSubjectIds, selectableEntries } from '../catalog.js';
+import { roleOf, shortNiveau, entryOf, profileSubjectIds, groupSubjectIds, selectableEntries } from '../catalog.js';
 import {
   DAY_NAMES, isValidISO, addDays, weekday, periodMinutes, formatHours, formatDate,
   quebecHolidays, holidayRanges, schoolDayCount, periodById,
@@ -373,14 +373,22 @@ function templateHoursHtml(cat, w) {
   </div>`;
 }
 
-function syncProfileGroups(w) {
+function syncProfileGroups(cat, w, resetSubjects = false) {
   const allowed = new Set(w.profile.niveauIds);
   if (w.groups.length === 1) {
     w.groups[0].niveauIds = [...w.profile.niveauIds];
-    return;
-  }
-  if (allowed.size) {
+  } else if (allowed.size) {
     for (const g of w.groups) g.niveauIds = g.niveauIds.filter((n) => allowed.has(n));
+  }
+  if (resetSubjects) {
+    const role = roleOf(cat, w);
+    const candidateIds = selectableEntries(cat, w, { onlySubjects: true }).flatMap((g) => g.items.map((item) => item.id));
+    const defaults = role?.matieresParDefaut?.filter((id) => candidateIds.includes(id))
+      || (candidateIds.length ? candidateIds : []);
+    for (const g of w.groups) {
+      g.subjectIds = [...defaults];
+      g.subjectIdsConfigured = true;
+    }
   }
 }
 
@@ -399,7 +407,7 @@ function tabHtml(ctx, w, tab, uiState) {
   if (tab === 'profil') {
     const role = roleOf(cat, w);
     const singleGroup = w.groups.length === 1 && !role?.multiGroupes;
-    const activeSubjIds = profileSubjectIds(cat, w);
+    const candidateSubjIds = selectableEntries(cat, w, { onlySubjects: true }).flatMap((g) => g.items.map((item) => item.id));
     const specialists = w.customBlocks.map((b, i) => ({ b, i })).filter(({ b }) => b.specialist);
     const existingSpecNames = new Set(w.customBlocks.map((b) => b.nom.trim().toLowerCase()));
     const availPresets = SPECIALIST_PRESETS.filter((p) => !existingSpecNames.has(p.nom.toLowerCase()));
@@ -423,16 +431,17 @@ function tabHtml(ctx, w, tab, uiState) {
       <fieldset class="field"><legend>Niveau(x) enseigné(s)</legend><div class="chips">
         ${(role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="profile-niveau" data-v="${esc(nv)}" aria-pressed="${w.profile.niveauIds.includes(nv)}">${esc(cat.niveaux.find((n) => n.id === nv)?.nom || nv)}</button>`).join('')}
       </div></fieldset>
-      <div class="field">
-        <strong>${role?.modeSuivi === 'prescolaire' ? 'Domaines de développement' : 'Matières du profil'}</strong>
+      ${singleGroup ? `<div class="field">
+        <strong>${role?.modeSuivi === 'prescolaire' ? 'Domaines de développement' : 'Matières enseignées'}</strong>
         <div class="chips">
-          ${activeSubjIds.map((id) => {
+          ${candidateSubjIds.map((id) => {
             const e = entryOf(cat, w, id);
-            return `<span class="chip" style="--c:${esc(e.couleur)};cursor:default"><span class="chip-dot"></span><span>${esc(e.nom)}</span></span>`;
+            const selected = groupSubjectIds(cat, w, w.groups[0]).includes(id);
+            return `<button type="button" class="chip" data-op="profile-subject" data-v="${esc(id)}" aria-pressed="${selected}" style="--c:${esc(e.couleur)}"><span class="chip-dot"></span><span>${esc(e.nom)}</span></button>`;
           }).join('')}
         </div>
-        <small class="hint">Tous les éléments de ce périmètre sont inclus dans le suivi annuel.</small>
-      </div>
+        <small class="hint">Ajoutez ou retirez les matières enseignées dans ce groupe.</small>
+      </div>` : ''}
     </section>
 
     <section class="st-section">
@@ -454,6 +463,11 @@ function tabHtml(ctx, w, tab, uiState) {
       <ul class="edit-list">${w.groups.map((g, i) => `<li>
         <input data-bind="groups.${i}.nom" value="${esc(g.nom)}" placeholder="Nom du groupe (ex. 5e — 501)" aria-label="Nom du groupe">
         <span class="chips">${(w.profile.niveauIds.length ? w.profile.niveauIds : role?.niveauxDisponibles || []).map((nv) => `<button type="button" class="chip" data-op="group-niveau" data-i="${i}" data-v="${esc(nv)}" aria-pressed="${g.niveauIds.includes(nv)}">${esc(shortNiveau(nv))}</button>`).join('')}</span>
+        <span class="chips">${candidateSubjIds.map((id) => {
+          const e = entryOf(cat, w, id);
+          const selected = groupSubjectIds(cat, w, g).includes(id);
+          return `<button type="button" class="chip" data-op="group-subject" data-i="${i}" data-v="${esc(id)}" aria-pressed="${selected}" style="--c:${esc(e.couleur)}"><span class="chip-dot"></span><span>${esc(e.nom)}</span></button>`;
+        }).join('')}</span>
         ${w.groups.length > 1 ? `<button type="button" class="icon-btn btn-sm is-danger" data-op="group-del" data-i="${i}" aria-label="Supprimer le groupe">${icon('trash', 'ico ico-sm')}</button>` : ''}</li>`).join('')}</ul>
       <p class="hint" style="margin:0">Aucune donnée d’élève : seulement un nom de groupe ou numéro de local.</p>
     </section>` : ''}`;
@@ -686,8 +700,7 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
   };
 
   const flowIdx = ONBOARD_FLOW.indexOf(tab);
-  const nextOnboardTab = onboarding && flowIdx >= 0 && flowIdx < ONBOARD_FLOW.length - 1 ? ONBOARD_FLOW[flowIdx + 1] : null;
-  const headerHtml = `<h2>Paramètres</h2>${onboarding && flowIdx >= 0 ? `<span class="dialog-head-pill">Étape ${flowIdx + 1}/${ONBOARD_FLOW.length}</span>` : ''}`;
+  const headerHtml = `<h2>${onboarding ? 'Configurer ma planification' : 'Paramètres'}</h2>${onboarding ? `<span class="dialog-head-pill">${flowIdx >= 0 ? `Étape ${flowIdx + 1}/${ONBOARD_FLOW.length}` : ''}</span>` : ''}`;
 
   const render = (form) => {
     const body = $('.settings-body', form);
@@ -703,6 +716,11 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
     }).join('');
     body.innerHTML = tabHtml(ctx, w, tab, uiState);
     body.scrollTop = scroll;
+    if (onboarding) {
+      const current = ONBOARD_FLOW.indexOf(tab);
+      $('.dialog-head-pill', form).textContent = current >= 0 ? `Étape ${current + 1}/${ONBOARD_FLOW.length}` : '';
+      $('[data-action="next"]', form).textContent = current >= 0 && current < ONBOARD_FLOW.length - 1 ? 'Enregistrer et suivant' : 'Terminer';
+    }
   };
 
   const res = await formDialog({
@@ -715,7 +733,7 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
     isDirty: () => JSON.stringify(w) !== initialJson,
     actions: [
       { label: 'Annuler', value: 'cancel' },
-      ...(nextOnboardTab
+      ...(onboarding
         ? [
           { label: 'Enregistrer', value: 'ok', icon: icon('check', 'ico ico-sm') },
           { label: 'Enregistrer et suivant', value: 'next', primary: true, icon: icon('arrowRight', 'ico ico-sm') },
@@ -816,7 +834,7 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
           const role = roleOf(ctx.cat, w);
           w.profile.niveauIds = w.profile.niveauIds.filter((n) => role.niveauxDisponibles.includes(n));
           if (!w.profile.niveauIds.length && role.niveauxDisponibles.length) w.profile.niveauIds = [role.niveauxDisponibles[0]];
-          syncProfileGroups(w);
+          syncProfileGroups(ctx.cat, w, true);
           render(form);
         }
       });
@@ -832,8 +850,16 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
         switch (b.dataset.op) {
           case 'profile-niveau':
             w.profile.niveauIds = tog(w.profile.niveauIds, v);
-            syncProfileGroups(w);
+            syncProfileGroups(ctx.cat, w);
             break;
+          case 'profile-subject': {
+            const g = w.groups[0];
+            if (!g) break;
+            if (!g.subjectIdsConfigured) g.subjectIds = [...groupSubjectIds(ctx.cat, w, g)];
+            g.subjectIds = tog(g.subjectIds || [], v);
+            g.subjectIdsConfigured = true;
+            break;
+          }
           case 'spec-preset':
             w.customBlocks.push({
               id: uid('spec'),
@@ -850,8 +876,21 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
             return;
           }
           case 'group-niveau': w.groups[i].niveauIds = tog(w.groups[i].niveauIds, v); break;
+          case 'group-subject': {
+            const g = w.groups[i];
+            if (!g.subjectIdsConfigured) g.subjectIds = [...groupSubjectIds(ctx.cat, w, g)];
+            g.subjectIds = tog(g.subjectIds || [], v);
+            g.subjectIdsConfigured = true;
+            break;
+          }
           case 'group-add': {
-            w.groups.push({ id: uid('g'), nom: '', niveauIds: w.profile.niveauIds.length === 1 ? [...w.profile.niveauIds] : [] });
+            w.groups.push({
+              id: uid('g'),
+              nom: '',
+              niveauIds: w.profile.niveauIds.length === 1 ? [...w.profile.niveauIds] : [],
+              subjectIds: [...profileSubjectIds(ctx.cat, w)],
+              subjectIdsConfigured: true,
+            });
             render(form);
             form.querySelector(`[data-bind="groups.${w.groups.length - 1}.nom"]`)?.focus();
             return;
@@ -1061,7 +1100,8 @@ export async function openSettings(ctx, startTab = 'profil', { onboarding = fals
     },
   });
 
-  if (res?.action === 'next' && nextOnboardTab) {
-    await openSettings(ctx, nextOnboardTab, { onboarding: true });
+  const currentFlowIdx = ONBOARD_FLOW.indexOf(tab);
+  if (res?.action === 'next' && currentFlowIdx >= 0 && currentFlowIdx < ONBOARD_FLOW.length - 1) {
+    await openSettings(ctx, ONBOARD_FLOW[currentFlowIdx + 1], { onboarding: true });
   }
 }

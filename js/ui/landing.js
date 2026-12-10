@@ -165,6 +165,7 @@ export function enterApp({ immediate = false } = {}) {
     main?.classList.add('view-enter');
     main?.focus({ preventScroll: true });
     window.dispatchEvent(new Event('resize'));
+    window.dispatchEvent(new Event('maplanif:entered'));
   };
   if (reduce || immediate) { finish(); return; }
   root.classList.add('landing-leaving');
