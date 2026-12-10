@@ -1,6 +1,6 @@
 import { buildCatalog, roleOf } from './catalog.js';
 import { createStore } from './store.js';
-import { loadDoc, defaultDoc, normalizeDoc, cloneForNewYear, exportFilename, STORAGE_KEY } from './storage.js';
+import { loadDoc, defaultDoc, normalizeDoc, cloneForNewYear, exportFilename, hasUserData as hasPlanningData, STORAGE_KEY } from './storage.js';
 import { todayISO, addDays, addMonths, mondayOf, formatDate, termWeekInfo, inYear, isValidISO, weekday } from './calendar.js';
 import { isBlankLesson, clearBlankLessons } from './moves.js';
 import { search } from './search.js';
@@ -22,12 +22,13 @@ import {
   openCloudSetupDialog, syncStatusInfo,
 } from './ui/account.js';
 import { renderAnnual, printAnnual, annualPrintPayload, openTermReport, openNotionLessonsDialog } from './views/annual.js';
+import { renderDashboard } from './views/dashboard.js';
 import { renderMonth } from './views/monthly.js';
 import { renderWeek } from './views/weekly.js';
 import { renderDay } from './views/daily.js';
 import { projectWeek, weekHtml, projectSubstitution, substitutionHtml, printHtml } from './print.js';
 
-const VIEWS = { year: renderAnnual, month: renderMonth, week: renderWeek, day: renderDay };
+const VIEWS = { dashboard: renderDashboard, year: renderAnnual, month: renderMonth, week: renderWeek, day: renderDay };
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 const FIRST_BACKUP_MIN_LESSONS = 5;
 const ACTIVE_GROUP_KEY = 'maplanif.activeGroup';
@@ -51,11 +52,14 @@ function captureFocusTarget() {
   if (a.hasAttribute?.('data-plan-toggle') && a.hasAttribute?.('data-term')) {
     return `[data-plan-toggle="${CSS.escape(a.getAttribute('data-plan-toggle'))}"][data-term="${CSS.escape(a.getAttribute('data-term'))}"]`;
   }
-  for (const attr of ['data-prep', 'data-custom-prep', 'data-day-prep', 'data-quick-done', 'data-done', 'data-sub', 'data-idea', 'data-lesson']) {
+  for (const attr of ['data-master-notion', 'data-prep', 'data-custom-prep', 'data-day-prep', 'data-quick-done', 'data-done', 'data-sub', 'data-idea', 'data-lesson']) {
     if (a.hasAttribute?.(attr)) return `[${attr}="${CSS.escape(a.getAttribute(attr))}"]`;
   }
   if (a.matches?.('[data-idea-input]')) return '[data-idea-input]';
   if (a.matches?.('[data-custom-prep-input]')) return '[data-custom-prep-input]';
+  for (const attr of ['data-dash-search', 'data-dash-subject', 'data-dash-level']) {
+    if (a.hasAttribute?.(attr)) return `[${attr}]`;
+  }
   return null;
 }
 
@@ -79,10 +83,7 @@ function restoreScrolls(root, saved) {
 }
 
 function hasUserData(d) {
-  return d.lessons.length > 0
-    || d.ideas.length > 0
-    || d.annualTargets.length > 0
-    || (d.annualThemes?.length || 0) > 0
+  return hasPlanningData(d)
     || d.calendarExceptions.length > 0
     || Object.values(d.timetable.template).some((t) => t && t.catalogId);
 }
@@ -100,6 +101,7 @@ async function boot() {
     return;
   }
   const cat = buildCatalog(pda);
+  $('#btnLandingSources')?.addEventListener('click', () => openSources(cat));
   const today = todayISO();
   const loaded = loadDoc(localStorage, cat);
   const startup = [];
@@ -208,11 +210,13 @@ async function boot() {
     annualFilter: 'all',
     annualHideSeen: false,
     annualPickerOpen: false,
-    annualPickerTarget: -1,
+    annualPickerTarget: undefined,
     annualPrioOnly: false,
     annualPickerFilter: '',
     annualPickerQuery: '',
     annualMobileTerm: undefined,
+    dashboardQuery: '',
+    dashboardSubject: '',
     prepOnlyPending: false,
     highlightNotionId: '',
     reminderDismissed: false,
@@ -498,6 +502,7 @@ async function boot() {
     btnUndo.disabled = !store.canUndo();
     btnUndo.title = store.canUndo() ? `Annuler : ${store.undoLabel()} (Ctrl+Z)` : 'Rien à annuler';
     const labels = {
+      dashboard: 'Tableau de bord',
       year: `Année ${d.year.libelle}`,
       month: formatDate(ui.date, { month: 'long', year: 'numeric' }),
       week: `${formatDate(mondayOf(ui.date), { day: 'numeric', month: 'short' })} – ${formatDate(addDays(mondayOf(ui.date), 4), { day: 'numeric', month: 'short', year: 'numeric' })}`,
@@ -688,7 +693,7 @@ async function boot() {
       const main = $('#view');
       const scrolls = captureScrolls(main);
       const viewChanged = main.dataset.view !== ui.view;
-      for (const k of ['onclick', 'onchange', 'onkeydown', 'ondragstart', 'ondragend', 'ondragover', 'ondragleave', 'ondrop']) main[k] = null;
+      for (const k of ['onclick', 'oninput', 'onchange', 'onkeydown', 'ondragstart', 'ondragend', 'ondragover', 'ondragleave', 'ondrop']) main[k] = null;
       main.dataset.view = ui.view;
       VIEWS[ui.view](ctx, main);
       restoreScrolls(main, scrolls);
@@ -871,7 +876,7 @@ async function boot() {
   function printCurrent() {
     ctx.flushPending();
     const d = store.get();
-    if (ui.view === 'year') printAnnual(ctx);
+    if (ui.view === 'year' || ui.view === 'dashboard') printAnnual(ctx);
     else if (ui.view === 'day') printHtml('sub', substitutionHtml(projectSubstitution(d, cat, ui.date, { groupId: ui.groupId })));
     else {
       const monday = mondayOf(ui.date);
@@ -933,7 +938,7 @@ async function boot() {
     const root = document.getElementById('print-root');
     if (document.body.dataset.print || !root || root.innerHTML) return;
     const d = store.get();
-    if (ui.view === 'year') {
+    if (ui.view === 'year' || ui.view === 'dashboard') {
       const { mode, html } = annualPrintPayload(ctx);
       root.innerHTML = html;
       document.body.dataset.print = mode;
@@ -1034,7 +1039,7 @@ async function boot() {
   $('#btnMenu').onclick = (e) => {
     const d = store.get();
     const blankCount = d.lessons.filter(isBlankLesson).length;
-    const printLabel = ui.view === 'year' ? 'Imprimer le suivi annuel' : ui.view === 'day' ? 'Imprimer la feuille de suppléance' : 'Imprimer la semaine';
+    const printLabel = ui.view === 'year' || ui.view === 'dashboard' ? 'Imprimer la planification annuelle' : ui.view === 'day' ? 'Imprimer la feuille de suppléance' : 'Imprimer la semaine';
     const lastExp = d.preferences.lastExportAt
       ? `Dernière sauvegarde : ${formatDate(d.preferences.lastExportAt.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })}`
       : 'Aucune sauvegarde .json encore';
@@ -1078,7 +1083,7 @@ async function boot() {
       { label: d.preferences.density === 'compact' ? 'Densité confort' : 'Densité compacte', icon: icon('densityCompact', 'ico ico-sm'), run: () => ctx.run((x) => { x.preferences.density = x.preferences.density === 'compact' ? 'confort' : 'compact'; }, { scope: 'chrome' }) },
       { label: 'Raccourcis clavier (?)', icon: icon('keyboard', 'ico ico-sm'), run: shortcutsHelpDialog },
       { label: 'À propos', icon: icon('info', 'ico ico-sm'), run: openAbout },
-      { label: 'Sources pédagogiques', icon: icon('info', 'ico ico-sm'), run: openSources },
+      { label: 'Sources pédagogiques', icon: icon('info', 'ico ico-sm'), run: () => openSources(cat) },
       '-',
       { section: 'Zone sensible' },
       { label: 'Tout effacer…', icon: icon('trash', 'ico ico-sm'), danger: true, disabled: store.isDemo(), run: eraseAll },

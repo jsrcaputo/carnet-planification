@@ -67,19 +67,8 @@ export function termCapacity(doc, term, niveauId = '') {
   const hasRelache = exInTerm.some((e) => /rel[aâ]che/i.test(e.titre || '') || (e.date.slice(5) >= '02-26' && e.date.slice(5) <= '03-14'));
   if (hasFetes) milestones.push('Fêtes');
   if (hasRelache) milestones.push('Relâche');
-  if (term.id === 'e3' && (niveauId === '4' || niveauId === '6')) milestones.push('Épreuves MEQ');
+  if (term.id === doc.year.terms.at(-1)?.id && (niveauId === '4' || niveauId === '6')) milestones.push('Épreuves MEQ');
   return { days, weeks, milestones };
-}
-
-/** Mandatory Éducation à la sexualité (CCQ) notions for `niveauId` not yet placed in any term. */
-export function missingESNotions(cat, doc, { groupId = '', niveauId = '' } = {}) {
-  if (!niveauId || niveauId.startsWith('presco')) return [];
-  const placed = targetNotionSet(doc, { groupId, niveauId });
-  const out = [];
-  for (const n of cat.notionById.values()) {
-    if (n.obligatoireES && n.niveaux.includes(niveauId) && !placed.has(n.id)) out.push(n);
-  }
-  return out;
 }
 
 /** Set of notion IDs marked as term objectives in scope. */
@@ -114,6 +103,34 @@ export function notionStatuses(doc, ctx = {}) {
 
 export function statusOf(map, notionId) {
   return map.get(notionId) || 'a_voir';
+}
+
+export function notionVisitCounts(doc, scope) {
+  const counts = new Map();
+  const withinYear = { ...scope, from: doc.year.debut, to: doc.year.fin };
+  for (const lesson of doc.lessons) {
+    if (lesson.statut !== 'faite' || !lessonMatches(doc, lesson, withinYear)) continue;
+    for (const id of new Set(lesson.notionIds)) counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  return counts;
+}
+
+export function notionMasteryInScope(doc, { groupId = '', niveauId = '' } = {}) {
+  const groups = niveauId
+    ? doc.groups.filter((g) => (!groupId || g.id === groupId) && (!g.niveauIds.length || g.niveauIds.includes(niveauId)))
+    : [];
+  const ids = new Set(groups.map((g) => g.id));
+  const counts = new Map();
+  for (const mark of doc.notionMastery) {
+    if (mark.niveauId !== niveauId || !ids.has(mark.groupId)) continue;
+    counts.set(mark.notionId, (counts.get(mark.notionId) || 0) + 1);
+  }
+  return { groupId: groups.length === 1 ? groups[0].id : '', total: groups.length, counts };
+}
+
+export function setNotionMastery(doc, { groupId, niveauId, notionId }, acquired) {
+  doc.notionMastery = doc.notionMastery.filter((m) => m.groupId !== groupId || m.niveauId !== niveauId || m.notionId !== notionId);
+  if (acquired) doc.notionMastery.push({ groupId, niveauId, notionId });
 }
 
 export function lessonsForNotion(doc, notionId, ctx = {}) {

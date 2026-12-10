@@ -5,7 +5,7 @@ import {
   buildCatalog, competencesFor, trackedSubjects, profileSubjectIds, selectableEntries,
   entryOf, isPrescolaire, isBulletinEvaluable, bulletinCompetenceId,
 } from '../js/catalog.js';
-import { defaultDoc, defaultYear, validateYear, normalizeDoc, cloneForNewYear, normalizeLesson, saveDoc, EVAL_TAG } from '../js/storage.js';
+import { defaultDoc, defaultYear, validateYear, setYearTermCount, normalizeDoc, cloneForNewYear, normalizeLesson, saveDoc, EVAL_TAG } from '../js/storage.js';
 import {
   shiftFrom, shiftDay, moveLesson, swapLessons, duplicateWeek, applyTemplate, createRoutine, updateRoutineSeries,
   setSpan, ideaToLesson, isBlankLesson, clearBlankLessons, createFollowUpLesson, lessonToIdea, markDayDone,
@@ -13,7 +13,8 @@ import {
 } from '../js/moves.js';
 import {
   notionStatuses, evaluations, targetNotionSet, targetEvalSet, termSummary, lessonsForNotion,
-  lessonsForCompetenceEval, groupCoverageCounts, termCapacity, themesFor, notionTermIndices, missingESNotions,
+  lessonsForCompetenceEval, groupCoverageCounts, termCapacity, themesFor, notionTermIndices,
+  notionVisitCounts, notionMasteryInScope, setNotionMastery,
 } from '../js/coverage.js';
 import {
   termWeekInfo, addDays, lessonAt, monthGridStart, quebecHolidays, holidayRanges,
@@ -368,9 +369,7 @@ test('multiSubstitutionHtml outputs one section per school day without private n
   assert.equal((html.match(/class="print-sub"/g) || []).length, 2);
 });
 
-test('pda.json v1.3: zero ÉPS, bulletin roll-up (fra_langue → fra_ecrire), Math C2 alias, CCQ 2024 + ÉS and Préscolaire', () => {
-  assert.equal(cat.subjectById.has('eps'), false);
-  assert.equal(cat.roles.some((r) => r.id === 'specialiste_eps'), false);
+test('catalog preserves bulletin roll-ups, Math C2 aliases and stable CCQ references', () => {
 
   // fra_langue is a knowledge wing rolling up to fra_ecrire on report card
   const fraLangue = cat.competenceById.get('fra_langue');
@@ -395,18 +394,54 @@ test('pda.json v1.3: zero ÉPS, bulletin roll-up (fra_langue → fra_ecrire), Ma
   assert.equal(ev.get('fra_ecrire')?.done, 1);
   assert.equal(lessonsForCompetenceEval(doc, cat, 'fra_ecrire', { niveauId: '3' }).length, 1);
 
-  // CCQ 2024 cycle-specific competence names & mandatory ÉS notions
+  // CCQ 2024 cycle-specific competence names and preserved notion references
   const ccq1 = competencesFor(cat, 'ccq', ['1']);
   const ccq5 = competencesFor(cat, 'ccq', ['5']);
   assert.notEqual(ccq1[0].nom, ccq5[0].nom);
-  assert.ok(ccq1.flatMap((c) => c.notions).some((n) => n.obligatoireES));
-  assert.ok(ccq5.flatMap((c) => c.notions).some((n) => n.obligatoireES));
+  assert.ok(ccq1.flatMap((c) => c.notions).some((n) => n.id === 'ccq_es_1'));
+  assert.ok(ccq5.flatMap((c) => c.notions).some((n) => n.id === 'ccq_es_5'));
 
   // Préscolaire detection
   const pre = defaultDoc(cat, '2026-12-01');
   pre.profile.roleId = 'prescolaire';
   pre.profile.niveauIds = ['presco5'];
   assert.equal(isPrescolaire(cat, pre), true);
+});
+
+test('curriculum profiles expose traceable preschool, physical education and ILSS content', () => {
+  for (const subject of cat.subjects) {
+    assert.ok(subject.references?.length && subject.references.every((id) => cat.references[id]?.url.startsWith('https://')), subject.id);
+    assert.ok(subject.competences.some((c) => c.criteres?.length), subject.id);
+    for (const c of subject.competences) {
+      for (const n of c.notions) {
+        if (n.reference) assert.ok(cat.references[n.reference.id]?.url && n.reference.repere, n.id);
+      }
+    }
+  }
+  const presco = defaultDoc(cat, MON, 'prescolaire');
+  const domains = trackedSubjects(cat, presco);
+  assert.equal(domains.length, 5);
+  for (const subject of domains) {
+    const notions = subject.competences.flatMap((c) => c.notions);
+    assert.ok(notions.length);
+    assert.ok(notions.every((n) => n.portee?.presco4 && n.portee?.presco5 && n.portee.presco4 !== n.portee.presco5), subject.id);
+  }
+  for (const [role, subjectId, firstLevel] of [
+    ['specialiste_eps', 'eps', '1'],
+    ['accueil_primaire', 'ilss_primaire', '1'],
+    ['accueil_secondaire', 'ilss_secondaire', 'sec1'],
+  ]) {
+    const doc = defaultDoc(cat, MON, role);
+    assert.deepEqual(doc.profile.niveauIds, [firstLevel]);
+    assert.deepEqual(profileSubjectIds(cat, doc), [subjectId]);
+    const subject = cat.subjectById.get(subjectId);
+    assert.ok(competencesFor(cat, subjectId, [firstLevel]).some((c) => c.notions.length));
+    assert.ok(subject.references.length && subject.references.every((id) => cat.references[id]?.url.startsWith('https://')));
+    assert.ok(subject.competences.some((c) => c.criteres?.length));
+    if (role.startsWith('accueil')) assert.ok(subject.paliers?.length);
+  }
+  assert.ok(!selectableEntries(cat, baseDoc()).flatMap((g) => g.items).some((s) => s.id.startsWith('ilss_')));
+  assert.ok(competencesFor(cat, 'ilss_secondaire', ['sec5']).length);
 });
 
 test('store supports redo stack and clears redo after a new commit', () => {
@@ -519,7 +554,7 @@ test('swapLessons, shiftDay blank absorption & includeLocked, follow-up, lessonT
   assert.equal(lastLessonBefore(d2, '2026-12-02', 'p1', 'francais'), null);
   const tpl = suggestedTemplate(cat, baseDoc());
   assert.ok(Object.keys(tpl).length >= 20);
-  assert.ok(!Object.values(tpl).some((c) => c.catalogId === 'eps'));
+  assert.ok(Object.values(tpl).some((c) => c.catalogId === 'eps'));
 });
 
 test('holidayRanges, schoolDayCount, groupCoverageCounts, omniscient search & enriched substitution', () => {
@@ -574,7 +609,7 @@ test('holidayRanges, schoolDayCount, groupCoverageCounts, omniscient search & en
   assert.ok(html.includes('Retour de la personne suppléante'));
 });
 
-test('annual planner: annualThemes normalization, multiniveau sharing, termCapacity, spiral, missingES and keepAnnualTargets clone', () => {
+test('annual planner: annualThemes normalization, multiniveau sharing, termCapacity, spiral and keepAnnualTargets clone', () => {
   const demo = buildDemoDoc(cat, '2026-12-04');
   assert.equal(demo.annualTargets.length, 3);
   assert.ok(demo.annualThemes.length >= 4);
@@ -605,17 +640,13 @@ test('annual planner: annualThemes normalization, multiniveau sharing, termCapac
   assert.equal(th4.length, 2);
   assert.equal(th3[0].titre, 'Rentrée classe');
 
-  // Spiral notionTermIndices & missingESNotions
+  // Spiral notionTermIndices
   const fraN = competencesFor(cat, 'francais', ['3'])[0].notions[0];
   doc.annualTargets = [
     { id: 'o1', termId: 'e1', groupId: 'g1', niveauId: '3', notionIds: [fraN.id], evalCompetenceIds: [] },
     { id: 'o3', termId: 'e3', groupId: 'g1', niveauId: '3', notionIds: [fraN.id], evalCompetenceIds: [] },
   ];
   assert.deepEqual(notionTermIndices(doc, fraN.id, { groupId: 'g1', niveauId: '3' }), [0, 2]);
-  const missing = missingESNotions(cat, doc, { groupId: 'g1', niveauId: '3' });
-  assert.ok(missing.length >= 1);
-  doc.annualTargets[1].notionIds.push(...missing.map((n) => n.id));
-  assert.equal(missingESNotions(cat, doc, { groupId: 'g1', niveauId: '3' }).length, 0);
 
   // cloneForNewYear({ keepAnnualTargets: true }) preserves annualTargets & annualThemes
   const kept = cloneForNewYear(demo, { keepAnnualTargets: true });
@@ -625,18 +656,14 @@ test('annual planner: annualThemes normalization, multiniveau sharing, termCapac
   assert.deepEqual(normalizeDoc(kept, cat).errors, []);
 });
 
-test('taught subjects override, custom specialists, and biweekly template schedule', () => {
+test('all applicable subjects remain tracked despite legacy choices, alongside custom specialists', () => {
   const doc = baseDoc();
   doc.year.debut = '2026-08-31'; // Monday (Week A)
   doc.year.fin = '2027-06-22';
   doc.year.terms[0].debut = '2026-08-31';
   doc.year.terms[2].fin = '2027-06-22';
 
-  // Default fallback when profile.subjectIds is empty
-  assert.ok(profileSubjectIds(cat, doc).includes('francais'));
-  assert.ok(trackedSubjects(cat, doc).some((s) => s.id === 'science'));
-
-  // Explicit subjectIds override (e.g., titulaire who only teaches Francais + Math)
+  // An old export cannot hide applicable subjects from the annual plan.
   doc.profile.subjectIds = ['francais', 'mathematique', 'inconnu'];
   doc.customBlocks = [
     { id: 'spec_eps', nom: 'Éducation physique', couleur: '#ea580c', verrouillable: true, specialist: true },
@@ -650,9 +677,10 @@ test('taught subjects override, custom specialists, and biweekly template schedu
 
   const { doc: norm, errors } = normalizeDoc(JSON.parse(JSON.stringify(doc)), cat);
   assert.deepEqual(errors, []);
-  assert.deepEqual(norm.profile.subjectIds, ['francais', 'mathematique']);
-  assert.deepEqual(profileSubjectIds(cat, norm), ['francais', 'mathematique']);
-  assert.deepEqual(trackedSubjects(cat, norm).map((s) => s.id), ['francais', 'mathematique']);
+  const required = ['als', 'art_dramatique', 'arts_plastiques', 'ccq', 'danse', 'eps', 'francais', 'mathematique', 'musique', 'science', 'univers_social'];
+  assert.deepEqual(profileSubjectIds(cat, norm).sort(), required);
+  assert.deepEqual(trackedSubjects(cat, norm).map((s) => s.id).sort(), required);
+  assert.deepEqual(profileSubjectIds(cat, defaultDoc(cat, MON, 'specialiste_als')), ['als']);
   assert.equal(norm.timetable.template['1-p1'].freq, 'biweekly_a');
   assert.equal(norm.timetable.template['2-p1'].freq, undefined);
 
@@ -661,7 +689,7 @@ test('taught subjects override, custom specialists, and biweekly template schedu
   assert.equal(specEntry.couleur, '#ea580c');
 
   const groups = selectableEntries(cat, norm);
-  assert.deepEqual(groups.find((g) => g.label === 'Matières du profil')?.items.map((x) => x.id), ['francais', 'mathematique']);
+  assert.deepEqual(groups.find((g) => g.label === 'Matières du profil')?.items.map((x) => x.id).sort(), required);
   assert.deepEqual(groups.find((g) => g.label === 'Spécialistes (hors tâche)')?.items.map((x) => x.id), ['spec_eps']);
   assert.deepEqual(groups.find((g) => g.label === 'Blocs perso')?.items.map((x) => x.id), ['perso_1']);
 
@@ -697,6 +725,125 @@ test('taught subjects override, custom specialists, and biweekly template schedu
   assert.equal(subA.fixes.length, 1);
   assert.equal(subA.fixes[0].matiere, 'Éducation physique');
   assert.equal(subB.fixes.length, 0);
+});
+
+test('four-term setting preserves annual data, round-trips and protects the last term on reduction', () => {
+  const doc = baseDoc();
+  const initial = structuredClone(doc.year.terms);
+  assert.equal(initial.length, 3);
+  assert.equal(setYearTermCount(doc, 4), '');
+  const e4 = doc.year.terms.at(-1);
+  assert.deepEqual(doc.year.terms.slice(0, 2), initial.slice(0, 2));
+  assert.equal(doc.year.terms[2].debut, initial[2].debut);
+  assert.equal(addDays(doc.year.terms[2].fin, 3), e4.debut);
+  assert.equal(e4.fin, initial[2].fin);
+  assert.equal(termWeekInfo(doc, e4.debut).termIndex, 4);
+  assert.ok(termCapacity(doc, e4, '4').milestones.includes('Épreuves MEQ'));
+  assert.ok(!termCapacity(doc, doc.year.terms[2], '4').milestones.includes('Épreuves MEQ'));
+
+  const target = { id: 'obj4', termId: e4.id, groupId: 'g1', niveauId: '3', notionIds: ['ccq_es_3'], evalCompetenceIds: [] };
+  doc.annualTargets.push(target);
+  const imported = normalizeDoc(JSON.parse(JSON.stringify(doc)), cat);
+  assert.deepEqual(imported.errors, []);
+  assert.deepEqual(imported.doc.year.terms, doc.year.terms);
+  const cloned = cloneForNewYear(imported.doc, { keepAnnualTargets: true });
+  assert.equal(cloned.year.terms.at(-1).id, cloned.annualTargets[0].termId);
+  assert.deepEqual(validateYear(cloned.year), []);
+  assert.notEqual(setYearTermCount(doc, 3), '');
+  assert.equal(doc.year.terms.length, 4);
+  assert.deepEqual(target.notionIds, ['ccq_es_3']);
+
+  target.notionIds = [];
+  doc.annualThemes.push({ id: 'theme4', termId: e4.id, titre: 'Projet' });
+  assert.notEqual(setYearTermCount(doc, 3), '');
+  doc.annualThemes = [];
+  assert.equal(setYearTermCount(doc, 3), '');
+  assert.deepEqual(doc.year.terms, initial);
+  assert.deepEqual(doc.annualTargets, []);
+});
+
+test('visit counts and manual mastery stay independent and scoped to group, level and school year', () => {
+  const doc = baseDoc();
+  const notionId = 'ccq_es_3';
+  doc.groups.push({ id: 'g2', nom: 'Deuxième groupe', niveauIds: ['3', '4'] });
+  doc.calendarExceptions.push({ date: '2026-12-02', type: 'pedago', titre: 'Pédago' });
+  doc.lessons = [
+    L(MON, 'p1', { groupId: 'g1', notionIds: [notionId, notionId], statut: 'faite' }),
+    L(MON, 'p2', { groupId: 'g2', niveauIds: ['3'], notionIds: [notionId], statut: 'faite', coverageAction: 'reinvesti' }),
+    L(MON, 'p3', { groupId: 'g2', niveauIds: ['4'], notionIds: [notionId], statut: 'faite' }),
+    L('2026-12-01', 'p1', { groupId: 'g1', notionIds: [notionId], statut: 'annulee' }),
+    L('2026-12-01', 'p2', { groupId: 'g1', notionIds: [notionId] }),
+    L('2026-12-02', 'p1', { groupId: 'g1', notionIds: [notionId], statut: 'faite' }),
+    L('2027-06-28', 'p1', { groupId: 'g1', notionIds: [notionId], statut: 'faite' }),
+  ];
+  const scope = { groupId: 'g1', niveauId: '3' };
+  assert.equal(notionVisitCounts(doc, scope).get(notionId), 1);
+  assert.equal(notionVisitCounts(doc, { niveauId: '3' }).get(notionId), 2);
+  assert.equal(notionMasteryInScope(doc, scope).counts.has(notionId), false);
+
+  setNotionMastery(doc, { ...scope, notionId }, true);
+  doc.notionMastery.push({ ...scope, notionId });
+  doc.preferences.view = 'dashboard';
+  doc.notionMastery.push({ ...scope, notionId, groupId: 'no-such-group' });
+  const restored = normalizeDoc(JSON.parse(JSON.stringify(doc)), cat);
+  assert.deepEqual(restored.errors, []);
+  assert.equal(restored.doc.preferences.view, 'dashboard');
+  assert.match(restored.warnings.join(' '), /1 statut\(s\) « Acquis » ignoré/);
+  assert.deepEqual(restored.doc.notionMastery, [{ ...scope, notionId }]);
+  const aggregate = notionMasteryInScope(restored.doc, { niveauId: '3' });
+  assert.equal(aggregate.groupId, '');
+  assert.equal(aggregate.total, 2);
+  assert.equal(aggregate.counts.get(notionId), 1);
+  assert.equal(notionMasteryInScope(restored.doc, { niveauId: '4' }).counts.has(notionId), false);
+  assert.equal(notionVisitCounts(restored.doc, scope).get(notionId), 1);
+  assert.deepEqual(cloneForNewYear(restored.doc, { keepAnnualTargets: true }).notionMastery, []);
+
+  setNotionMastery(restored.doc, { ...scope, notionId }, false);
+  assert.equal(notionMasteryInScope(restored.doc, scope).counts.has(notionId), false);
+});
+
+test('annual planner assigns one notion to the selected term without a bulk option', async () => {
+  const { renderAnnual, annualPrintPayload } = await (async () => {
+    globalThis.document = { addEventListener() {} };
+    try {
+      return await import('../js/views/annual.js');
+    } finally {
+      delete globalThis.document;
+    }
+  })();
+  const doc = baseDoc();
+  const ctx = {
+    cat,
+    doc: () => doc,
+    niveaux: () => ['3'],
+    ui: { groupId: 'g1', niveauId: '3', annualSubject: 'ccq', annualPickerOpen: true, annualPickerFilter: 'all', annualPickerTarget: 3 },
+    run: (update) => update(doc),
+  };
+  const el = { querySelector: () => null };
+  const tabs = () => [...el.innerHTML.matchAll(/data-picker-target="(\d+)"/g)].map(([, i]) => Number(i));
+  renderAnnual(ctx, el);
+  assert.deepEqual(tabs(), [0, 1, 2]);
+  assert.doesNotMatch(el.innerHTML, /data-picker-target="-1"|data-bulk-cat=/);
+  assert.match(el.innerHTML, /<h3>Étape 3 <small>\(60 %\)/);
+
+  setYearTermCount(doc, 4);
+  renderAnnual(ctx, el);
+  assert.deepEqual(tabs(), [0, 1, 2, 3]);
+  assert.match(el.innerHTML, /data-picker-target="3" aria-selected="true"/);
+  assert.match(el.innerHTML, /data-plan-toggle="ccq_es_3" data-term="3" aria-pressed="false"/);
+  assert.doesNotMatch(el.innerHTML, /is-es|data-bulk-cat=|data-act="seed-evals"|\(60 %\)/);
+  el.onclick({ target: { closest: (selector) => selector === '[data-plan-toggle]' ? { dataset: { planToggle: 'ccq_es_3', term: '3' } } : null } });
+  assert.deepEqual([...targetNotionSet(doc, { termId: 'e4' })], ['ccq_es_3']);
+  assert.equal(targetNotionSet(doc, { termId: 'e3' }).size, 0);
+  assert.match(annualPrintPayload(ctx).html, /<col span="4" style="width:21%">/);
+  doc.lessons.push(L(doc.year.terms[3].debut, 'p1', { groupId: 'g1', notionIds: ['ccq_es_3'], statut: 'faite' }));
+  renderAnnual(ctx, el);
+  assert.match(el.innerHTML, /class="plan-row st-vu"[^>]*data-drag-notion="ccq_es_3"/);
+  assert.match(el.innerHTML, />1×<\/span>[^]*data-reinvest-notion="ccq_es_3"/);
+  assert.doesNotMatch(el.innerHTML, /class="mastery-badge"/);
+  setNotionMastery(doc, { groupId: 'g1', niveauId: '3', notionId: 'ccq_es_3' }, true);
+  renderAnnual(ctx, el);
+  assert.match(el.innerHTML, />1×<\/span>\s*<span class="mastery-badge">Acquis<\/span>/);
 });
 
 test('quebecSchoolYear & defaultYear avoid weekends/orphan days and ideaToLesson handles blanks and replace', () => {
@@ -805,7 +952,6 @@ test('date-anchored biweekly recurrence, mid-year transition, bounds, and cloneF
 
 test('suggestedTemplate completes only empty slots, preserves locked specialists/placed cells and taught subjects', () => {
   const doc = baseDoc();
-  doc.profile.subjectIds = ['francais', 'mathematique', 'science', 'univers_social', 'ccq']; // Arts plastiques excluded
   doc.customBlocks = [
     { id: 'spec_eps', nom: 'Éducation physique', couleur: '#ea580c', verrouillable: true, specialist: true },
   ];
@@ -821,11 +967,11 @@ test('suggestedTemplate completes only empty slots, preserves locked specialists
   assert.equal(completed['2-p2'].catalogId, 'francais');
   assert.deepEqual(completed['3-p4'], doc.timetable.template['3-p4']);
 
-  // Fills all other Mon–Fri open slots cleanly without unchecked subjects (no arts_plastiques)
+  // Fills open slots using applicable subjects.
   const values = Object.values(completed);
   assert.ok(values.some((c) => c.catalogId === 'mathematique'));
   assert.ok(values.some((c) => c.catalogId === 'science'));
-  assert.ok(!values.some((c) => c.catalogId === 'arts_plastiques'));
+  assert.ok(values.some((c) => c.catalogId === 'arts_plastiques'));
 
   // Morning open slots prefer core subjects (Francais / Math)
   assert.ok(['francais', 'mathematique'].includes(completed['2-p1']?.catalogId));

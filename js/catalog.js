@@ -7,6 +7,8 @@ export function cycleOfNiveau(nv) {
   if (nv === '1' || nv === '2') return 'c1';
   if (nv === '3' || nv === '4') return 'c2';
   if (nv === '5' || nv === '6') return 'c3';
+  if (nv === 'sec1' || nv === 'sec2') return 'sec_c1';
+  if (nv === 'sec3' || nv === 'sec4' || nv === 'sec5') return 'sec_c2';
   if (nv === 'presco4' || nv === 'presco5') return 'presco';
   return '';
 }
@@ -16,6 +18,7 @@ export function buildCatalog(pda) {
   const cat = {
     version: meta.version || '0',
     legend: meta.progressionLegende || {},
+    references: meta.references || {},
     ponderationEtapes: meta.ponderationEtapes || {},
     grilleMatieresIndicative: meta.grilleMatieresIndicative || {},
     statuts: asArray(meta.statutsPlanif).length ? meta.statutsPlanif : ['a_voir', 'planifie', 'vu', 'reinvesti'],
@@ -82,6 +85,7 @@ export function niveauName(cat, id) {
 export function shortNiveau(id) {
   if (id === 'presco4') return 'M4';
   if (id === 'presco5') return 'M5';
+  if (id.startsWith('sec')) return `S${id.slice(3)}`;
   return `${id}e`;
 }
 
@@ -90,11 +94,14 @@ export function roleOf(cat, doc) {
 }
 
 export function profileSubjectIds(cat, doc) {
-  const picked = Array.isArray(doc?.profile?.subjectIds)
-    ? doc.profile.subjectIds.filter((id) => cat.subjectById.has(id))
-    : [];
-  if (picked.length) return picked;
-  return roleOf(cat, doc)?.matieresParDefaut || [];
+  const role = roleOf(cat, doc);
+  if (role?.multiGroupes || role?.modeSuivi === 'prescolaire') return role.matieresParDefaut || [];
+  const levels = new Set(doc.profile.niveauIds.length ? doc.profile.niveauIds : role?.niveauxDisponibles || []);
+  return cat.subjects.filter((s) => subjectFits(s, role, levels)).map((s) => s.id);
+}
+
+function subjectFits(s, role, levels) {
+  return (!s.modeSuivi || s.modeSuivi === role?.modeSuivi) && s.niveaux.some((level) => levels.has(level));
 }
 
 export function isPrescolaire(cat, doc) {
@@ -157,7 +164,7 @@ export function selectableEntries(cat, doc, { onlySubjects = false } = {}) {
   const allowed = new Set(doc.profile.niveauIds.length ? doc.profile.niveauIds : role?.niveauxDisponibles || []);
   const defaults = new Set(profileSubjectIds(cat, doc));
   const profile = cat.subjects.filter((s) => defaults.has(s.id));
-  const others = cat.subjects.filter((s) => !defaults.has(s.id) && s.niveaux.some((n) => allowed.has(n)));
+  const others = cat.subjects.filter((s) => !defaults.has(s.id) && subjectFits(s, role, allowed));
   const groups = [
     { label: 'Matières du profil', items: profile.map((s) => entryOf(cat, doc, s.id)) },
     { label: 'Autres matières', items: others.map((s) => entryOf(cat, doc, s.id)) },
@@ -172,7 +179,7 @@ export function selectableEntries(cat, doc, { onlySubjects = false } = {}) {
   return groups.filter((g) => g.items.length);
 }
 
-/** Subjects relevant for coverage: profile defaults + any subject used in planning (plus optional extraId). */
+/** Subjects relevant for coverage: profile subjects + any subject used in planning (plus optional extraId). */
 export function trackedSubjects(cat, doc, extraId = '') {
   const ids = new Set(profileSubjectIds(cat, doc));
   for (const l of doc.lessons) {
@@ -200,7 +207,7 @@ export function competencesFor(cat, subjectId, niveauIds = []) {
 
 /** Indicative starter bulletin competence selection per term for primary grades 1-6 (never Prescolaire). */
 export function suggestedBulletinCompetences(cat, doc, niveauId) {
-  if (!niveauId || niveauId.startsWith('presco')) return [[], [], []];
+  if (!/^[1-6]$/.test(niveauId) || roleOf(cat, doc)?.modeSuivi === 'accueil') return [[], [], []];
   const subjects = trackedSubjects(cat, doc);
   const perTerm = [[], [], []];
   for (const s of subjects) {
@@ -239,7 +246,7 @@ export function groupByCategory(notions) {
 
 export function progressionBadges(cat, notion, niveauIds) {
   return niveauIds
-    .filter((nv) => notion.progression[nv])
+    .filter((nv) => !nv.startsWith('presco') && notion.progression[nv])
     .map((nv) => {
       const key = notion.progression[nv];
       const leg = cat.legend[key] || {};

@@ -1,4 +1,4 @@
-import { isValidISO, isValidTime, quebecSchoolYear, lessonCells, weekday, addYears } from './calendar.js';
+import { isValidISO, isValidTime, quebecSchoolYear, splitLastTerm, lessonCells, weekday, addYears } from './calendar.js';
 import { resolveCompetenceId } from './catalog.js';
 import { uid } from './util.js';
 
@@ -7,6 +7,7 @@ export const SCHEMA_VERSION = 1;
 export const STATUTS = ['planifiee', 'faite', 'annulee'];
 export const MIN_PERIODS = 2;
 export const MAX_PERIODS = 8;
+export const YEAR_TERM_COUNTS = [3, 4];
 
 export const DEFAULT_TAGS = [
   { id: 'evaluation', label: 'Évaluation (bulletin)', couleur: '#dc2626' },
@@ -82,7 +83,7 @@ export function defaultDoc(cat, today, roleId = 'titulaire') {
     catalogVersion: cat.version,
     preferences: { theme: 'light', view: 'week', density: 'confort', panelOpen: true, lastExportAt: null },
     year: defaultYear(today),
-    profile: { roleId: role?.id || '', niveauIds: niveau ? [niveau] : [], subjectIds: [] },
+    profile: { roleId: role?.id || '', niveauIds: niveau ? [niveau] : [] },
     groups: [{ id: 'g1', nom: 'Mon groupe', niveauIds: niveau ? [niveau] : [] }],
     customBlocks: [],
     colors: {},
@@ -92,6 +93,7 @@ export function defaultDoc(cat, today, roleId = 'titulaire') {
     calendarExceptions: [],
     annualTargets: [],
     annualThemes: [],
+    notionMastery: [],
     ideas: [],
     prepDone: [],
     prepCustom: {},
@@ -182,7 +184,7 @@ export function normalizeDoc(raw, cat) {
     catalogVersion: cat.version,
     preferences: {
       theme: p.theme === 'dark' ? 'dark' : 'light',
-      view: ['year', 'month', 'week', 'day'].includes(p.view) ? p.view : 'week',
+      view: ['dashboard', 'year', 'month', 'week', 'day'].includes(p.view) ? p.view : 'week',
       density: p.density === 'compact' ? 'compact' : 'confort',
       panelOpen: p.panelOpen !== false,
       lastExportAt: typeof p.lastExportAt === 'string' ? p.lastExportAt : null,
@@ -197,7 +199,6 @@ export function normalizeDoc(raw, cat) {
     profile: {
       roleId: str(raw.profile?.roleId) || base.profile.roleId,
       niveauIds: raw.profile ? strArr(raw.profile.niveauIds) : base.profile.niveauIds,
-      subjectIds: raw.profile ? [...new Set(strArr(raw.profile.subjectIds).filter((id) => cat.subjectById.has(id)))] : [],
     },
     groups: Array.isArray(raw.groups)
       ? raw.groups.filter(isObj).map((g) => ({ id: str(g.id) || uid('g'), nom: str(g.nom), niveauIds: strArr(g.niveauIds) }))
@@ -274,6 +275,7 @@ export function normalizeDoc(raw, cat) {
           notionIds: [...new Set(strArr(th.notionIds))],
         })).filter((th) => th.titre || th.notionIds.length)
       : [],
+    notionMastery: [],
     ideas: Array.isArray(raw.ideas)
       ? raw.ideas.filter(isObj).map((i) => ({ id: str(i.id) || uid('idee'), titre: str(i.titre), catalogId: str(i.catalogId), notes: str(i.notes) }))
       : [],
@@ -300,6 +302,21 @@ export function normalizeDoc(raw, cat) {
   const periodIds = new Set(doc.timetable.periods.map((x) => x.id));
   const teaching = new Set(doc.timetable.periods.filter((x) => x.type === 'periode').map((x) => x.id));
   const unknownRefs = new Set();
+  const masteryKeys = new Set();
+  let invalidMastery = 0;
+  for (const mark of Array.isArray(raw.notionMastery) ? raw.notionMastery : []) {
+    const { groupId, niveauId, notionId } = isObj(mark) ? mark : {};
+    if (!doc.groups.some((g) => g.id === groupId) || !cat.niveaux.some((n) => n.id === niveauId) || typeof notionId !== 'string' || !notionId) {
+      invalidMastery++;
+      continue;
+    }
+    const key = JSON.stringify([groupId, niveauId, notionId]);
+    if (masteryKeys.has(key)) continue;
+    masteryKeys.add(key);
+    doc.notionMastery.push({ groupId, niveauId, notionId });
+    if (!cat.notionById.has(notionId)) unknownRefs.add(notionId);
+  }
+  if (invalidMastery) warnings.push(`${invalidMastery} statut(s) « Acquis » ignoré(s) : notion, groupe ou niveau absent ou invalide.`);
   const occupancy = new Map();
   const validPrepKeys = new Set();
   for (const l of doc.lessons) {
@@ -338,8 +355,8 @@ export function validateYear(year) {
     errors.push("Les dates de début et de fin de l'année sont invalides.");
     return errors;
   }
-  if (year.terms.length !== 3) {
-    errors.push("L'année doit compter exactement 3 étapes.");
+  if (!YEAR_TERM_COUNTS.includes(year.terms.length)) {
+    errors.push("L'année doit compter 3 ou 4 étapes.");
     return errors;
   }
   let prevEnd = null;
@@ -352,6 +369,27 @@ export function validateYear(year) {
     }
   });
   return errors;
+}
+
+export function setYearTermCount(doc, count) {
+  const { year, annualTargets, annualThemes } = doc;
+  if (!YEAR_TERM_COUNTS.includes(count)) return 'Choisissez 3 ou 4 étapes.';
+  if (count === year.terms.length) return '';
+  if (count === 4) {
+    const terms = splitLastTerm(year.terms);
+    if (!terms) return 'Ajustez les dates de la dernière étape pour pouvoir la diviser.';
+    year.terms = terms;
+  } else {
+    const last = year.terms.at(-1);
+    const isLast = (item) => item.termId === last.id;
+    if (annualThemes.some(isLast) || annualTargets.some((t) => isLast(t) && (t.notionIds.length || t.evalCompetenceIds.length || t.note))) {
+      return 'Déplacez les thèmes et les notions, puis retirez les objectifs de bulletin ou de portrait de l’étape 4 avant de revenir à 3 étapes.';
+    }
+    year.terms = year.terms.slice(0, -1);
+    year.terms.at(-1).fin = last.fin;
+    doc.annualTargets = annualTargets.filter((t) => !isLast(t));
+  }
+  return '';
 }
 
 export function validatePeriods(periods) {
@@ -380,6 +418,7 @@ export function cloneForNewYear(doc, { keepAnnualTargets = false } = {}) {
     id: `annee_${uid('y').slice(2, 8)}`,
     libelle: nextLabel(doc.year.libelle, doc.year.debut),
   };
+  if (doc.year.terms.length === 4) year.terms = splitLastTerm(year.terms);
   const tpl = structuredClone(doc.timetable?.template || {});
   for (const cell of Object.values(tpl)) {
     if (!cell) continue;
@@ -396,6 +435,7 @@ export function cloneForNewYear(doc, { keepAnnualTargets = false } = {}) {
     calendarExceptions: [],
     annualTargets: keepAnnualTargets ? structuredClone(doc.annualTargets || []) : [],
     annualThemes: keepAnnualTargets ? structuredClone(doc.annualThemes || []) : [],
+    notionMastery: [],
     prepDone: [],
     prepCustom: {},
     weekMemos: {},
@@ -413,7 +453,7 @@ function nextLabel(label, debut) {
 }
 
 export function hasUserData(doc) {
-  return doc.lessons.length > 0 || doc.ideas.length > 0 || doc.annualTargets.length > 0 || (doc.annualThemes?.length || 0) > 0;
+  return doc.lessons.length > 0 || doc.ideas.length > 0 || doc.annualTargets.length > 0 || (doc.annualThemes?.length || 0) > 0 || (doc.notionMastery?.length || 0) > 0;
 }
 
 export function exportFilename(doc, today) {
