@@ -1,44 +1,23 @@
 import { esc, uid } from '../util.js';
 import { entryOf } from '../catalog.js';
-import { mondayOf, addDays, weekDates, formatDate, lessonsOn, isSchoolDay } from '../calendar.js';
+import { mondayOf, addDays, formatDate, todayISO, isValidISO } from '../calendar.js';
 import { formDialog, confirmDialog } from './dom.js';
-import { subjectOptions, lessonTitle } from './render.js';
+import { subjectOptions } from './render.js';
 import { planIdeaDialog } from './actions.js';
 import { icon } from './icons.js';
 
-const PANEL_SECTIONS_KEY = 'maplanif.panelSections';
-const prepKey = (lessonId, item) => `${lessonId}|${item}`;
-
-function loadPanelSections() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PANEL_SECTIONS_KEY) || 'null');
-    if (raw && typeof raw === 'object') {
-      return { memo: raw.memo !== false, prep: raw.prep !== false, ideas: Boolean(raw.ideas) };
-    }
-  } catch { /* ignore */ }
-  return { memo: true, prep: true, ideas: false };
+function remindersForWeek(doc, monday) {
+  return Object.entries(doc.prepCustom || {}).flatMap(([week, items]) =>
+    week <= monday ? items.filter((item) => week === monday || !item.done).map((item) => ({ ...item, week })) : []);
 }
 
-function savePanelSections(sections) {
-  try { localStorage.setItem(PANEL_SECTIONS_KEY, JSON.stringify(sections)); } catch { /* ignore */ }
-}
-
-/** Counts unchecked prep items for a given week (used for #btnPanel badge when panel is closed). */
-export function pendingPrepCount(doc, monday, groupId = '') {
-  const doneSet = new Set(doc.prepDone || []);
-  const customPrep = doc.prepCustom?.[monday] || [];
-  let pending = customPrep.filter((x) => !x.done).length;
-  for (const date of weekDates(monday)) {
-    if (!isSchoolDay(doc, date)) continue;
-    for (const l of lessonsOn(doc, date)) {
-      if (l.statut !== 'planifiee' || !l.materiel.length) continue;
-      if (groupId && l.groupId && l.groupId !== groupId) continue;
-      for (const m of l.materiel) {
-        if (!doneSet.has(prepKey(l.id, m))) pending++;
-      }
-    }
-  }
-  return pending;
+export function reminderCounts(doc, monday, today = todayISO()) {
+  const pending = remindersForWeek(doc, monday).filter((item) => !item.done);
+  return {
+    normal: pending.filter((item) => !item.priority).length,
+    priority: pending.filter((item) => item.priority).length,
+    overdue: pending.filter((item) => item.dueDate && item.dueDate < today).length,
+  };
 }
 
 export function renderSidePanel(ctx, el) {
@@ -47,98 +26,67 @@ export function renderSidePanel(ctx, el) {
   const monday = mondayOf(ctx.ui.date);
   const weekLabel = `${formatDate(monday, { day: 'numeric', month: 'short' })} – ${formatDate(addDays(monday, 4), { day: 'numeric', month: 'short' })}`;
   const memo = doc.weekMemos?.[monday] || '';
-  const memoInSub = Boolean(doc.weekMemoInSub?.[monday]);
-  const doneSet = new Set(doc.prepDone || []);
-  const customPrep = doc.prepCustom?.[monday] || [];
-  const onlyPending = Boolean(ctx.ui.prepOnlyPending);
-  const sections = ctx.ui.panelSections || (ctx.ui.panelSections = loadPanelSections());
+  const customPrep = remindersForWeek(doc, monday);
+  const today = todayISO();
+  const counts = reminderCounts(doc, monday, today);
+  const sections = ctx.ui.openTools;
+  const prepForm = el.querySelector('[data-custom-prep-form]');
+  const ideaForm = el.querySelector('[data-idea-form]');
+  const prepDraft = !prepForm?.dataset.submitting ? prepForm?.text.value : '';
+  const ideaDraft = !ideaForm?.dataset.submitting ? ideaForm?.titre.value : '';
+  const ideaSubject = !ideaForm?.dataset.submitting ? ideaForm?.catalogId.value : '';
+  const pinButton = (name, label) => `<button type="button" class="icon-btn btn-sm tool-pin ${ctx.ui.pinnedTools[name] ? 'is-pinned' : ''}" data-pin-tool="${name}" aria-pressed="${Boolean(ctx.ui.pinnedTools[name])}" aria-label="${ctx.ui.pinnedTools[name] ? 'Désépingler' : 'Épingler'} ${label}" title="${ctx.ui.pinnedTools[name] ? 'Désépingler' : 'Épingler'}">${icon('pin', 'ico ico-xs')}</button>
+    <button type="button" class="icon-btn btn-sm" data-close-tool="${name}" aria-label="Fermer ${label}" title="Fermer">${icon('close', 'ico ico-xs')}</button>`;
 
-  const days = weekDates(monday);
-  let totalPrep = customPrep.length;
-  let checkedPrep = customPrep.filter((x) => x.done).length;
-
-  const prep = days
-    .filter((date) => isSchoolDay(doc, date))
-    .map((date) => ({
-      date,
-      items: lessonsOn(doc, date)
-        .filter((l) => l.statut === 'planifiee' && l.materiel.length && (!ctx.ui.groupId || !l.groupId || l.groupId === ctx.ui.groupId))
-        .map((l) => {
-          const rows = l.materiel.map((m) => {
-            const k = prepKey(l.id, m);
-            const checked = doneSet.has(k);
-            totalPrep++;
-            if (checked) checkedPrep++;
-            return { m, k, checked };
-          });
-          const visibleRows = onlyPending ? rows.filter((r) => !r.checked) : rows;
-          return { l, e: entryOf(cat, doc, l.catalogId), rows: visibleRows };
-        })
-        .filter((x) => x.rows.length),
-    }))
-    .filter((d) => d.items.length);
-
-  const visibleCustom = onlyPending ? customPrep.filter((x) => !x.done) : customPrep;
-  const pct = totalPrep ? Math.round((checkedPrep / totalPrep) * 100) : 0;
-
-  el.innerHTML = `<div class="panel-head">
-      <h2>Outils</h2>
-      <button type="button" class="icon-btn btn-sm panel-close-mobile" data-close-panel aria-label="Fermer le panneau">${icon('close', 'ico')}</button>
-    </div>
-
-    <details class="panel-section" data-panel-section="memo" ${sections.memo ? 'open' : ''}>
-      <summary class="panel-section-head">
+  el.innerHTML = `<section id="tool-memo" class="panel-section" data-panel-section="memo" ${sections.memo ? '' : 'hidden'}>
+      <div class="panel-section-head">
         <h3>${icon('note', 'ico ico-sm')}Mémo de la semaine</h3>
         <span class="panel-section-meta">
           <span class="panel-count">${esc(weekLabel)}</span>
-          ${icon('chevronDown', 'ico ico-xs panel-chev')}
+          ${pinButton('memo', 'le mémo')}
         </span>
-      </summary>
+      </div>
       <div class="memo-box">
         <textarea data-week-memo rows="3" placeholder="Devoirs, mots de dictée, étude, agenda, sorties, rappels…">${esc(memo)}</textarea>
         <div class="memo-foot">
-          <label><input type="checkbox" data-memo-sub ${memoInSub ? 'checked' : ''}><span>Inclure sur la suppléance</span></label>
           <span data-memo-status>${memo ? 'Enregistré' : ''}</span>
         </div>
       </div>
-    </details>
+    </section>
 
-    <details class="panel-section" data-panel-section="prep" ${sections.prep ? 'open' : ''}>
-      <summary class="panel-section-head">
-        <h3>${icon('checklist', 'ico ico-sm')}À préparer</h3>
+    <section id="tool-prep" class="panel-section" data-panel-section="prep" ${sections.prep ? '' : 'hidden'}>
+      <div class="panel-section-head">
+        <h3>${icon('checklist', 'ico ico-sm')}Ne pas oublier</h3>
         <span class="panel-section-meta">
-          ${totalPrep ? `<span class="panel-count">${checkedPrep}/${totalPrep}</span>` : ''}
-          ${icon('chevronDown', 'ico ico-xs panel-chev')}
+          ${counts.priority ? `<span class="reminder-chip" aria-label="${counts.priority} rappel(s) prioritaire(s)" title="${counts.priority} rappel(s) prioritaire(s)">${counts.priority > 99 ? '99+' : counts.priority}</span>` : ''}
+          ${counts.overdue ? `<span class="reminder-chip" aria-label="${counts.overdue} rappel(s) en retard" title="${counts.overdue} rappel(s) en retard">!</span>` : ''}
+          ${pinButton('prep', 'Ne pas oublier')}
         </span>
-      </summary>
-      ${totalPrep ? `<div class="prep-toolbar">
-        <button type="button" class="btn btn-ghost btn-sm prep-filter-btn" data-toggle-pending aria-pressed="${onlyPending}">${onlyPending ? 'Afficher tout' : 'Restant'}</button>
-        <button type="button" class="icon-btn btn-sm" data-copy-prep title="Copier la liste de matériel" aria-label="Copier la liste de matériel">${icon('copy', 'ico ico-xs')}</button>
-      </div>` : ''}
-      ${totalPrep ? `<div class="prep-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}
+      </div>
       <form class="idea-add" data-custom-prep-form>
-        <input name="text" data-custom-prep-input placeholder="Tâche libre (ex. photocopier devoirs)…" aria-label="Ajouter un item à préparer" autocomplete="off">
+        <input name="text" data-custom-prep-input placeholder="Ajouter un rappel…" aria-label="Ajouter un rappel" autocomplete="off">
         <button class="btn btn-ghost btn-sm" type="submit" aria-label="Ajouter">${icon('plus', 'ico ico-sm')}</button>
       </form>
-      ${visibleCustom.length ? `<ul class="prep-items">${visibleCustom.map((x) => `<li class="prep-custom-row">
-        <label class="prep-check ${x.done ? 'is-checked' : ''}"><input type="checkbox" data-custom-prep="${esc(x.id)}" ${x.done ? 'checked' : ''}><span>${esc(x.text)}</span></label>
-        <button type="button" class="icon-btn btn-sm is-danger" data-del-custom-prep="${esc(x.id)}" aria-label="Supprimer">${icon('close', 'ico ico-xs')}</button>
+      ${customPrep.length ? `<ul class="prep-items">${customPrep.map((x) => `<li class="prep-custom-row">
+        <div class="prep-custom-main">
+          <label class="prep-check ${x.done ? 'is-checked' : ''}"><input type="checkbox" data-custom-prep="${esc(x.id)}" data-prep-week="${esc(x.week)}" ${x.done ? 'checked' : ''}><span>${esc(x.text)}</span></label>
+          <button type="button" class="icon-btn btn-sm prep-priority ${x.priority ? 'is-priority' : ''}" data-priority-prep="${esc(x.id)}" data-prep-week="${esc(x.week)}" aria-pressed="${Boolean(x.priority)}" aria-label="${x.priority ? 'Retirer la priorité' : 'Marquer prioritaire'} : ${esc(x.text)}" title="${x.priority ? 'Retirer la priorité' : 'Marquer prioritaire'}">${icon(x.priority ? 'starFilled' : 'star', 'ico ico-xs')}</button>
+          <button type="button" class="icon-btn btn-sm prep-clock ${x.dueDate ? 'has-due' : ''} ${!x.done && x.dueDate && x.dueDate < today ? 'is-overdue' : ''}" data-toggle-due="${esc(x.id)}" aria-expanded="false" aria-label="Échéance pour ${esc(x.text)}${x.dueDate ? ` : ${esc(formatDate(x.dueDate, { day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}" title="${x.dueDate ? `Échéance : ${esc(formatDate(x.dueDate, { day: 'numeric', month: 'long', year: 'numeric' }))}` : 'Ajouter une échéance'}">${icon('clock', 'ico ico-xs')}</button>
+          <button type="button" class="icon-btn btn-sm is-danger" data-del-custom-prep="${esc(x.id)}" data-prep-week="${esc(x.week)}" aria-label="Supprimer : ${esc(x.text)}">${icon('close', 'ico ico-xs')}</button>
+        </div>
+        <label data-due-editor hidden class="prep-due ${!x.done && x.dueDate && x.dueDate < today ? 'is-overdue' : ''}"><span>Échéance${!x.done && x.dueDate && x.dueDate < today ? ' dépassée' : ''}</span><input type="date" data-prep-due="${esc(x.id)}" data-prep-week="${esc(x.week)}" value="${esc(x.dueDate || '')}" aria-label="Échéance : ${esc(x.text)}"></label>
       </li>`).join('')}</ul>` : ''}
-      ${prep.length ? prep.map((d) => `<h4>${esc(formatDate(d.date, { weekday: 'long', day: 'numeric' }))}</h4>
-        <ul class="prep-list">${d.items.map(({ l, e, rows }) => `<li style="--c:${esc(e?.couleur || '#94a3b8')}">
-          <button type="button" class="link-btn" data-open="${esc(l.id)}">${esc(lessonTitle(cat, doc, l))}</button>
-          <ul class="prep-items">${rows.map(({ m, k, checked }) => `<li><label class="prep-check ${checked ? 'is-checked' : ''}"><input type="checkbox" data-prep="${esc(k)}" ${checked ? 'checked' : ''}><span>${esc(m)}</span></label></li>`).join('')}</ul>
-        </li>`).join('')}</ul>`).join('') : (!visibleCustom.length ? `<p class="hint">${totalPrep && onlyPending ? 'Tout est prêt pour cette semaine.' : 'Rien à préparer pour les séances planifiées de cette semaine.'}</p>` : '')}
-    </details>
+      ${!customPrep.length ? '<p class="hint">Ajoutez ici les choses à ne pas oublier.</p>' : ''}
+    </section>
 
-    <details class="panel-section" data-panel-section="ideas" ${sections.ideas ? 'open' : ''}>
-      <summary class="panel-section-head">
+    <section id="tool-ideas" class="panel-section" data-panel-section="ideas" ${sections.ideas ? '' : 'hidden'}>
+      <div class="panel-section-head">
         <h3>${icon('lightbulb', 'ico ico-sm')}Bac à idées</h3>
         <span class="panel-section-meta">
           <span class="panel-count">${doc.ideas.length}</span>
-          ${icon('chevronDown', 'ico ico-xs panel-chev')}
+          ${pinButton('ideas', 'le bac à idées')}
         </span>
-      </summary>
+      </div>
       <form class="idea-add" data-idea-form>
         <input name="titre" data-idea-input placeholder="Nouvelle idée…" aria-label="Nouvelle idée" autocomplete="off">
         <button class="btn btn-primary btn-sm" type="submit">Ajouter</button>
@@ -157,14 +105,11 @@ export function renderSidePanel(ctx, el) {
           </span>
         </li>`;
       }).join('') || '<li class="hint">Notez vos idées ici, puis planifiez-les ou glissez-les dans la grille.</li>'}</ul>
-    </details>`;
+    </section>`;
 
-  el.querySelectorAll('[data-panel-section]').forEach((section) => {
-    section.addEventListener('toggle', () => {
-      sections[section.dataset.panelSection] = section.open;
-      savePanelSections(sections);
-    });
-  });
+  if (prepDraft) el.querySelector('[data-custom-prep-input]').value = prepDraft;
+  if (ideaDraft) el.querySelector('[data-idea-input]').value = ideaDraft;
+  if (ideaSubject) el.querySelector('[data-idea-form]').catalogId.value = ideaSubject;
 
   // Debounced auto-save for week memo + flush on blur / print / unload
   const memoEl = el.querySelector('[data-week-memo]');
@@ -192,17 +137,19 @@ export function renderSidePanel(ctx, el) {
     memoTimer = setTimeout(saveMemo, 400);
   };
   memoEl.onblur = saveMemo;
-  ctx.registerFlush?.('weekMemo', saveMemo);
+  ctx.registerFlush?.('weekMemo', sections.memo ? saveMemo : null);
 
   el.querySelector('[data-custom-prep-form]').onsubmit = (e) => {
     e.preventDefault();
     const text = e.target.text.value.trim();
     if (!text) return;
-    ctx.run((d) => {
+    e.target.dataset.submitting = 'true';
+    const result = ctx.run((d) => {
       d.prepCustom = d.prepCustom || {};
       d.prepCustom[monday] = d.prepCustom[monday] || [];
       d.prepCustom[monday].push({ id: uid('pr'), text, done: false });
-    }, { scope: 'side', undoLabel: 'item à préparer' });
+    }, { scope: 'side', undoLabel: 'ajout d’un rappel' });
+    if (!result?.ok) delete e.target.dataset.submitting;
   };
 
   el.querySelector('[data-idea-form]').onsubmit = (e) => {
@@ -210,81 +157,82 @@ export function renderSidePanel(ctx, el) {
     const titre = e.target.titre.value.trim();
     if (!titre) return;
     const catalogId = e.target.catalogId.value || '';
-    ctx.run((d) => { d.ideas.unshift({ id: uid('idee'), titre, catalogId, notes: '' }); }, { scope: 'side', undoLabel: 'ajout d’idée' });
+    e.target.dataset.submitting = 'true';
+    const result = ctx.run((d) => { d.ideas.unshift({ id: uid('idee'), titre, catalogId, notes: '' }); }, { scope: 'side', undoLabel: 'ajout d’idée' });
+    if (!result?.ok) delete e.target.dataset.submitting;
   };
 
   el.onchange = (e) => {
-    const memoSub = e.target.closest('[data-memo-sub]');
-    if (memoSub) {
+    const due = e.target.closest('[data-prep-due]');
+    if (due) {
+      const date = due.value;
+      const id = due.dataset.prepDue;
+      if (date && !isValidISO(date)) { ctx.toast('Choisissez une date valide.', { kind: 'error' }); return; }
       ctx.run((d) => {
-        d.weekMemoInSub = d.weekMemoInSub || {};
-        if (memoSub.checked) d.weekMemoInSub[monday] = true;
-        else delete d.weekMemoInSub[monday];
-      }, { scope: 'chrome', undoLabel: 'mémo sur suppléance' });
+        const item = d.prepCustom?.[due.dataset.prepWeek]?.find((x) => x.id === due.dataset.prepDue);
+        if (!item) return { ok: false, error: 'Rappel introuvable.' };
+        if (date) item.dueDate = date;
+        else delete item.dueDate;
+      }, { scope: 'side', undoLabel: 'échéance d’un rappel' });
+      el.querySelector(`[data-toggle-due="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
       return;
     }
-    const chk = e.target.closest('[data-prep], [data-custom-prep]');
+    const chk = e.target.closest('[data-custom-prep]');
     if (chk) {
-      // Preserve keyboard focus smoothly when checking an item under the "Restant" filter
-      let nextFocusSel = '';
-      if (onlyPending && chk.checked) {
-        const boxes = [...el.querySelectorAll('[data-prep], [data-custom-prep]')];
-        const idx = boxes.indexOf(chk);
-        const nxt = boxes[idx + 1] || boxes[idx - 1];
-        if (nxt?.dataset.prep) nextFocusSel = `[data-prep="${CSS.escape(nxt.dataset.prep)}"]`;
-        else if (nxt?.dataset.customPrep) nextFocusSel = `[data-custom-prep="${CSS.escape(nxt.dataset.customPrep)}"]`;
-        else nextFocusSel = '[data-toggle-pending]';
-      }
-      if (chk.dataset.prep) {
-        const key = chk.dataset.prep;
-        ctx.run((d) => {
-          d.prepDone = Array.isArray(d.prepDone) ? d.prepDone : [];
-          if (chk.checked) { if (!d.prepDone.includes(key)) d.prepDone.push(key); }
-          else d.prepDone = d.prepDone.filter((x) => x !== key);
-        }, { scope: ctx.ui.view === 'day' ? 'all' : 'side' });
-      } else {
-        const id = chk.dataset.customPrep;
-        ctx.run((d) => {
-          const item = d.prepCustom?.[monday]?.find((x) => x.id === id);
-          if (item) item.done = chk.checked;
-        }, { scope: 'side' });
-      }
-      if (nextFocusSel) el.querySelector(nextFocusSel)?.focus({ preventScroll: true });
+      const id = chk.dataset.customPrep;
+      const week = chk.dataset.prepWeek;
+      ctx.run((d) => {
+        const items = d.prepCustom?.[week];
+        const index = items?.findIndex((x) => x.id === id) ?? -1;
+        if (index < 0) return { ok: false, error: 'Rappel introuvable.' };
+        const item = items[index];
+        item.done = chk.checked;
+        if (week !== monday) {
+          items.splice(index, 1);
+          if (!items.length) delete d.prepCustom[week];
+          (d.prepCustom[monday] ||= []).push(item);
+        }
+      }, { scope: 'side', undoLabel: 'modification d’un rappel' });
     }
   };
 
   el.onclick = async (e) => {
-    if (e.target.closest('[data-close-panel]')) { ctx.togglePanel(false); return; }
-    if (e.target.closest('[data-toggle-pending]')) { ctx.setUI({ prepOnlyPending: !onlyPending }, 'side'); return; }
+    const pin = e.target.closest('[data-pin-tool]');
+    if (pin) { ctx.toggleToolPin(pin.dataset.pinTool); return; }
+    const close = e.target.closest('[data-close-tool]');
+    if (close) { ctx.closeTool(close.dataset.closeTool); return; }
+    const clock = e.target.closest('[data-toggle-due]');
+    if (clock) {
+      const editor = clock.closest('.prep-custom-row').querySelector('[data-due-editor]');
+      editor.hidden = !editor.hidden;
+      clock.setAttribute('aria-expanded', String(!editor.hidden));
+      if (!editor.hidden) {
+        const input = editor.querySelector('input');
+        input.focus();
+        try { input.showPicker?.(); } catch { input.focus(); }
+      }
+      return;
+    }
+    const priority = e.target.closest('[data-priority-prep]');
+    if (priority) {
+      ctx.run((d) => {
+        const item = d.prepCustom?.[priority.dataset.prepWeek]?.find((x) => x.id === priority.dataset.priorityPrep);
+        if (!item) return { ok: false, error: 'Rappel introuvable.' };
+        item.priority = !item.priority;
+      }, { scope: 'side', undoLabel: 'priorité d’un rappel' });
+      return;
+    }
     const delC = e.target.closest('[data-del-custom-prep]');
     if (delC) {
       const id = delC.dataset.delCustomPrep;
+      const week = delC.dataset.prepWeek;
       ctx.run((d) => {
-        if (!d.prepCustom?.[monday]) return;
-        d.prepCustom[monday] = d.prepCustom[monday].filter((x) => x.id !== id);
-        if (!d.prepCustom[monday].length) delete d.prepCustom[monday];
-      }, { scope: 'side', undoLabel: 'retrait item à préparer' });
+        if (!d.prepCustom?.[week]) return { ok: false, error: 'Rappel introuvable.' };
+        d.prepCustom[week] = d.prepCustom[week].filter((x) => x.id !== id);
+        if (!d.prepCustom[week].length) delete d.prepCustom[week];
+      }, { scope: 'side', undoLabel: 'suppression d’un rappel' });
       return;
     }
-    if (e.target.closest('[data-copy-prep]')) {
-      const out = [`À préparer — semaine du ${weekLabel}`];
-      if (customPrep.length) out.push('', 'Général :', ...customPrep.map((x) => `  ${x.done ? '[x]' : '[ ]'} ${x.text}`));
-      for (const d of prep) {
-        out.push('', formatDate(d.date, { weekday: 'long', day: 'numeric', month: 'long' }));
-        for (const { l, rows } of d.items) {
-          out.push(`  • ${lessonTitle(cat, doc, l)} : ${rows.map((r) => `${r.checked ? '[x]' : '[ ]'} ${r.m}`).join(', ')}`);
-        }
-      }
-      try {
-        await navigator.clipboard.writeText(out.join('\n'));
-        ctx.toast('Liste de matériel copiée.');
-      } catch {
-        ctx.toast('Copie impossible dans ce navigateur.', { kind: 'error' });
-      }
-      return;
-    }
-    const open = e.target.closest('[data-open]');
-    if (open) { const { openLessonDialog } = await import('./lesson-dialog.js'); openLessonDialog(ctx, open.dataset.open); return; }
     const plan = e.target.closest('[data-plan-idea]');
     if (plan) { planIdeaDialog(ctx, plan.dataset.planIdea); return; }
     const edit = e.target.closest('[data-edit-idea]');

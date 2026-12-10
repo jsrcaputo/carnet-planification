@@ -176,9 +176,7 @@ export function renderDay(ctx, el) {
       return;
     }
     if (e.target.closest('[data-act=open-memo]')) {
-      ctx.ui.panelSections = { ...(ctx.ui.panelSections || {}), memo: true };
-      if (!ctx.isPanelOpen()) ctx.togglePanel(true);
-      else ctx.setUI({}, 'side');
+      ctx.openTool('memo');
       return;
     }
     if (e.target.closest('.day-sub-switch') || e.target.closest('.day-prep-pill')) return;

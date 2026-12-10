@@ -10,7 +10,7 @@ import { $, $$, toast, openMenu, isMenuOpen, confirmDialog, formDialog } from '.
 import { icon } from './ui/icons.js';
 import { openLessonDialog } from './ui/lesson-dialog.js';
 import { openSettings } from './ui/settings.js';
-import { renderSidePanel, pendingPrepCount } from './ui/side-panel.js';
+import { renderSidePanel, reminderCounts } from './ui/side-panel.js';
 import { enterApp, initLanding, isLandingOpen, openAbout, openSources, setLandingInfo } from './ui/landing.js';
 import { openJsonFile, saveJsonFile, attachFileHandle, hasLinkedFile, linkedFileName, clearLinkedFile } from './ui/file-save.js';
 import { applyTemplateDialog, duplicateWeekDialog, pickFromBackupDialog, shortcutsHelpDialog } from './ui/actions.js';
@@ -52,11 +52,16 @@ function captureFocusTarget() {
   if (a.hasAttribute?.('data-plan-toggle') && a.hasAttribute?.('data-term')) {
     return `[data-plan-toggle="${CSS.escape(a.getAttribute('data-plan-toggle'))}"][data-term="${CSS.escape(a.getAttribute('data-term'))}"]`;
   }
-  for (const attr of ['data-master-notion', 'data-prep', 'data-custom-prep', 'data-day-prep', 'data-quick-done', 'data-done', 'data-sub', 'data-idea', 'data-lesson']) {
+  for (const attr of ['data-master-notion', 'data-prep', 'data-custom-prep', 'data-priority-prep', 'data-toggle-due', 'data-prep-due', 'data-day-prep', 'data-quick-done', 'data-done', 'data-sub', 'data-idea', 'data-lesson']) {
     if (a.hasAttribute?.(attr)) return `[${attr}="${CSS.escape(a.getAttribute(attr))}"]`;
   }
   if (a.matches?.('[data-idea-input]')) return '[data-idea-input]';
+  if (a.matches?.('[data-idea-form] select')) return '[data-idea-form] select';
   if (a.matches?.('[data-custom-prep-input]')) return '[data-custom-prep-input]';
+  if (a.matches?.('[data-week-memo]')) return '[data-week-memo]';
+  for (const attr of ['data-pin-tool', 'data-close-tool']) {
+    if (a.hasAttribute?.(attr)) return `[${attr}="${CSS.escape(a.getAttribute(attr))}"]`;
+  }
   for (const attr of ['data-dash-search', 'data-dash-subject', 'data-dash-level']) {
     if (a.hasAttribute?.(attr)) return `[${attr}]`;
   }
@@ -220,13 +225,13 @@ async function boot() {
     annualMobileTerm: undefined,
     dashboardQuery: '',
     dashboardSubject: '',
-    prepOnlyPending: false,
     highlightNotionId: '',
     reminderDismissed: false,
-    drawerOpen: false,
-    panelSessionOverride: null,
+    openTools: { memo: false, prep: false, ideas: false },
+    pinnedTools: { memo: false, prep: false, ideas: false },
     welcome: !welcomeDismissed,
   };
+  let openedDuringClick = false;
 
   function syncContext(d) {
     if (d.groups.length <= 1) ui.groupId = '';
@@ -314,25 +319,47 @@ async function boot() {
       if (label) toast(`Rétabli : ${label}.`);
     },
     isPanelOpen() {
-      if (isNarrow()) return ui.drawerOpen;
-      if (isCompactDesktop()) return ui.panelSessionOverride ?? false;
-      return store.get().preferences.panelOpen;
+      return Object.values(ui.openTools).some(Boolean);
     },
-    togglePanel(open) {
-      if (isNarrow()) {
-        ui.drawerOpen = open ?? !ui.drawerOpen;
-        render('chrome-side');
-        if (!ui.drawerOpen) $('#btnPanel')?.focus();
-        return;
+    openTool(name, { toggle = false } = {}) {
+      if (!(name in ui.openTools)) return;
+      if (toggle && ui.openTools[name]) { ctx.closeTool(name); return; }
+      openedDuringClick = true;
+      ctx.flushPending();
+      for (const key of Object.keys(ui.openTools)) {
+        if (!ui.pinnedTools[key]) ui.openTools[key] = false;
       }
-      if (isCompactDesktop()) {
-        ui.panelSessionOverride = open ?? !ctx.isPanelOpen();
-        render('chrome-side');
-        return;
+      ui.openTools[name] = true;
+      render('chrome-side');
+    },
+    closeTool(name) {
+      if (!(name in ui.openTools)) return;
+      ctx.flushPending();
+      ui.openTools[name] = false;
+      ui.pinnedTools[name] = false;
+      if (!ui.openTools.memo) ctx.registerFlush('weekMemo', null);
+      render('chrome-side');
+      $(`[data-open-section="${name}"]`)?.focus({ preventScroll: true });
+    },
+    toggleToolPin(name) {
+      if (!(name in ui.pinnedTools)) return;
+      ctx.flushPending();
+      ui.pinnedTools[name] = !ui.pinnedTools[name];
+      render('side');
+    },
+    closeTransientTools(except = '') {
+      const closing = Object.keys(ui.openTools).filter((key) => ui.openTools[key] && !ui.pinnedTools[key] && key !== except);
+      if (!closing.length) return;
+      ctx.flushPending();
+      for (const key of closing) ui.openTools[key] = false;
+      if (!ui.openTools.memo) ctx.registerFlush('weekMemo', null);
+      if (ctx.isPanelOpen()) {
+        for (const key of closing) {
+          const section = $(`[data-panel-section="${key}"]`);
+          if (section) section.hidden = true;
+        }
       }
-      pendingScope = 'chrome-side';
-      store.update((d) => { d.preferences.panelOpen = open ?? !d.preferences.panelOpen; });
-      pendingScope = 'all';
+      render('chrome');
     },
     exportJson,
     printCurrent,
@@ -392,14 +419,20 @@ async function boot() {
     document.body.dataset.density = d.preferences.density;
 
     const panelOpen = ctx.isPanelOpen();
-    document.body.classList.toggle('panel-open', panelOpen);
-    const btnPanel = $('#btnPanel');
-    btnPanel.setAttribute('aria-expanded', String(panelOpen));
-    btnPanel.classList.toggle('is-active', panelOpen);
-    btnPanel.title = panelOpen ? 'Masquer le panneau Outils' : 'Afficher le panneau Outils';
-    const pending = !panelOpen ? pendingPrepCount(d, mondayOf(ui.date), ui.groupId) : 0;
-    btnPanel.innerHTML = `${icon(panelOpen ? 'panelClose' : 'panel', 'ico ico-sm')}<span class="panel-btn-label">Outils</span>${pending > 0 ? `<span class="panel-badge num" aria-label="${pending} élément(s) à préparer">${pending > 99 ? '99+' : pending}</span>` : ''}`;
-    $('#sideBackdrop').hidden = !(panelOpen && isNarrow());
+    document.body.classList.toggle('tools-open', panelOpen);
+    document.body.classList.toggle('tools-pinned', Object.values(ui.pinnedTools).some(Boolean));
+    const counts = reminderCounts(d, mondayOf(ui.date));
+    const sideRail = $('#sideRail');
+    const railHtml = `<button type="button" class="icon-btn panel-rail-button" data-open-section="memo" aria-controls="tool-memo" aria-expanded="${ui.openTools.memo}" title="Mémo de la semaine" aria-label="Mémo de la semaine">${icon('note', 'ico ico-sm')}</button>
+      <button type="button" class="icon-btn panel-rail-button" data-open-section="prep" aria-controls="tool-prep" aria-expanded="${ui.openTools.prep}" title="Ne pas oublier" aria-label="Ne pas oublier : ${counts.normal} rappel(s) non prioritaire(s), ${counts.priority} prioritaire(s), ${counts.overdue} en retard">${icon('checklist', 'ico ico-sm')}${!ui.openTools.prep && counts.normal ? `<span class="panel-badge num" aria-hidden="true">${counts.normal > 99 ? '99+' : counts.normal}</span>` : ''}${!ui.openTools.prep && counts.priority ? `<span class="panel-badge panel-badge-priority num" aria-hidden="true">${counts.priority > 99 ? '99+' : counts.priority}</span>` : ''}${!ui.openTools.prep && counts.overdue ? '<span class="panel-badge panel-badge-overdue" aria-hidden="true">!</span>' : ''}</button>
+      <button type="button" class="icon-btn panel-rail-button" data-open-section="ideas" aria-controls="tool-ideas" aria-expanded="${ui.openTools.ideas}" title="Bac à idées" aria-label="Bac à idées">${icon('lightbulb', 'ico ico-sm')}</button>`;
+    const railState = `${ui.openTools.memo}:${ui.openTools.prep}:${ui.openTools.ideas}:${counts.normal}:${counts.priority}:${counts.overdue}`;
+    if (sideRail.dataset.state !== railState) {
+      sideRail.innerHTML = railHtml;
+      sideRail.dataset.state = railState;
+    }
+    $('#sideContent').inert = !panelOpen;
+    $('#sideContent').setAttribute('aria-hidden', String(!panelOpen));
 
     // Adaptive single-group vs multi-group switcher
     const multiGroup = d.groups.length > 1;
@@ -499,7 +532,7 @@ async function boot() {
     }
 
     $('#yearPill').textContent = d.year.libelle || '';
-    $('#yearPill').hidden = ui.view === 'year';
+    $('#yearPill').hidden = false;
     $$('.view-tabs [data-view]').forEach((b) => b.setAttribute('aria-current', b.dataset.view === ui.view ? 'page' : 'false'));
     const btnUndo = $('#btnUndo');
     btnUndo.disabled = !store.canUndo();
@@ -707,8 +740,8 @@ async function boot() {
       }
     }
 
-    if ((scope === 'all' || scope === 'side' || scope === 'chrome-side') && ctx.isPanelOpen()) {
-      renderSidePanel(ctx, $('#side'));
+    if ((scope === 'all' || scope === 'side' || scope === 'chrome-side') && (ctx.isPanelOpen() || !$('#sideContent').firstElementChild)) {
+      renderSidePanel(ctx, $('#sideContent'));
     }
 
     if (focusSel) {
@@ -922,12 +955,31 @@ async function boot() {
     }
   });
 
+  let reminderDay = todayISO();
+  function refreshReminderDay() {
+    const day = todayISO();
+    if (day === reminderDay) return;
+    reminderDay = day;
+    ctx.flushPending();
+    render(ctx.isPanelOpen() ? 'side' : 'chrome');
+  }
+  function scheduleReminderDay() {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    setTimeout(() => {
+      refreshReminderDay();
+      scheduleReminderDay();
+    }, midnight - Date.now() + 100);
+  }
+  scheduleReminderDay();
+
   // Flush debounced edits before print, tab hide, reconnect, or page close
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       ctx.flushPending();
       cloudSync.flush({ keepalive: true });
     } else if (document.visibilityState === 'visible') {
+      refreshReminderDay();
       cloudSync.checkRemoteUpdates();
     }
   });
@@ -980,6 +1032,7 @@ async function boot() {
       if (!details.contains(e.target)) details.open = false;
     });
   });
+  document.addEventListener('click', () => { openedDuringClick = false; }, true);
   document.addEventListener('click', (e) => {
     const action = e.target.closest?.('.actions-list button');
     if (action) action.closest('details').open = false;
@@ -1014,8 +1067,20 @@ async function boot() {
   $('#btnSidebarSettings')?.addEventListener('click', () => openSettings(ctx));
   $('#btnSidebarTheme')?.addEventListener('click', toggleTheme);
   $('#btnUndo').onclick = () => ctx.undo();
-  $('#btnPanel').onclick = () => ctx.togglePanel();
-  $('#sideBackdrop').onclick = () => ctx.togglePanel(false);
+  $('#sideRail').onclick = (e) => {
+    const button = e.target.closest('[data-open-section]');
+    if (!button) return;
+    const name = button.dataset.openSection;
+    ctx.openTool(name, { toggle: true });
+    if (ui.openTools[name]) $(`[data-panel-section="${name}"] textarea, [data-panel-section="${name}"] input`)?.focus({ preventScroll: true });
+  };
+  document.addEventListener('click', (e) => {
+    if (openedDuringClick) return;
+    const path = e.composedPath();
+    if (path.includes($('#sideRail'))) return;
+    const section = path.find((node) => node.dataset?.panelSection);
+    ctx.closeTransientTools(section?.dataset.panelSection || '');
+  });
 
   let lastNarrow = isNarrow();
   let lastCompact = isCompactDesktop();
@@ -1025,7 +1090,6 @@ async function boot() {
     if (nowNarrow !== lastNarrow || nowCompact !== lastCompact) {
       lastNarrow = nowNarrow;
       lastCompact = nowCompact;
-      ui.drawerOpen = false;
       render('chrome-side');
     }
   };
@@ -1114,14 +1178,11 @@ async function boot() {
       ctx.setUI({ date: r.date, view: ui.view === 'year' ? 'week' : ui.view });
       openLessonDialog(ctx, r.id);
     } else if (r.kind === 'idea') {
-      ui.panelSections = { memo: ui.panelSections?.memo ?? true, prep: ui.panelSections?.prep ?? true, ideas: true };
-      if (!ctx.isPanelOpen()) ctx.togglePanel(true);
-      else render('side');
+      ctx.openTool('ideas');
       setTimeout(() => $(`[data-idea="${CSS.escape(r.id)}"]`)?.focus(), 50);
     } else if (r.kind === 'memo') {
-      ui.panelSections = { memo: true, prep: ui.panelSections?.prep ?? true, ideas: ui.panelSections?.ideas ?? false };
       ctx.setUI({ date: r.date, view: 'week' });
-      if (!ctx.isPanelOpen()) ctx.togglePanel(true);
+      ctx.openTool('memo');
     } else if (r.kind === 'dayNote') {
       ctx.setUI({ date: r.date, view: 'day' });
     } else {
@@ -1217,6 +1278,10 @@ async function boot() {
         e.target.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
+      if (e.key === 'Escape' && e.target.closest?.('#sideContent')) {
+        ctx.closeTransientTools();
+        return;
+      }
       e.preventDefault();
       ctx.setUI({ annualPickerOpen: false });
       return;
@@ -1231,8 +1296,8 @@ async function boot() {
     } else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       shortcutsHelpDialog();
-    } else if (e.key === 'Escape' && isNarrow() && ui.drawerOpen) {
-      ctx.togglePanel(false);
+    } else if (e.key === 'Escape' && ctx.isPanelOpen()) {
+      ctx.closeTransientTools();
     } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
       const inComposite = e.target.closest?.('.view-tabs, .seg-control, [role="tablist"], [role="group"], [role="radiogroup"]');
       if (!inComposite && e.key === 'ArrowLeft' && ui.view !== 'year') { e.preventDefault(); step(-1); }
