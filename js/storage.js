@@ -173,7 +173,14 @@ export function normalizeDoc(raw, cat) {
   const prepCustom = {};
   for (const [wk, arr] of Object.entries(rawPrepCustom)) {
     if (!isValidISO(wk) || !Array.isArray(arr)) continue;
-    const clean = arr.filter(isObj).map((x) => ({ id: str(x.id) || uid('pr'), text: str(x.text).trim(), done: !!x.done })).filter((x) => x.text);
+    const clean = arr.filter(isObj).map((x) => {
+      if (x.dueDate && !isValidISO(x.dueDate)) warnings.push('Une échéance de rappel invalide a été retirée.');
+      return {
+        id: str(x.id) || uid('pr'), text: str(x.text).trim(), done: !!x.done,
+        ...(x.priority === true ? { priority: true } : {}),
+        ...(isValidISO(x.dueDate) ? { dueDate: x.dueDate } : {}),
+      };
+    }).filter((x) => x.text);
     if (clean.length) prepCustom[wk] = clean;
   }
 

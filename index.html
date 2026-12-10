@@ -137,7 +137,6 @@
         <button type="button" class="icon-btn" id="btnUndo" title="Annuler (Ctrl+Z)" aria-label="Annuler la dernière action" disabled>
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
         </button>
-        <button type="button" class="btn btn-ghost btn-sm panel-toggle-btn" id="btnPanel" title="Afficher ou masquer le panneau Outils" aria-label="Panneau Outils" aria-expanded="false"></button>
         <button type="button" class="icon-btn topbar-account-btn" id="btnAccount" hidden title="Compte et synchronisation cloud" aria-label="Compte et synchronisation"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 10.5Z"/></svg><span class="sync-dot" id="topbarSyncDot" hidden></span></button>
         <span class="topbar-sep" aria-hidden="true"></span>
         <button type="button" class="btn btn-ghost btn-menu" id="btnMenu" aria-haspopup="menu" aria-expanded="false">
@@ -150,9 +149,11 @@
   <div id="banners" class="no-print" aria-live="polite"></div>
   <div class="layout">
     <main id="view" tabindex="-1"></main>
-    <aside id="side" class="side-panel no-print" aria-label="Panneau Outils"></aside>
+    <aside id="side" class="side-panel no-print" aria-label="Panneau Outils">
+      <div id="sideRail" class="panel-rail"></div>
+      <div id="sideContent"></div>
+    </aside>
   </div>
-  <div id="sideBackdrop" class="side-backdrop no-print" hidden aria-hidden="true"></div>
   <div id="print-root" aria-hidden="true"></div>
   <div id="toasts" class="toasts no-print" popover="manual"></div>
   <noscript><p class="notice">Ma planif nécessite JavaScript.</p></noscript>
