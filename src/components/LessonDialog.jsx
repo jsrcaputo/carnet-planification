@@ -67,9 +67,15 @@ export default function LessonDialog() {
     setForm(formFromLesson(lessonEditor.lesson));
     setPdaOpen(false);
     setDeleteOpen(false);
-    setReportOpen(false);
+    setReportOpen(lessonEditor.action === 'report');
+    const suggested = nextFreeCell(doc, lessonEditor.lesson, lessonEditor.lesson.date, lessonEditor.lesson.slotId, {
+      preferSameSubject: true,
+    });
+    const target = suggested || lessonEditor.lesson;
+    setReportDate(target.date);
+    setReportSlot(target.slotId);
     setError('');
-  }, [lessonEditor]);
+  }, [lessonEditor, doc]);
 
   const entryGroups = useMemo(
     () => (cat && doc ? selectableEntries(cat, doc) : []),

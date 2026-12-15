@@ -53,7 +53,7 @@ export function PlanifProvider({ children }) {
   const closeSettings = useCallback(() => {
     setSettingsState((s) => ({ ...s, open: false }));
   }, []);
-  const openLessonEditor = useCallback((lessonId, date, slotId) => {
+  const openLessonEditor = useCallback((lessonId, date, slotId, { action = '' } = {}) => {
     if (!doc) return;
     const lesson = (lessonId && doc.lessons.find((item) => item.id === lessonId))
       || (date && slotId ? lessonIndex(doc).byCell.get(`${date}|${slotId}`) : null)
@@ -62,6 +62,7 @@ export function PlanifProvider({ children }) {
       setLessonEditor({
         lesson,
         isNew: !doc.lessons.some((item) => item.id === lesson.id),
+        action,
       });
     }
   }, [doc, activeGroupId]);
