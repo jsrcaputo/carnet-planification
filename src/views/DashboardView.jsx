@@ -150,8 +150,8 @@ export default function DashboardView() {
             <TableHeader>
               <TableRow>
                 <TableHead>Notion</TableHead>
-                <TableHead className="w-20 text-center">Vues</TableHead>
-                <TableHead className="w-24 text-center">Acquis</TableHead>
+                <TableHead className="w-14 sm:w-20 text-center">Vues</TableHead>
+                <TableHead className="w-20 sm:w-24 text-center">Acquis</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -170,20 +170,28 @@ export default function DashboardView() {
                       const acquired = (mastery.counts.get(notion.id) || 0) > 0;
                       return (
                         <TableRow key={notion.id}>
-                          <TableCell className="text-sm">{notion.titre}</TableCell>
-                          <TableCell className="text-center">
+                          <TableCell className="whitespace-normal text-xs sm:text-sm leading-snug">{notion.titre}</TableCell>
+                          <TableCell className="text-center w-14 sm:w-20">
                             {count > 0
-                              ? <Badge className="rounded-md px-1.5 py-0 text-xs">{count}×</Badge>
-                              : <span className="text-xs text-muted-foreground">0×</span>}
+                              ? (
+                                <Badge
+                                  variant="secondary"
+                                  className="rounded-md bg-accent text-accent-foreground border border-primary/20 px-1.5 py-0 text-xs font-bold num"
+                                >
+                                  {count}×
+                                </Badge>
+                              )
+                              : <span className="text-xs text-muted-foreground/70 num">0×</span>}
                           </TableCell>
-                          <TableCell className="text-center">
+                          <TableCell className="text-center w-20 sm:w-24">
                             <Toggle
+                              variant="outline"
                               size="sm"
                               pressed={acquired}
                               disabled={!canEditMastery}
                               onPressedChange={(value) => toggleAcquired(notion.id, value)}
                               aria-label={`${acquired ? 'Retirer Acquis' : 'Marquer Acquis'} : ${notion.titre}`}
-                              className="h-7 px-2 text-xs data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
+                              className="h-7 px-2.5 text-xs bg-card data-[state=on]:bg-emerald-50 data-[state=on]:text-emerald-700 data-[state=on]:border-emerald-300 dark:data-[state=on]:bg-emerald-950/50 dark:data-[state=on]:text-emerald-300 dark:data-[state=on]:border-emerald-800"
                             >
                               Acquis
                             </Toggle>

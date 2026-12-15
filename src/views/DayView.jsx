@@ -218,13 +218,17 @@ export default function DayView() {
                 <Button
                   type="button"
                   size="sm"
-                  variant={lesson.statut === 'faite' ? 'outline' : 'default'}
-                  className="h-8"
+                  variant="outline"
+                  className={`h-8 gap-1.5 ${
+                    lesson.statut === 'faite'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                      : 'bg-card'
+                  }`}
                   aria-pressed={lesson.statut === 'faite'}
                   onClick={() => toggleDone(lesson)}
                 >
-                  <Check className="size-4" />
-                  {lesson.statut === 'faite' ? 'Faite' : '✓ Faite'}
+                  <Check className="size-3.5" />
+                  {lesson.statut === 'faite' ? 'Faite' : 'Marquer faite'}
                 </Button>
                 <div className="flex items-center gap-2">
                   <label htmlFor={`day-sub-${lesson.id}`} className="text-xs font-medium text-muted-foreground">Suppléance</label>
@@ -297,18 +301,24 @@ export default function DayView() {
   return (
     <div className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Button type="button" variant="outline" size="icon" className="size-8 bg-card" aria-label="Jour précédent" onClick={() => setDate(addDays(date, -1))}>
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button type="button" variant="outline" size="sm" className="h-8 bg-card" onClick={() => setDate(today)}>Aujourd’hui</Button>
-          <Button type="button" variant="outline" size="icon" className="size-8 bg-card" aria-label="Jour suivant" onClick={() => setDate(addDays(date, 1))}>
-            <ChevronRight className="size-4" />
-          </Button>
-          <h1 className="ml-1 min-w-0 truncate text-base font-extrabold capitalize tracking-tight sm:text-lg">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <div className="inline-flex items-center gap-1">
+            <Button type="button" variant="outline" size="icon" className="size-8 bg-card" aria-label="Jour précédent" onClick={() => setDate(addDays(date, -1))}>
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="h-8 bg-card" onClick={() => setDate(today)}>Aujourd’hui</Button>
+            <Button type="button" variant="outline" size="icon" className="size-8 bg-card" aria-label="Jour suivant" onClick={() => setDate(addDays(date, 1))}>
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+          <h1 className="ml-1 text-base font-extrabold capitalize tracking-tight sm:text-lg">
             {formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}
           </h1>
-          {date === today && <Badge className="rounded-md">Aujourd’hui</Badge>}
+          {date === today && (
+            <Badge variant="secondary" className="rounded-md bg-accent text-accent-foreground border border-primary/20 font-bold">
+              Aujourd’hui
+            </Badge>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button type="button" className="h-8" disabled={!schoolDay} onClick={printSubstitution}>

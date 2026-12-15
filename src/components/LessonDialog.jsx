@@ -201,8 +201,8 @@ export default function LessonDialog() {
   return (
     <>
       <Dialog open={Boolean(lessonEditor)} onOpenChange={(open) => !open && closeLessonEditor()}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="shrink-0 border-b border-border bg-card px-5 py-3.5 text-left">
             <DialogTitle>{lessonEditor.isNew ? 'Planifier la séance' : 'Modifier la séance'}</DialogTitle>
             <DialogDescription>
               {formatDate(lesson.date, { weekday: 'long', day: 'numeric', month: 'long' })} · {lesson.slotId.toUpperCase()}
@@ -210,7 +210,7 @@ export default function LessonDialog() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {profileSubjects.length > 0 && (
               <div className="space-y-2">
                 <p className="text-sm font-medium">Accès rapide aux matières du profil</p>
@@ -220,8 +220,12 @@ export default function LessonDialog() {
                       key={item.id}
                       type="button"
                       size="sm"
-                      variant={form.catalogId === item.id ? 'default' : 'outline'}
-                      className="h-8"
+                      variant={form.catalogId === item.id ? 'secondary' : 'outline'}
+                      className={`h-7 rounded-full px-3 text-xs ${
+                        form.catalogId === item.id
+                          ? 'bg-accent text-accent-foreground border border-primary/45 font-semibold'
+                          : 'bg-card'
+                      }`}
                       onClick={() => update('catalogId', item.id)}
                     >
                       {item.nom}
@@ -335,7 +339,11 @@ export default function LessonDialog() {
                   ['faite', 'Faite'],
                   ['annulee', 'Annulée'],
                 ].map(([value, label]) => (
-                  <ToggleGroupItem key={value} value={value} className="h-8 rounded-md text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                  <ToggleGroupItem
+                    key={value}
+                    value={value}
+                    className="h-8 rounded-md text-xs font-semibold data-[state=on]:bg-card data-[state=on]:text-accent-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent"
+                  >
                     {label}
                   </ToggleGroupItem>
                 ))}
@@ -486,10 +494,10 @@ export default function LessonDialog() {
                 )}
               </CollapsibleContent>
             </Collapsible>
+            {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
           </div>
 
-          {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border bg-card px-5 py-3 sm:flex-row sm:justify-between">
             <div className="flex flex-wrap gap-2">
               {!lessonEditor.isNew && (
                 <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleteOpen(true)}>

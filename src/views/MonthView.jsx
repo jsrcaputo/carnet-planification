@@ -53,13 +53,13 @@ export default function MonthView() {
         type="button"
         onClick={() => openLessonEditor(lesson.id, lesson.date, lesson.slotId)}
         title={`${subject?.nom || 'Période'} · ${lesson.titre || 'À planifier…'}`}
-        className={`flex w-full min-w-0 items-center gap-1.5 rounded-md border-l-2 px-2 py-1 text-left text-xs transition-colors hover:bg-accent/70 ${
+        className={`flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-[4px] border-l-[3px] bg-muted/45 px-1.5 py-0.5 text-left text-xs transition-colors hover:bg-accent/70 cursor-pointer ${
           lesson.statut === 'annulee' ? 'text-muted-foreground line-through' : 'text-foreground'
         } ${lesson.statut === 'faite' ? 'opacity-70' : ''}`}
         style={{ borderLeftColor: subject?.couleur || '#94a3b8' }}
       >
-        <span className="shrink-0 font-semibold text-muted-foreground">{subject?.nom || 'Libre'}</span>
-        <span className="min-w-0 truncate">{blank ? 'À planifier…' : lesson.titre || 'Séance sans titre'}</span>
+        <span className="max-w-[52%] shrink-0 truncate font-semibold text-muted-foreground">{subject?.nom || 'Libre'}</span>
+        <span className="min-w-0 flex-1 truncate">{blank ? 'À planifier…' : lesson.titre || 'Séance sans titre'}</span>
       </button>
     );
   };
