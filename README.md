@@ -28,6 +28,7 @@ La démo conserve un horaire 2026-2027 avec des congés et journées pédagogiqu
 - Menu → **Ouvrir un fichier (.json)** pour restaurer (Ctrl+Z annule l’import).
 - Le sélecteur **Groupe** est commun aux vues et mémorisé dans ce navigateur. En semaine et au jour, les autres groupes restent visibles en atténué ; au mois, ils sont masqués. Les séances sans groupe restent incluses. La démo ne modifie pas cette préférence.
 - Sur petit écran, la semaine s’affiche jour par jour et le mois en agenda ; les grilles restent disponibles sur grand écran.
+- Le bouton **Suppléance** des vues quotidienne, hebdomadaire et mensuelle permet de choisir une plage de dates, de prévisualiser les feuilles, de copier le courriel ou d’imprimer. Chaque séance active est incluse avec les blocs fixes.
 - Menu → **Nouvelle année** : exporte, puis garde la structure (horaire, groupes, couleurs, blocs, tags) et vide les séances et le suivi.
 - **Synchronisation cloud (optionnelle)** : connexion par Google personnel ou courriel/mot de passe via Supabase (mode hors-ligne conservé, aucune donnée d’élève). Voir [`supabase/README.md`](./supabase/README.md) pour activer la configuration.
 

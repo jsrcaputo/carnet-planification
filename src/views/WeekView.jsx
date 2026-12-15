@@ -50,7 +50,10 @@ import {
 } from '@/components/ui/dialog';
 
 export default function WeekView() {
-  const { cat, doc, date, setDate, setView, activeGroupId, commit, showToast, openLessonEditor } = usePlanif();
+  const {
+    cat, doc, date, setDate, setView, activeGroupId, commit, showToast,
+    openLessonEditor, openSubstitution,
+  } = usePlanif();
   const monday = mondayOf(date);
   const days = useMemo(() => weekDates(monday), [monday]);
   const today = todayISO();
@@ -157,7 +160,16 @@ export default function WeekView() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 bg-card gap-1.5 text-xs font-semibold"
+            onClick={() => openSubstitution(monday, addDays(monday, 4))}
+          >
+            <Printer className="size-3.5 text-muted-foreground" />
+            Suppléance
+          </Button>
           <Button
             variant="outline"
             size="sm"

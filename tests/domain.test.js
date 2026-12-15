@@ -293,6 +293,9 @@ test('substitution HTML and plain-text email never leak private notes or exclude
     assert.ok(!out.includes('SECRET-123'));
     assert.ok(!out.includes('Exclue'));
   }
+  const complete = projectSubstitution(doc, cat, MON, { includeAll: true });
+  assert.ok(substitutionHtml(complete).includes('Exclue'));
+  assert.equal(complete.excluded.length, 0);
 });
 
 test('store: undo, quota errors keep last state, demo never persisted', () => {

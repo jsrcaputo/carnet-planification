@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { usePlanif } from '@/context/PlanifContext';
 import { entryOf } from '../../js/catalog.js';
 import {
@@ -22,7 +22,10 @@ import { Card } from '@/components/ui/card';
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
 
 export default function MonthView() {
-  const { cat, doc, date, setDate, setView, activeGroupId, openLessonEditor } = usePlanif();
+  const {
+    cat, doc, date, setDate, setView, activeGroupId, openLessonEditor,
+    openSubstitution,
+  } = usePlanif();
   const monthStart = `${date.slice(0, 7)}-01`;
   const monthNumber = parseISO(monthStart).getUTCMonth();
   const lastDay = addDays(addMonths(monthStart, 1), -1);
@@ -132,6 +135,16 @@ export default function MonthView() {
             <CalendarDays className="size-4 text-primary" aria-hidden="true" />
           </h1>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 bg-card gap-1.5"
+          onClick={() => openSubstitution(date)}
+        >
+          <Printer className="size-3.5" />
+          Suppléance
+        </Button>
       </div>
 
       <div className="space-y-2 md:hidden" aria-label="Agenda du mois">

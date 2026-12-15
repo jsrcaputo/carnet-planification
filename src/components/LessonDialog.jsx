@@ -38,7 +38,6 @@ function formFromLesson(lesson) {
     privateNotes: lesson.privateNotes || '',
     materiel: (lesson.materiel || []).join('\n'),
     liens: (lesson.liens || []).join('\n'),
-    includeSubstitution: lesson.includeSubstitution !== false,
     tagIds: [...(lesson.tagIds || [])],
     notionIds: [...(lesson.notionIds || [])],
     competenceIds: [...(lesson.competenceIds || [])],
@@ -132,7 +131,7 @@ export default function LessonDialog() {
       privateNotes: form.privateNotes,
       materiel: form.materiel.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
       liens: form.liens.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
-      includeSubstitution: form.includeSubstitution,
+      includeSubstitution: true,
       tagIds: form.tagIds,
       notionIds: form.notionIds,
       competenceIds: form.competenceIds,
@@ -398,18 +397,6 @@ export default function LessonDialog() {
                 onChange={(event) => update('privateNotes', event.target.value)}
                 placeholder="Visible uniquement par vous; jamais imprimée."
               />
-            </div>
-
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="lesson-substitution"
-                name="lessonIncludeSubstitution"
-                checked={form.includeSubstitution}
-                onCheckedChange={(checked) => update('includeSubstitution', checked === true)}
-              />
-              <label htmlFor="lesson-substitution" className="text-sm leading-tight">
-                Inclure cette séance à la feuille de suppléance
-              </label>
             </div>
 
             <div className="space-y-2">

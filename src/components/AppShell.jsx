@@ -38,6 +38,7 @@ import CommandSearch from '@/components/CommandSearch';
 import ToolsSheet from '@/components/ToolsSheet';
 import SettingsDialog from '@/components/SettingsDialog';
 import LessonDialog from '@/components/LessonDialog';
+import SubstitutionDialog from '@/components/SubstitutionDialog';
 import {
   Dialog,
   DialogContent,
@@ -494,6 +495,7 @@ export default function AppShell({ children }) {
       <ToolsSheet />
       <SettingsDialog />
       <LessonDialog />
+      <SubstitutionDialog />
 
       <Dialog open={Boolean(pendingImport)} onOpenChange={(open) => !open && setPendingImport(null)}>
         <DialogContent className="sm:max-w-lg">

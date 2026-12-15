@@ -50,6 +50,7 @@ export function PlanifProvider({ children }) {
   const [toolsSheet, setToolsSheet] = useState({ open: false, tab: 'memo' });
   const [settingsState, setSettingsState] = useState({ open: false, tab: 'profil' });
   const [lessonEditor, setLessonEditor] = useState(null);
+  const [substitutionState, setSubstitutionState] = useState({ open: false, startDate: '', endDate: '' });
   const [accountState, setAccountState] = useState({ open: false, mode: 'login' });
   const [cloudClient, setCloudClient] = useState(null);
   const [cloudSync, setCloudSync] = useState(null);
@@ -77,6 +78,12 @@ export function PlanifProvider({ children }) {
     }
   }, [doc, activeGroupId]);
   const closeLessonEditor = useCallback(() => setLessonEditor(null), []);
+  const openSubstitution = useCallback((startDate, endDate = startDate) => {
+    setSubstitutionState({ open: true, startDate: startDate || todayISO(), endDate: endDate || startDate || todayISO() });
+  }, []);
+  const closeSubstitution = useCallback(() => {
+    setSubstitutionState((state) => ({ ...state, open: false }));
+  }, []);
   const openAccount = useCallback((mode = 'login') => {
     setAccountState({ open: true, mode });
   }, []);
@@ -243,7 +250,10 @@ export function PlanifProvider({ children }) {
         root.innerHTML = `<section class="print-annual">${content.innerHTML}</section>`;
         document.body.dataset.print = 'annual';
       } else if (view === 'day') {
-        root.innerHTML = substitutionHtml(projectSubstitution(current, cat, date, { groupId: activeGroupId }));
+        root.innerHTML = substitutionHtml(projectSubstitution(current, cat, date, {
+          groupId: activeGroupId,
+          includeAll: true,
+        }));
         document.body.dataset.print = 'sub';
       } else {
         const monday = mondayOf(date);
@@ -522,6 +532,9 @@ export function PlanifProvider({ children }) {
     lessonEditor,
     openLessonEditor,
     closeLessonEditor,
+    substitutionState,
+    openSubstitution,
+    closeSubstitution,
     pendingRemindersCount,
     storageKey: STORAGE_KEY,
   }), [
@@ -534,6 +547,7 @@ export function PlanifProvider({ children }) {
     toastMsg, showToast, searchOpen,
     searchItems, toolsSheet, settingsState, openSettings, closeSettings, pendingRemindersCount,
     lessonEditor, openLessonEditor, closeLessonEditor,
+    substitutionState, openSubstitution, closeSubstitution,
   ]);
 
   return <PlanifContext.Provider value={value}>{children}</PlanifContext.Provider>;

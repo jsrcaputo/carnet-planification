@@ -2,7 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
 import { entryOf, groupByCategory, isPrescolaire } from '../../../js/catalog.js';
 import { normalizeText } from '../../../js/util.js';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -66,13 +72,13 @@ export default function PlannerPickerSheet({
   const selEntry = selectedSubjectId ? entryOf(cat, doc, selectedSubjectId) : null;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-[94vw] sm:w-[460px] flex flex-col p-0">
-        <SheetHeader className="px-5 pt-5 pb-3 border-b border-border space-y-1.5">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex h-[min(90dvh,820px)] w-[min(94vw,760px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+        <DialogHeader className="px-5 pt-5 pb-3 border-b border-border space-y-1.5">
           <div className="flex items-center justify-between gap-2 pr-6">
-            <SheetTitle className="text-base font-bold">
+            <DialogTitle className="text-base font-bold">
               {presco ? 'Placer des axes' : 'Placer des notions'}
-            </SheetTitle>
+            </DialogTitle>
             {selEntry && (
               <Button
                 type="button"
@@ -87,10 +93,10 @@ export default function PlannerPickerSheet({
               </Button>
             )}
           </div>
-          <SheetDescription className="text-xs">
+          <DialogDescription className="text-xs">
             Choisissez l’étape cible puis cliquez sur + pour placer chaque notion dans votre plan annuel.
-          </SheetDescription>
-        </SheetHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         <div className="px-5 pt-3 pb-2 space-y-2.5 border-b border-border bg-muted/30">
           <div className="space-y-1">
@@ -153,7 +159,7 @@ export default function PlannerPickerSheet({
           </ToggleGroup>
         </div>
 
-        <ScrollArea className="flex-1 px-5 py-3">
+        <ScrollArea className="min-h-0 flex-1 px-5 py-3">
           {groupedBySubject.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">
               Aucune notion à afficher pour ce filtre.
@@ -228,7 +234,7 @@ export default function PlannerPickerSheet({
             </div>
           )}
         </ScrollArea>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
