@@ -1,10 +1,18 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { buildCatalog } from '../../js/catalog.js';
 import { createStore } from '../../js/store.js';
-import { loadDoc, defaultDoc, STORAGE_KEY } from '../../js/storage.js';
+import {
+  exportFilename,
+  hasUserData,
+  loadDoc,
+  defaultDoc,
+  normalizeDoc,
+  STORAGE_KEY,
+} from '../../js/storage.js';
 import { todayISO, inYear, mondayOf } from '../../js/calendar.js';
 import { buildDemoDoc } from '../../js/demo.js';
 import { search as runGlobalSearch } from '../../js/search.js';
+import { openJsonFile, saveJsonFile, attachFileHandle } from '../../js/ui/file-save.js';
 
 const THEME_KEY = 'maplanif.theme';
 const SKIP_KEY = 'maplanif.accueil';
@@ -163,6 +171,61 @@ export function PlanifProvider({ children }) {
     return res;
   }, [showToast]);
 
+  const exportJson = useCallback(async ({ saveAs = false } = {}) => {
+    const store = storeRef.current;
+    if (!store || store.isDemo()) {
+      showToast('Quittez la démo pour enregistrer votre propre fichier .json.');
+      return false;
+    }
+    const current = store.get();
+    const saved = await saveJsonFile(
+      exportFilename(current, todayISO()),
+      JSON.stringify(current, null, 2),
+      { saveAs },
+    );
+    if (!saved.ok) return false;
+    store.update((draft) => {
+      draft.preferences.lastExportAt = new Date().toISOString();
+    });
+    showToast(saved.mode === 'file'
+      ? `Enregistré dans « ${saved.name} ».`
+      : 'Sauvegarde .json téléchargée — conservez-la dans OneDrive ou sur votre ordinateur.');
+    return true;
+  }, [showToast]);
+
+  const openJsonBackup = useCallback(async () => {
+    if (!cat) return null;
+    const picked = await openJsonFile();
+    if (!picked) return null;
+    let raw;
+    try {
+      raw = JSON.parse(await picked.file.text());
+    } catch {
+      showToast('Ce fichier n’est pas un JSON valide.');
+      return null;
+    }
+    const normalized = normalizeDoc(raw, cat);
+    if (normalized.errors.length || !normalized.doc) {
+      showToast(`Import refusé : ${normalized.errors[0] || 'document invalide'}`);
+      return null;
+    }
+    return { doc: normalized.doc, warnings: normalized.warnings, file: picked.file, handle: picked.handle };
+  }, [cat, showToast]);
+
+  const replaceImportedDoc = useCallback((next, handle) => {
+    const store = storeRef.current;
+    if (!store || !next) return false;
+    if (store.isDemo()) store.exitDemo();
+    const replaced = store.replace(next, { undoLabel: 'import' });
+    if (!replaced) return false;
+    attachFileHandle(handle);
+    setDate(inYear(next, todayISO()) ? todayISO() : next.year.debut);
+    showToast(handle
+      ? `Fichier « ${handle.name} » ouvert.`
+      : 'Sauvegarde ouverte. Vous pouvez annuler cet import.');
+    return true;
+  }, [showToast]);
+
   const undo = useCallback(() => {
     if (storeRef.current?.canUndo()) {
       storeRef.current.undo();
@@ -196,6 +259,8 @@ export function PlanifProvider({ children }) {
     return count;
   }, [doc, date]);
 
+  const planningHasData = doc ? hasUserData(doc) : false;
+
   const value = useMemo(() => ({
     cat,
     doc,
@@ -219,6 +284,10 @@ export function PlanifProvider({ children }) {
     canUndo,
     undo,
     commit,
+    exportJson,
+    openJsonBackup,
+    replaceImportedDoc,
+    hasUserData: planningHasData,
     toastMsg,
     showToast,
     searchOpen,
@@ -234,7 +303,9 @@ export function PlanifProvider({ children }) {
   }), [
     cat, doc, bootError, isDemo, showLanding, skipNextTime, toggleSkipNextTime,
     enterLocal, enterDemo, exitDemo, view, date, activeGroupId, changeActiveGroup,
-    theme, toggleTheme, canUndo, undo, commit, toastMsg, showToast, searchOpen,
+    theme, toggleTheme, canUndo, undo, commit, exportJson, openJsonBackup,
+    replaceImportedDoc, planningHasData,
+    toastMsg, showToast, searchOpen,
     searchItems, toolsSheet, settingsState, openSettings, closeSettings, pendingRemindersCount,
   ]);
 

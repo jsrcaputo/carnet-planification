@@ -27,7 +27,7 @@ import {
   termWeekInfo,
   todayISO,
 } from '../../js/calendar.js';
-import { isBlankLesson } from '../../js/moves.js';
+import { applyTemplate, duplicateWeek, isBlankLesson } from '../../js/moves.js';
 import { EVAL_TAG } from '../../js/storage.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +39,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export default function WeekView() {
   const { cat, doc, date, setDate, setView, activeGroupId, commit, showToast } = usePlanif();
@@ -46,6 +54,8 @@ export default function WeekView() {
   const days = useMemo(() => weekDates(monday), [monday]);
   const today = todayISO();
   const [mobileDay, setMobileDay] = useState(() => (days.includes(date) ? date : days[0]));
+  const [actionDialog, setActionDialog] = useState('');
+  const [targetDate, setTargetDate] = useState(addDays(monday, 7));
 
   const activeMobileDay = days.includes(mobileDay) ? mobileDay : days[0];
   const rows = doc?.timetable?.periods || [];
@@ -58,6 +68,29 @@ export default function WeekView() {
       const target = d.lessons.find((l) => l.id === lessonId);
       if (target) target.statut = target.statut === 'faite' ? 'planifiee' : 'faite';
     }, { undoLabel: 'statut séance' });
+  };
+
+  const fillWeek = () => {
+    const result = commit((draft) => applyTemplate(draft, monday, addDays(monday, 4)), {
+      undoLabel: 'semaine remplie (horaire-type)',
+    });
+    if (result?.ok) {
+      showToast(result.created
+        ? `${result.created} séance(s) créée(s).`
+        : "Rien à créer pour cette semaine : définissez l’horaire-type ou les cases sont déjà remplies.");
+      setActionDialog('');
+    }
+  };
+
+  const copyWeek = () => {
+    const destinationMonday = mondayOf(targetDate);
+    const result = commit((draft) => duplicateWeek(draft, monday, destinationMonday), {
+      undoLabel: 'duplication de semaine',
+    });
+    if (result?.ok) {
+      showToast(`${result.created} séance(s) copiée(s)${result.skipped ? `, ${result.skipped} ignorée(s) (case occupée ou bloquée)` : ''}.`);
+      setActionDialog('');
+    }
   };
 
   let periodNum = 0;
@@ -113,7 +146,7 @@ export default function WeekView() {
             variant="outline"
             size="sm"
             className="h-8 bg-card gap-1.5 text-xs font-semibold"
-            onClick={() => showToast('Remplir semaine depuis l’horaire modèle (étape 2).')}
+            onClick={() => setActionDialog('fill')}
           >
             <LayoutGrid className="size-3.5 text-primary" />
             Remplir semaine
@@ -126,7 +159,10 @@ export default function WeekView() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => showToast('Dupliquer la semaine (étape 2).')}>
+              <DropdownMenuItem onSelect={() => {
+                setTargetDate(addDays(monday, 7));
+                setActionDialog('duplicate');
+              }}>
                 <Copy className="size-4 mr-2" />
                 Dupliquer la semaine
               </DropdownMenuItem>
@@ -522,6 +558,51 @@ export default function WeekView() {
           })}
         </div>
       </Card>
+
+      <Dialog open={actionDialog === 'fill'} onOpenChange={(open) => !open && setActionDialog('')}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Remplir cette semaine</DialogTitle>
+            <DialogDescription>
+              Les séances de l’horaire-type seront ajoutées aux cases libres de la semaine du{' '}
+              {formatDate(monday, { day: 'numeric', month: 'long' })}. Aucune séance existante ne sera remplacée.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setActionDialog('')}>Annuler</Button>
+            <Button type="button" onClick={fillWeek}>Remplir la semaine</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={actionDialog === 'duplicate'} onOpenChange={(open) => !open && setActionDialog('')}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Dupliquer la semaine</DialogTitle>
+            <DialogDescription>
+              Copier les séances de la semaine du {formatDate(monday, { day: 'numeric', month: 'long' })} vers la semaine choisie.
+              Les cases occupées, verrouillées ou non scolaires seront ignorées.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label htmlFor="week-duplicate-target" className="text-sm font-medium">Lundi cible</label>
+            <input
+              id="week-duplicate-target"
+              name="weekDuplicateTarget"
+              type="date"
+              value={targetDate}
+              min={doc.year.debut}
+              max={doc.year.fin}
+              onChange={(event) => setTargetDate(event.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setActionDialog('')}>Annuler</Button>
+            <Button type="button" onClick={copyWeek} disabled={!targetDate}>Dupliquer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   Clock,
   Cloud,
   FileText,
+  FileUp,
   LayoutGrid,
   Lightbulb,
   Menu,
@@ -36,6 +37,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import CommandSearch from '@/components/CommandSearch';
 import ToolsSheet from '@/components/ToolsSheet';
 import SettingsDialog from '@/components/SettingsDialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Tableau de bord', mobileLabel: 'Tableau', icon: BarChart3 },
@@ -66,15 +75,30 @@ export default function AppShell({ children }) {
     setToolsSheet,
     openSettings,
     pendingRemindersCount,
+    exportJson,
+    openJsonBackup,
+    replaceImportedDoc,
+    hasUserData,
   } = usePlanif();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pendingImport, setPendingImport] = useState(null);
 
   const groups = doc?.groups || [];
   const currentGroup = groups.find((g) => g.id === activeGroupId) || groups[0];
   const yearLabel = doc?.year?.libelle || '2026-2027';
 
   const openTools = (tab) => setToolsSheet({ open: true, tab });
+  const pickJsonBackup = async () => {
+    const backup = await openJsonBackup();
+    if (backup) setPendingImport(backup);
+  };
+
+  const confirmImport = async (saveCurrentFirst = false) => {
+    if (!pendingImport) return;
+    if (saveCurrentFirst && !(await exportJson({ saveAs: true }))) return;
+    if (replaceImportedDoc(pendingImport.doc, pendingImport.handle)) setPendingImport(null);
+  };
 
   const renderSidebarNav = (onSelect) => (
     <div className="flex flex-col h-full">
@@ -153,13 +177,24 @@ export default function AppShell({ children }) {
         <button
           type="button"
           onClick={() => {
-            showToast('Exportation .json (étape 2).');
+            void exportJson();
             onSelect?.();
           }}
           className="flex items-center gap-2.5 w-full rounded-lg px-2.5 py-2 text-xs font-semibold text-sidebar-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
         >
           <Save className="size-4 text-muted-foreground" />
           <span>Enregistrer (.json)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            void pickJsonBackup();
+            onSelect?.();
+          }}
+          className="flex items-center gap-2.5 w-full rounded-lg px-2.5 py-2 text-xs font-semibold text-sidebar-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
+        >
+          <FileUp className="size-4 text-muted-foreground" />
+          <span>Ouvrir un fichier (.json)</span>
         </button>
         <button
           type="button"
@@ -334,6 +369,15 @@ export default function AppShell({ children }) {
                   <Settings className="size-4 mr-2" />
                   Paramètres
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void exportJson()}>
+                  <Save className="size-4 mr-2" />
+                  Enregistrer (.json)
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void pickJsonBackup()}>
+                  <FileUp className="size-4 mr-2" />
+                  Ouvrir un fichier (.json)
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={toggleTheme}>
                   {theme === 'dark' ? <Sun className="size-4 mr-2" /> : <Moon className="size-4 mr-2" />}
                   {theme === 'dark' ? 'Thème clair' : 'Thème sombre'}
@@ -437,6 +481,51 @@ export default function AppShell({ children }) {
       <CommandSearch />
       <ToolsSheet />
       <SettingsDialog />
+
+      <Dialog open={Boolean(pendingImport)} onOpenChange={(open) => !open && setPendingImport(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Ouvrir une sauvegarde</DialogTitle>
+            <DialogDescription>
+              {hasUserData
+                ? `Remplacer les données actuelles par la sauvegarde « ${pendingImport?.doc.year.libelle} » ?`
+                : `Ouvrir la sauvegarde « ${pendingImport?.doc.year.libelle} » ?`}
+            </DialogDescription>
+          </DialogHeader>
+          {pendingImport && (
+            <div className="space-y-3 text-sm">
+              <div className="grid gap-2 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs text-muted-foreground">Données actuelles · {doc.year.libelle}</p>
+                  <p className="font-semibold">{doc.lessons.length} séance(s) · {doc.ideas.length} idée(s)</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Fichier · {pendingImport.doc.year.libelle}</p>
+                  <p className="font-semibold">{pendingImport.doc.lessons.length} séance(s) · {pendingImport.doc.ideas.length} idée(s)</p>
+                </div>
+              </div>
+              {pendingImport.warnings.length > 0 && (
+                <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                  {pendingImport.warnings.map((warning, index) => <li key={`${index}-${warning}`}>{warning}</li>)}
+                </ul>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Ctrl+Z permet d’annuler l’import après ouverture.
+                {pendingImport.handle && ' Enregistrer (.json) mettra à jour le fichier ouvert.'}
+              </p>
+            </div>
+          )}
+          <DialogFooter className="sm:flex-wrap">
+            {hasUserData && (
+              <Button type="button" variant="outline" onClick={() => void confirmImport(true)}>
+                Enregistrer l’actuel puis ouvrir
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={() => setPendingImport(null)}>Annuler</Button>
+            <Button type="button" onClick={() => void confirmImport(false)}>Ouvrir</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Toast sobre institutionnel */}
       {toastMsg && (
