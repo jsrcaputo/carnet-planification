@@ -44,15 +44,15 @@ function classHeaderLabel(doc, cat, groupId = '') {
   return parts.join(' · ');
 }
 
-export function projectSubstitution(doc, cat, date, { groupId = '' } = {}) {
+export function projectSubstitution(doc, cat, date, { groupId = '', includeAll = false } = {}) {
   const fixed = teachingPeriods(doc)
     .map((p) => ({ p, t: templateCellForDate(doc, date, p.id) }))
     .filter(({ t }) => t && t.locked && t.catalogId)
     .map(({ p, t }) => ({ heure: `${p.debut}–${p.fin}`, matiere: entryOf(cat, doc, t.catalogId)?.nom || '', note: t.note || '', fixe: true }));
   const dayActive = lessonsOn(doc, date).filter((l) => l.statut !== 'annulee' && (!groupId || !l.groupId || l.groupId === groupId));
-  const items = dayActive.filter((l) => l.includeSubstitution).map((l) => publicLesson(doc, cat, l));
+  const items = dayActive.filter((l) => includeAll || l.includeSubstitution).map((l) => publicLesson(doc, cat, l));
   const excluded = dayActive
-    .filter((l) => !l.includeSubstitution)
+    .filter((l) => !includeAll && !l.includeSubstitution)
     .map((l) => {
       const p = periodById(doc, l.slotId);
       const end = periodById(doc, lessonCells(doc, l).at(-1));

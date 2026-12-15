@@ -460,7 +460,7 @@ export async function openSyncChoiceDialog(cloudCtx, conflict) {
           <span class="meta-line num">${(remote.lessons || []).length} séance(s) · ${(remote.ideas || []).length} idée(s)</span>
         </div>
       </div>
-      <p class="hint" style="margin:0">Vous pouvez exporter une copie <code>.json</code> locale par sécurité avant de choisir.</p>`,
+      <p class="hint" style="margin:0">Avant tout remplacement, l’autre version sera archivée dans votre compte cloud. Si cette sauvegarde échoue, rien ne sera remplacé.</p>`,
     actions: [
       { label: 'Exporter le local (.json)', value: 'export', left: true, icon: icon('download', 'ico ico-sm') },
       { label: 'Utiliser le cloud', value: 'remote', icon: icon('cloud', 'ico ico-sm') },

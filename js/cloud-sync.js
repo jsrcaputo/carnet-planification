@@ -347,6 +347,21 @@ export function createCloudSync({
   async function resolveConflict(choice) {
     const conflict = status.conflict;
     if (!conflict) return { ok: false };
+    const preserved = choice === 'remote'
+      ? conflict.localDoc
+      : conflict.remoteRow?.doc || conflict.remoteDoc;
+    const preservedLabel = choice === 'remote'
+      ? 'copie locale avant synchronisation'
+      : 'copie cloud avant synchronisation';
+    const archive = await archiveConflictCopy(preserved, preservedLabel, conflict.yearId);
+    if (!archive.ok) {
+      setStatus({
+        state: 'conflict',
+        message: archive.error,
+        conflict,
+      });
+      return archive;
+    }
     if (choice === 'remote') {
       const ok = await applyRemoteRow(conflict.remoteRow);
       return { ok };
@@ -383,6 +398,36 @@ export function createCloudSync({
       return { checked: true, updated: false };
     } catch {
       return { checked: false };
+    }
+  }
+
+  async function archiveConflictCopy(sourceDoc, sourceLabel, yearId) {
+    if (!sourceDoc?.year) return { ok: false, error: 'La copie à préserver est introuvable.' };
+    const snapshot = JSON.parse(JSON.stringify(sourceDoc));
+    const stem = String(snapshot.year.id || yearId || 'carnet').slice(0, 36);
+    const archiveId = `${stem}-archive-${Number(now()).toString(36)}`;
+    snapshot.year.id = archiveId;
+    const archiveLabel = `${snapshot.year.libelle || yearId || 'Carnet'} — ${sourceLabel}`;
+    try {
+      const result = await client.saveNotebook({
+        yearId: archiveId,
+        yearLabel: archiveLabel,
+        doc: snapshot,
+        expectedRevision: 0,
+      });
+      if (!result || result.ok === false || result.conflict) {
+        return {
+          ok: false,
+          error: 'La version à préserver n’a pas pu être archivée dans le cloud. Aucune donnée n’a été remplacée.',
+        };
+      }
+      onNotice(`Copie de sécurité conservée : « ${archiveLabel} ».`);
+      return { ok: true, yearId: archiveId };
+    } catch (err) {
+      return {
+        ok: false,
+        error: `${err?.message || 'Archivage impossible.'} Aucune donnée n’a été remplacée.`,
+      };
     }
   }
 

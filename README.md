@@ -1,13 +1,12 @@
 # Ma planif
 
-Application web autonome de planification scolaire (Québec), en HTML/CSS/JS vanilla.
+Application web autonome de planification scolaire (Québec), avec une interface React/Vite et un moteur métier JavaScript partagé avec l’ancienne interface.
 Aucune installation, aucun serveur applicatif, **aucune donnée d’élève**.
 
 ## Utiliser
 
-- **En ligne** : publier le dossier sur GitHub Pages (Settings → Pages → branche `main`, dossier racine).
-- **En local** : servir le dossier en HTTP (le catalogue `pda.json` est chargé par `fetch`), par exemple :
-  `npx serve .` puis ouvrir l’adresse affichée. Ouvrir `index.html` directement (`file://`) ne fonctionne pas.
+- **En ligne** : le workflow GitHub Actions publie automatiquement `refonte-shadcn` sur GitHub Pages. Dans Settings → Pages, sélectionnez **GitHub Actions** comme source.
+- **En local** : `npm ci`, puis `npm run dev` et ouvrez l’adresse affichée (par défaut `http://localhost:3000`). Le catalogue `pda.json` est chargé par `fetch`; ouvrir `index.html` directement (`file://`) ne fonctionne pas.
 
 Premier lancement : après la **page d’accueil**, un parcours propose de configurer le profil et les groupes, le calendrier puis l’horaire. Il reste possible de fermer ce parcours et de revenir aux **Paramètres** plus tard. Une planification existante ou la démo ne déclenche pas ce parcours. La case « Ouvrir directement ma planification la prochaine fois » masque l’accueil ; cliquer sur « Ma planif » pour y revenir.
 
@@ -29,8 +28,9 @@ La démo conserve un horaire 2026-2027 avec des congés et journées pédagogiqu
 - Menu → **Ouvrir un fichier (.json)** pour restaurer (Ctrl+Z annule l’import).
 - Le sélecteur **Groupe** est commun aux vues et mémorisé dans ce navigateur. En semaine et au jour, les autres groupes restent visibles en atténué ; au mois, ils sont masqués. Les séances sans groupe restent incluses. La démo ne modifie pas cette préférence.
 - Sur petit écran, la semaine s’affiche jour par jour et le mois en agenda ; les grilles restent disponibles sur grand écran.
+- Le bouton **Suppléance** des vues quotidienne, hebdomadaire et mensuelle permet de choisir une plage de dates, de prévisualiser les feuilles, de copier le courriel ou d’imprimer. Chaque séance active est incluse avec les blocs fixes.
 - Menu → **Nouvelle année** : exporte, puis garde la structure (horaire, groupes, couleurs, blocs, tags) et vide les séances et le suivi.
-- **Synchronisation cloud (optionnelle)** : connexion par Google personnel ou courriel/mot de passe via Supabase (mode hors-ligne conservé, aucune donnée d’élève). Voir [`supabase/README.md`](./supabase/README.md) pour activer la configuration.
+- **Synchronisation cloud (optionnelle)** : connexion par Google personnel ou courriel/mot de passe via Supabase (mode hors-ligne conservé, aucune donnée d’élève). Le retour OAuth cible toujours le site publié; avant de résoudre un conflit, la version non retenue est archivée dans le compte et, si cette copie échoue, rien n’est remplacé. Voir [`supabase/README.md`](./supabase/README.md) pour activer la configuration.
 
 ## Raccourcis
 
@@ -38,7 +38,8 @@ Entrée = valider · Échap = fermer · Ctrl+Z = annuler · `/` ou Ctrl+K = rech
 
 ## Structure
 
-- `index.html`, `css/app.css` (écran), `css/landing.css` (page d’accueil), `css/print.css` (impression), `base.css` (base visuelle).
+- `src/` : interface React et composants shadcn/ui; `src/index.css` définit le thème clair/sombre et `css/print.css` les styles d’impression.
+- `index.html`, `css/app.css` et `css/landing.css` : interface legacy.
 - `js/` : domaine pur (`calendar`, `catalog`, `storage`, `moves`, `coverage`, `store`, `search`, `print`, `demo`), `js/ui/` (accueil, modales, panneau, paramètres), `js/views/` (annuelle, mensuelle, hebdo, quotidienne).
 - `pda.json` : catalogue pédagogique PFEQ (profils, matières, compétences, notions). Chaque notion porte une `categorie` (ex. « Lecture — stratégies », « Géométrie ») qui regroupe l’affichage dans la vue annuelle et le sélecteur de notions ; dans la vue annuelle, compétences et catégories se replient et chaque notion ouvre sa fiche (repères, séances liées).
 - Les fiches de notions et « Sources pédagogiques » donnent accès aux références. Un repère propre à l’entrée identifie la section vérifiée ; à défaut, les liens portent sur la matière et ne certifient pas l’entrée. Les exemples préscolaires éclairent l’observation sans créer d’attentes annuelles. Le profil d’accueil vise l’ILSS primaire : l’année scolaire ne détermine pas un palier.
@@ -46,5 +47,6 @@ Entrée = valider · Échap = fermer · Ctrl+Z = annuler · `/` ou Ctrl+K = rech
 ## Tests
 
 ```
-node --test tests/
+npm test
+npm run build
 ```

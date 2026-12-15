@@ -1,0 +1,358 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Ma planif — Palette institutionnelle ardoise & indigo (WCAG AA clair & sombre) */
+:root {
+  --radius: 0.625rem;
+  --background: #f4f6fa;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f8fafc;
+  --muted-foreground: #526075;
+  --accent: #eef2ff;
+  --accent-foreground: #3730a3;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #4338ca;
+
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: #4338ca;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #3730a3;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #4338ca;
+
+  /* Sémantique métier Ma planif */
+  --success: #15803d;
+  --success-soft: #f0fdf4;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --danger-soft: #fef2f2;
+  --card-tint: 6%;
+  --card-tint-hover: 9%;
+  --card-border-tint: 24%;
+  --card-done-tint: 3%;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #131314;
+  --foreground: #e5e7eb;
+  --card: #1e1f20;
+  --card-foreground: #e5e7eb;
+  --popover: #1e1f20;
+  --popover-foreground: #e5e7eb;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #27292c;
+  --secondary-foreground: #e5e7eb;
+  --muted: #27292c;
+  --muted-foreground: #a8b1bd;
+  --accent: #29254a;
+  --accent-foreground: #ddd6fe;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #34383d;
+  --input: #4b525c;
+  --ring: #818cf8;
+
+  --sidebar: #18191b;
+  --sidebar-foreground: #d1d5db;
+  --sidebar-primary: #818cf8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #27292c;
+  --sidebar-accent-foreground: #ddd6fe;
+  --sidebar-border: #34383d;
+  --sidebar-ring: #818cf8;
+
+  --success: #4ade80;
+  --success-soft: #173022;
+  --warn: #fbbf24;
+  --warn-soft: #352a14;
+  --danger-soft: #3a1f22;
+  --card-tint: 10%;
+  --card-tint-hover: 14%;
+  --card-border-tint: 28%;
+  --card-done-tint: 5%;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html, body {
+    @apply bg-background text-foreground antialiased;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: clip;
+  }
+  .num, time {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subject-tinted lesson cards & fixed specialist blocks (strict solid vs dashed grammar) */
+.lesson-card-surface {
+  background: color-mix(in srgb, var(--c, #4338ca) var(--card-tint), var(--card));
+  border: 1px solid color-mix(in srgb, var(--c, #4338ca) var(--card-border-tint), var(--border));
+  border-left: 3.5px solid color-mix(in srgb, var(--c, #4338ca) 84%, transparent);
+}
+.lesson-card-surface:hover {
+  background: color-mix(in srgb, var(--c, #4338ca) var(--card-tint-hover), var(--card));
+  border-color: color-mix(in srgb, var(--c, #4338ca) 40%, var(--border));
+}
+.lesson-card-surface.is-done {
+  background: color-mix(in srgb, var(--c, #4338ca) var(--card-done-tint), var(--muted));
+  border-color: var(--border);
+  border-left-color: color-mix(in srgb, var(--c, #4338ca) 45%, var(--input));
+}
+.lesson-card-blank {
+  background: color-mix(in srgb, var(--muted) 60%, var(--card));
+  border: 1px dashed var(--input);
+  border-left: 3.5px solid color-mix(in srgb, var(--c, #4338ca) 52%, var(--input));
+}
+.lesson-card-blank:hover {
+  background: color-mix(in srgb, var(--c, #4338ca) 6%, var(--card));
+  border-color: color-mix(in srgb, var(--c, #4338ca) 45%, var(--input));
+}
+.lesson-fixed-surface {
+  background: color-mix(in srgb, var(--c, #64748b) 7%, var(--muted));
+  border: 1px solid color-mix(in srgb, var(--c, #64748b) 28%, var(--input));
+}
+.subject-ink {
+  color: color-mix(in srgb, var(--c, #4338ca) 62%, var(--foreground));
+}
+.dark .subject-ink {
+  color: color-mix(in srgb, var(--c, #818cf8) 52%, #ffffff);
+}
+
+/* Animated planning sketch used on the landing page. */
+.planner-sketch {
+  --planner-primary: color-mix(in srgb, var(--primary) 15%, var(--card));
+  --planner-accent: color-mix(in srgb, #0284c7 14%, var(--card));
+  --planner-empty: color-mix(in srgb, var(--muted) 72%, var(--card));
+  --planner-stroke: color-mix(in srgb, var(--primary) 28%, var(--border));
+}
+.planner-today {
+  fill: color-mix(in srgb, var(--accent) 72%, transparent);
+  stroke: color-mix(in srgb, var(--primary) 24%, transparent);
+}
+.planner-day-label {
+  fill: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 750;
+}
+.planner-day-label.is-today {
+  fill: var(--primary);
+}
+.planner-slot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.planner-slot-card {
+  animation: planner-recolor .72s cubic-bezier(.4, 0, .2, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.planner-slot-card.is-empty {
+  stroke-dasharray: 3 2;
+}
+@keyframes planner-recolor {
+  0% {
+    fill: var(--slot-color);
+    opacity: 1;
+    transform: scale(1);
+  }
+  32% {
+    fill: var(--planner-empty);
+    opacity: .08;
+    transform: scale(.68, .42);
+  }
+  56% {
+    fill: var(--planner-empty);
+    opacity: .28;
+    transform: scale(.92, .68);
+  }
+  100% {
+    fill: var(--slot-color);
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planner-slot-card {
+    animation: none !important;
+  }
+}
+
+.substitution-screen-preview {
+  display: grid;
+  gap: 1rem;
+}
+.substitution-screen-preview .print-sub {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--card);
+  padding: 1.25rem;
+  color: var(--foreground);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.substitution-screen-preview .print-head-bar {
+  margin-bottom: .875rem;
+  border-top: 3px solid var(--primary);
+  padding-top: .75rem;
+}
+.substitution-screen-preview h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.substitution-screen-preview h2 {
+  margin: 0 0 .25rem;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.substitution-screen-preview .print-date {
+  margin: .25rem 0 0;
+  color: var(--muted-foreground);
+  font-size: .75rem;
+}
+.substitution-screen-preview .print-day-note,
+.substitution-screen-preview .print-fixed,
+.substitution-screen-preview .print-mat-box {
+  margin-bottom: .625rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: .375rem;
+  background: var(--muted);
+  padding: .625rem .75rem;
+  font-size: .75rem;
+}
+.substitution-screen-preview .print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .7rem;
+}
+.substitution-screen-preview .print-table th,
+.substitution-screen-preview .print-table td {
+  border: 1px solid var(--border);
+  padding: .4rem .5rem;
+  text-align: left;
+  vertical-align: top;
+}
+.substitution-screen-preview .print-table th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 700;
+}
+.substitution-screen-preview .print-table .pause td,
+.substitution-screen-preview .print-table .fixed-row td {
+  background: var(--muted);
+}
+.substitution-screen-preview .dot {
+  display: inline-block;
+  width: .45rem;
+  height: .45rem;
+  margin-right: .35rem;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.substitution-screen-preview .print-foot {
+  margin: .875rem 0 .35rem;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.substitution-screen-preview .print-lines {
+  height: 4rem;
+  background: repeating-linear-gradient(
+    transparent 0 1rem,
+    var(--border) 1rem calc(1rem + 1px)
+  );
+}
+
+@media print {
+  .no-print { display: none !important; }
+  html, body {
+    overflow: visible !important;
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+  #root {
+    min-height: 0 !important;
+  }
+  body:not([data-print]) #root {
+    display: none !important;
+  }
+  #print-root {
+    --background: #fff;
+    --foreground: #0f172a;
+    --card: #fff;
+    --card-foreground: #0f172a;
+    --muted: #f8fafc;
+    --muted-foreground: #475569;
+    --border: #cbd5e1;
+    color: #0f172a;
+    background: #fff;
+  }
+  #print-root .print-annual {
+    width: 100%;
+    color: #0f172a;
+    background: #fff;
+    font-size: 9pt;
+  }
+  #print-root .print-annual button,
+  #print-root .print-annual input,
+  #print-root .print-annual [role="tablist"] {
+    display: none !important;
+  }
+}
