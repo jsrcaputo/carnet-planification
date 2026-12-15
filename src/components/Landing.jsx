@@ -30,7 +30,7 @@ export default function Landing() {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       {/* Header institutionnel — 1 ligne propre sur Desktop ET Mobile */}
-      <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex items-center justify-between gap-3">
+      <header className="w-full px-4 sm:px-6 lg:px-8 pt-5 pb-3 flex items-center justify-between gap-3">
         <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-2.5">
             <span className="text-xl sm:text-2xl font-extrabold tracking-tight whitespace-nowrap text-foreground">
