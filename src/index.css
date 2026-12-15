@@ -173,6 +173,82 @@
   color: color-mix(in srgb, var(--c, #818cf8) 52%, #ffffff);
 }
 
+/* Animated planning sketch used on the landing page. */
+.planner-sketch {
+  --planner-primary: color-mix(in srgb, var(--primary) 15%, var(--card));
+  --planner-accent: color-mix(in srgb, #0284c7 14%, var(--card));
+  --planner-empty: color-mix(in srgb, var(--muted) 72%, var(--card));
+  --planner-stroke: color-mix(in srgb, var(--primary) 28%, var(--border));
+  --planner-ink: color-mix(in srgb, var(--primary) 65%, var(--foreground));
+}
+.planner-today {
+  fill: color-mix(in srgb, var(--accent) 72%, transparent);
+  stroke: color-mix(in srgb, var(--primary) 24%, transparent);
+}
+.planner-day-label {
+  fill: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 750;
+}
+.planner-day-label.is-today {
+  fill: var(--primary);
+}
+.planner-slot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.planner-slot-card {
+  animation: planner-rewrite 9.5s ease-in-out infinite;
+  animation-delay: var(--slot-delay);
+}
+.planner-slot.is-empty,
+.planner-slot-card.is-empty {
+  stroke-dasharray: 3 2;
+}
+.planner-slot.slot-0 { animation: planner-shift-a 8.4s ease-in-out infinite 1.2s; }
+.planner-slot.slot-2 { animation: planner-shift-b 10.2s ease-in-out infinite 3.1s; }
+.planner-slot.slot-4 { animation: planner-shift-a 9.2s ease-in-out infinite reverse 2.4s; }
+.planner-scribble {
+  animation: planner-scribble 4.8s ease-in-out infinite;
+  animation-delay: var(--slot-delay);
+  opacity: .72;
+}
+@keyframes planner-rewrite {
+  0%, 18%, 100% { opacity: 1; fill: var(--slot-color); transform: scale(1); }
+  24% { opacity: .12; transform: scale(.92, .68); }
+  31% { opacity: 1; fill: color-mix(in srgb, #0d9488 18%, var(--card)); transform: scale(1.02, 1); }
+  52% { opacity: 1; fill: color-mix(in srgb, #0d9488 18%, var(--card)); }
+  58% { opacity: 0; transform: translateY(4px) scale(.9); }
+  67% { opacity: 1; fill: color-mix(in srgb, #7c3aed 17%, var(--card)); transform: translateY(0) scale(1); }
+  88% { opacity: 1; fill: color-mix(in srgb, #7c3aed 17%, var(--card)); }
+  94% { opacity: .45; transform: scale(.96, .8); }
+}
+@keyframes planner-shift-a {
+  0%, 40%, 100% { transform: translate(0, 0); }
+  46%, 72% { transform: translate(0, 6px); }
+  77% { transform: translate(3px, 0); }
+}
+@keyframes planner-shift-b {
+  0%, 34%, 100% { transform: translate(0, 0); }
+  41%, 64% { transform: translate(0, -5px); }
+  72% { transform: translate(-3px, 0); }
+}
+@keyframes planner-scribble {
+  0%, 20%, 100% { stroke-dashoffset: 32; opacity: .1; }
+  32%, 68% { stroke-dashoffset: 0; opacity: .7; }
+  82% { stroke-dashoffset: -32; opacity: .1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planner-slot,
+  .planner-slot-card,
+  .planner-scribble {
+    animation: none !important;
+  }
+  .planner-scribble {
+    stroke-dashoffset: 0;
+  }
+}
+
 @media print {
   .no-print { display: none !important; }
   html, body {

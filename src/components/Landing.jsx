@@ -14,11 +14,89 @@ import {
 
 const MINI_WEEK = [
   { day: 'L', slots: ['primary', 'accent', 'primary', 'empty'] },
-  { day: 'M', slots: ['accent', 'primary', 'empty', 'primary'], active: true },
+  { day: 'M', slots: ['accent', 'primary', 'empty', 'primary'] },
   { day: 'M', slots: ['primary', 'primary', 'accent', 'empty'] },
   { day: 'J', slots: ['accent', 'empty', 'primary', 'accent'] },
   { day: 'V', slots: ['primary', 'empty', 'accent', 'empty'] },
 ];
+const SLOT_COLORS = {
+  primary: 'var(--planner-primary)',
+  accent: 'var(--planner-accent)',
+  empty: 'var(--planner-empty)',
+};
+
+function MiniPlanner() {
+  const todayIndex = (new Date().getDay() + 6) % 7;
+  const activeDay = todayIndex < 5 ? todayIndex : 4;
+
+  return (
+    <svg
+      viewBox="0 0 430 190"
+      className="planner-sketch hidden h-auto w-full md:block"
+      aria-hidden="true"
+      role="presentation"
+    >
+      <defs>
+        <filter id="planner-paper">
+          <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="8" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale=".45" />
+        </filter>
+      </defs>
+      <rect x="1" y="1" width="428" height="188" rx="18" fill="var(--card)" stroke="var(--border)" />
+      {MINI_WEEK.map((column, columnIndex) => {
+        const x = 18 + columnIndex * 81;
+        const isToday = columnIndex === activeDay;
+        return (
+          <g key={`${column.day}-${columnIndex}`} className="planner-day">
+            {isToday && (
+              <rect className="planner-today" x={x - 6} y="11" width="72" height="168" rx="11" />
+            )}
+            <text
+              x={x + 30}
+              y="33"
+              textAnchor="middle"
+              className={isToday ? 'planner-day-label is-today' : 'planner-day-label'}
+            >
+              {column.day}
+            </text>
+            {column.slots.map((slot, slotIndex) => {
+              const y = 45 + slotIndex * 31;
+              const animationIndex = columnIndex * 4 + slotIndex;
+              return (
+                <g key={`${columnIndex}-${slotIndex}`} className={`planner-slot slot-${animationIndex % 5}`}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width="60"
+                    height="23"
+                    rx={5 + (slotIndex % 2)}
+                    fill={SLOT_COLORS[slot]}
+                    className={slot === 'empty' ? 'planner-slot-card is-empty' : 'planner-slot-card'}
+                    stroke={slot === 'empty' ? 'var(--input)' : 'var(--planner-stroke)'}
+                    style={{ '--slot-color': SLOT_COLORS[slot], '--slot-delay': `${animationIndex * 0.31}s` }}
+                    filter="url(#planner-paper)"
+                  />
+                  {slot !== 'empty' && (
+                    <path
+                      className="planner-scribble"
+                      d={`M${x + 9} ${y + 15}q7 -7 13 0t13 0t13 0`}
+                      fill="none"
+                      stroke="var(--planner-ink)"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeDasharray="32"
+                      style={{ '--slot-delay': `${animationIndex * 0.31 + 0.7}s` }}
+                    />
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 export default function Landing() {
   const {
@@ -92,48 +170,19 @@ export default function Landing() {
         {/* Hero */}
         <section className="grid grid-cols-1 md:grid-cols-[1.25fr_1fr] items-center gap-6 md:gap-10">
           <div className="space-y-3">
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground leading-[1.12]">
-              Planifiez votre année scolaire
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.04em] text-foreground leading-[1.02]">
+              Planifiez, simplement
             </h1>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-xl">
-              Horaire, notions du programme et suivi annuel réunis au même endroit. Prenez le contrôle de votre planif.
+              Horaire, notions du programme et suivi annuel réunis au même endroit.{' '}
+              <span className="font-medium text-foreground/90 decoration-primary/35 decoration-2 underline underline-offset-4">
+                Prenez le contrôle de votre planif.
+              </span>
             </p>
           </div>
 
           {/* Mini-semaine décorative (desktop / tablette) */}
-          <div
-            aria-hidden="true"
-            className="hidden md:grid grid-cols-5 gap-2 p-3.5 rounded-2xl bg-card border border-border shadow-sm"
-          >
-            {MINI_WEEK.map((col, idx) => (
-              <div
-                key={idx}
-                className={`flex flex-col gap-1.5 p-1.5 rounded-lg ${
-                  col.active ? 'bg-accent/60 ring-1 ring-primary/25' : ''
-                }`}
-              >
-                <span
-                  className={`text-[11px] font-bold text-center ${
-                    col.active ? 'text-primary' : 'text-muted-foreground'
-                  }`}
-                >
-                  {col.day}
-                </span>
-                {col.slots.map((slot, sIdx) => (
-                  <span
-                    key={sIdx}
-                    className={`h-5 rounded-[5px] border ${
-                      slot === 'primary'
-                        ? 'bg-primary/12 border-primary/30'
-                        : slot === 'accent'
-                          ? 'bg-sky-500/12 border-sky-500/30'
-                          : 'bg-muted/60 border-dashed border-input'
-                    }`}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
+          <div className="hidden rounded-2xl shadow-sm md:block"><MiniPlanner /></div>
         </section>
 
         {bootError && (
