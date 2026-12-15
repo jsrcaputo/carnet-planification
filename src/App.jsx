@@ -5,6 +5,7 @@ import { PlanifProvider, usePlanif } from '@/context/PlanifContext';
 import Landing from '@/components/Landing';
 import AppShell from '@/components/AppShell';
 import WeekView from '@/views/WeekView';
+import AnnualView from '@/views/AnnualView';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ const UPCOMING_VIEWS = {
 function ViewRouter() {
   const { view, setView, doc } = usePlanif();
   if (view === 'week') return <WeekView />;
+  if (view === 'year') return <AnnualView />;
 
   const info = UPCOMING_VIEWS[view] || UPCOMING_VIEWS.year;
   return (

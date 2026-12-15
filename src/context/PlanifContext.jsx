@@ -37,7 +37,6 @@ export function PlanifProvider({ children }) {
   const [toolsSheet, setToolsSheet] = useState({ open: false, tab: 'memo' });
 
   const storeRef = useRef(null);
-  const savedLocalDocRef = useRef(null);
   const toastTimerRef = useRef(null);
 
   const showToast = useCallback((message) => {
@@ -54,23 +53,7 @@ export function PlanifProvider({ children }) {
     try { localStorage.setItem(THEME_KEY, theme); } catch {}
   }, [theme]);
 
-  const mountStore = useCallback((initialDoc, catalog, { demo = false } = {}) => {
-    const store = createStore(initialDoc, catalog, {
-      storage: demo ? null : localStorage,
-      demo,
-    });
-    storeRef.current = store;
-    setDoc(store.get());
-    setCanUndo(store.canUndo());
-    store.subscribe((next) => {
-      setDoc(next);
-      setCanUndo(store.canUndo());
-    });
-    const today = todayISO();
-    setDate(inYear(initialDoc, today) ? today : initialDoc.year.debut);
-  }, []);
-
-  // Boot: load pda.json & existing local doc
+  // Boot: load pda.json & existing local doc once into createStore(initial, localStorage)
   useEffect(() => {
     let active = true;
     (async () => {
@@ -83,15 +66,26 @@ export function PlanifProvider({ children }) {
         setCat(catalog);
         const loaded = loadDoc(localStorage, catalog);
         const initial = loaded.doc || defaultDoc(catalog, todayISO(), 'titulaire');
-        savedLocalDocRef.current = initial;
-        mountStore(initial, catalog, { demo: false });
+        const store = createStore(initial, localStorage, {
+          onError: (msg) => showToast(msg),
+        });
+        storeRef.current = store;
+        setDoc(store.get());
+        setCanUndo(store.canUndo());
+        store.subscribe((next) => {
+          setDoc(next);
+          setIsDemo(store.isDemo());
+          setCanUndo(store.canUndo());
+        });
+        const today = todayISO();
+        setDate(inYear(initial, today) ? today : initial.year.debut);
       } catch (err) {
         if (!active) return;
         setBootError(`Impossible de charger le catalogue pédagogique (pda.json) : ${err.message}`);
       }
     })();
     return () => { active = false; };
-  }, [mountStore]);
+  }, [showToast]);
 
   // Global keyboard shortcuts: / or Ctrl+K for search, Ctrl+Z for undo
   useEffect(() => {
@@ -122,33 +116,27 @@ export function PlanifProvider({ children }) {
   }, [showLanding, showToast]);
 
   const enterLocal = useCallback(() => {
-    if (!cat) return;
-    if (isDemo && savedLocalDocRef.current) {
-      setIsDemo(false);
-      mountStore(savedLocalDocRef.current, cat, { demo: false });
-    }
+    const store = storeRef.current;
+    if (store?.isDemo()) store.exitDemo();
     setShowLanding(false);
-  }, [cat, isDemo, mountStore]);
+  }, []);
 
   const enterDemo = useCallback(() => {
-    if (!cat) return;
-    if (!isDemo && storeRef.current) {
-      savedLocalDocRef.current = storeRef.current.get();
-    }
-    const demoDoc = buildDemoDoc(cat, todayISO());
-    setIsDemo(true);
-    mountStore(demoDoc, cat, { demo: true });
+    const store = storeRef.current;
+    if (!cat || !store) return;
+    const today = todayISO();
+    const demoDoc = buildDemoDoc(cat, today);
+    store.enterDemo(demoDoc);
+    setDate(inYear(demoDoc, today) ? today : demoDoc.year.debut);
     setShowLanding(false);
     setView('week');
-  }, [cat, isDemo, mountStore]);
+  }, [cat]);
 
   const exitDemo = useCallback(() => {
-    if (!cat) return;
-    const restored = savedLocalDocRef.current || loadDoc(localStorage, cat).doc || defaultDoc(cat, todayISO(), 'titulaire');
-    setIsDemo(false);
-    mountStore(restored, cat, { demo: false });
+    const store = storeRef.current;
+    if (store?.isDemo()) store.exitDemo();
     setShowLanding(true);
-  }, [cat, mountStore]);
+  }, []);
 
   const toggleSkipNextTime = useCallback((checked) => {
     setSkipNextTime(Boolean(checked));
@@ -161,9 +149,9 @@ export function PlanifProvider({ children }) {
   const commit = useCallback((mutator, opts = {}) => {
     const store = storeRef.current;
     if (!store) return { ok: false };
-    const res = store.commit(mutator, opts.undoLabel || '');
-    if (res.ok && opts.success) showToast(opts.success);
-    if (!res.ok && res.error) showToast(res.error);
+    const res = store.update(mutator, { undoLabel: opts.undoLabel || '' });
+    if (res?.ok && opts.success) showToast(opts.success);
+    if (res && res.ok === false && res.error) showToast(res.error);
     return res;
   }, [showToast]);
 
