@@ -35,6 +35,14 @@ export function PlanifProvider({ children }) {
   const [toastMsg, setToastMsg] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [toolsSheet, setToolsSheet] = useState({ open: false, tab: 'memo' });
+  const [settingsState, setSettingsState] = useState({ open: false, tab: 'profil' });
+
+  const openSettings = useCallback((tab = 'profil') => {
+    setSettingsState({ open: true, tab });
+  }, []);
+  const closeSettings = useCallback(() => {
+    setSettingsState((s) => ({ ...s, open: false }));
+  }, []);
 
   const storeRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -218,13 +226,16 @@ export function PlanifProvider({ children }) {
     searchItems,
     toolsSheet,
     setToolsSheet,
+    settingsState,
+    openSettings,
+    closeSettings,
     pendingRemindersCount,
     storageKey: STORAGE_KEY,
   }), [
     cat, doc, bootError, isDemo, showLanding, skipNextTime, toggleSkipNextTime,
     enterLocal, enterDemo, exitDemo, view, date, activeGroupId, changeActiveGroup,
     theme, toggleTheme, canUndo, undo, commit, toastMsg, showToast, searchOpen,
-    searchItems, toolsSheet, pendingRemindersCount,
+    searchItems, toolsSheet, settingsState, openSettings, closeSettings, pendingRemindersCount,
   ]);
 
   return <PlanifContext.Provider value={value}>{children}</PlanifContext.Provider>;

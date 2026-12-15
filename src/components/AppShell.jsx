@@ -35,6 +35,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import CommandSearch from '@/components/CommandSearch';
 import ToolsSheet from '@/components/ToolsSheet';
+import SettingsDialog from '@/components/SettingsDialog';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Tableau de bord', mobileLabel: 'Tableau', icon: BarChart3 },
@@ -63,6 +64,7 @@ export default function AppShell({ children }) {
     setSearchOpen,
     toolsSheet,
     setToolsSheet,
+    openSettings,
     pendingRemindersCount,
   } = usePlanif();
 
@@ -161,8 +163,9 @@ export default function AppShell({ children }) {
         </button>
         <button
           type="button"
+          id="btnSidebarSettings"
           onClick={() => {
-            showToast('Modale Paramètres complète (Ma classe, Calendrier, Horaire) prévue à l’étape 2.');
+            openSettings('profil');
             onSelect?.();
           }}
           className="flex items-center gap-2.5 w-full rounded-lg px-2.5 py-2 text-xs font-semibold text-sidebar-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
@@ -327,7 +330,7 @@ export default function AppShell({ children }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem onSelect={() => showToast('Paramètres complets à l’étape 2.')}>
+                <DropdownMenuItem onSelect={() => openSettings('profil')}>
                   <Settings className="size-4 mr-2" />
                   Paramètres
                 </DropdownMenuItem>
@@ -433,6 +436,7 @@ export default function AppShell({ children }) {
       {/* Modales & tiroirs transverses */}
       <CommandSearch />
       <ToolsSheet />
+      <SettingsDialog />
 
       {/* Toast sobre institutionnel */}
       {toastMsg && (
