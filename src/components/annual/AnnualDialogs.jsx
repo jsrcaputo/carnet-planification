@@ -398,6 +398,9 @@ export function NotionDetailDialog({ open, onOpenChange, cat, doc, notionId, niv
   const masteryGroupId = data?.mastery?.groupId || '';
   const isAcquired = masteryGroupId ? (data.mastery.counts.get(notion.id) || 0) > 0 : false;
   const badges = progressionBadges(cat, notion, niveauId ? [niveauId] : []);
+  const portee = notion.portee?.[niveauId]
+    || Object.values(notion.portee || {}).find(Boolean)
+    || '';
 
   const toggleAcquired = () => {
     if (!masteryGroupId || !niveauId) return;
@@ -415,7 +418,7 @@ export function NotionDetailDialog({ open, onOpenChange, cat, doc, notionId, niv
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{entry?.nom}</span>
           </div>
           <DialogTitle className="text-base leading-snug">{notion.titre}</DialogTitle>
-          {notion.portee && <DialogDescription>{notion.portee}</DialogDescription>}
+          {portee && <DialogDescription>{portee}</DialogDescription>}
         </DialogHeader>
 
         <div className="space-y-4">

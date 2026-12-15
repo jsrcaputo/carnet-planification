@@ -906,7 +906,7 @@ export default function AnnualView() {
                   }}
                 >
                   <Plus className="size-3.5" />
-                  {presco ? 'Placer des axes' : 'Placer des notions'}
+                  Placer des notions
                 </Button>
               </div>
             </div>
@@ -1326,6 +1326,7 @@ export default function AnnualView() {
         selectedSubjectId={selectedSubject}
         onClearSubject={() => setSelectedSubject('')}
         targetTerm={pickerTerm}
+        niveauId={niveauId}
         onTargetTermChange={setPickerTerm}
         onToggleNotion={setNotionInTerm}
       />

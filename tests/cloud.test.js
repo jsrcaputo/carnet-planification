@@ -29,7 +29,11 @@ const jsonRes = (data, status = 200) => ({
   async text() { return data == null ? '' : JSON.stringify(data); },
 });
 
-const CFG = { url: 'https://demo-proj.supabase.co', anonKey: 'anon-pub-key' };
+const CFG = {
+  url: 'https://demo-proj.supabase.co',
+  anonKey: 'anon-pub-key',
+  oauthRedirectUrl: 'https://planif.carnetdenotes.ca',
+};
 
 test('cloud-config validates empty and filled configurations', () => {
   assert.equal(isCloudConfigured({ url: '', anonKey: '' }), false);
@@ -184,6 +188,7 @@ test('createCloudClient handles signUp, signIn, Google PKCE OAuth and callback e
   assert.match(assignedUrl, /provider=google/);
   assert.match(assignedUrl, /prompt=select_account/);
   assert.match(assignedUrl, /code_challenge_method=s256/);
+  assert.equal(new URL(assignedUrl).searchParams.get('redirect_to'), CFG.oauthRedirectUrl);
   const pkceSaved = JSON.parse(storage.getItem(PKCE_STORAGE_KEY));
   assert.ok(pkceSaved.verifier);
 
@@ -317,6 +322,8 @@ test('createCloudSync pulls most recent year when local is empty, handles confli
   let serverRevision = 4;
   let serverDoc = structuredClone(remoteDoc);
   let lastSaveArgs = null;
+  const archivedNotebooks = [];
+  let archiveFailure = false;
   let conflictSeen = null;
   let remoteAppliedCount = 0;
 
@@ -338,6 +345,11 @@ test('createCloudSync pulls most recent year when local is empty, handles confli
     },
     async saveNotebook(args) {
       lastSaveArgs = args;
+      if (args.yearId.includes('-archive-')) {
+        if (archiveFailure) throw new Error('Limite de 15 années scolaires atteinte pour ce compte.');
+        archivedNotebooks.push(structuredClone(args));
+        return { ok: true, revision: 1, updated_at: '2026-09-01T10:05:30Z' };
+      }
       if (!args.force && args.expectedRevision !== serverRevision) {
         return { ok: false, conflict: true, revision: serverRevision, updated_at: '2026-09-01T10:05:00Z', doc: structuredClone(serverDoc) };
       }
@@ -391,9 +403,30 @@ test('createCloudSync pulls most recent year when local is empty, handles confli
   // 4. Resolving conflict with 'local' forces save and advances revision
   const resForce = await sync.resolveConflict('local');
   assert.equal(resForce.ok, true);
+  assert.equal(archivedNotebooks.length, 1);
+  assert.equal(archivedNotebooks[0].doc.year.id, archivedNotebooks[0].yearId);
+  assert.equal(archivedNotebooks[0].doc.lessons[0].titre, 'Accueil');
   assert.equal(lastSaveArgs.force, true);
   assert.equal(serverRevision, 10);
   assert.equal(sync.getState().state, 'synced');
+
+  // 4b. If the backup fails, neither side is overwritten.
+  serverRevision += 1;
+  store.update((d) => { d.lessons.push(normalizeLesson({ id: 'l3', date: '2025-09-04', slotId: 'p1', titre: 'Édition protégée' })); });
+  sync.onLocalChange();
+  const secondConflict = await sync.flush();
+  assert.equal(secondConflict.conflict, true);
+  const revisionBeforeBlockedChoice = serverRevision;
+  const cloudBeforeBlockedChoice = structuredClone(serverDoc);
+  archiveFailure = true;
+  const blocked = await sync.resolveConflict('local');
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /aucune donnée n’a été remplacée/i);
+  assert.equal(serverRevision, revisionBeforeBlockedChoice);
+  assert.deepEqual(serverDoc, cloudBeforeBlockedChoice);
+  assert.equal(sync.getState().state, 'conflict');
+  archiveFailure = false;
+  assert.equal((await sync.resolveConflict('local')).ok, true);
 
   // 5. Large doc skips keepalive on pagehide (> 60KB) and stays dirty
   store.update((d) => { d.substitutionBlock = 'x'.repeat(65000); });
@@ -408,7 +441,7 @@ test('createCloudSync pulls most recent year when local is empty, handles confli
   assert.equal(lastSaveArgs.keepalive, false);
 
   // 6. checkRemoteUpdates pulls newer revision when clean and cooldown elapsed
-  serverRevision = 12;
+  serverRevision += 1;
   serverDoc = structuredClone(store.get());
   serverDoc.substitutionBlock = 'updated-elsewhere';
   nowMs += 31_000;

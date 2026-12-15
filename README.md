@@ -30,7 +30,7 @@ La démo conserve un horaire 2026-2027 avec des congés et journées pédagogiqu
 - Sur petit écran, la semaine s’affiche jour par jour et le mois en agenda ; les grilles restent disponibles sur grand écran.
 - Le bouton **Suppléance** des vues quotidienne, hebdomadaire et mensuelle permet de choisir une plage de dates, de prévisualiser les feuilles, de copier le courriel ou d’imprimer. Chaque séance active est incluse avec les blocs fixes.
 - Menu → **Nouvelle année** : exporte, puis garde la structure (horaire, groupes, couleurs, blocs, tags) et vide les séances et le suivi.
-- **Synchronisation cloud (optionnelle)** : connexion par Google personnel ou courriel/mot de passe via Supabase (mode hors-ligne conservé, aucune donnée d’élève). Voir [`supabase/README.md`](./supabase/README.md) pour activer la configuration.
+- **Synchronisation cloud (optionnelle)** : connexion par Google personnel ou courriel/mot de passe via Supabase (mode hors-ligne conservé, aucune donnée d’élève). Le retour OAuth cible toujours le site publié; avant de résoudre un conflit, la version non retenue est archivée dans le compte et, si cette copie échoue, rien n’est remplacé. Voir [`supabase/README.md`](./supabase/README.md) pour activer la configuration.
 
 ## Raccourcis
 

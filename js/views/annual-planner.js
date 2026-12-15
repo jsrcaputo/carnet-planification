@@ -344,7 +344,7 @@ export function renderAnnualPlannerHtml(ctx, data) {
     }).join('')}
   </div>`;
 
-  const ctaLabel = `Placer des ${presco ? 'axes' : 'notions'}`;
+  const ctaLabel = 'Placer des notions';
   const contextBar = `<div class="planner-context">
     ${subjPills}
     <div class="planner-summary-row">
@@ -592,7 +592,7 @@ function renderPickerDrawerHtml(ctx, data, allScopeNotions, { sel, presco, picke
   return `<div class="planner-picker-backdrop" data-toggle-picker aria-hidden="true"></div>
   <aside class="planner-picker" aria-label="${presco ? 'Axes à placer' : 'Notions à placer'}">
     <div class="planner-picker-head">
-      <strong>${presco ? 'Placer des axes' : 'Placer des notions'}</strong>
+      <strong>Placer des notions</strong>
       ${selEntry ? `<button type="button" class="picker-active-subj" data-plan-subj="" title="Retirer le filtre matière" style="--c:${esc(selEntry.couleur || '#4338ca')}"><span class="chip-dot"></span><span>${esc(selEntry.nom)}</span> ×</button>` : ''}
       <button type="button" class="icon-btn btn-sm" data-toggle-picker aria-label="Fermer le tiroir">${icon('close', 'ico ico-sm')}</button>
     </div>

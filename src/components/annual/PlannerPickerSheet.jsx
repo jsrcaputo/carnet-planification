@@ -28,6 +28,7 @@ export default function PlannerPickerSheet({
   targetTerm,
   onTargetTermChange,
   onToggleNotion,
+  niveauId,
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('unplaced');
@@ -77,7 +78,7 @@ export default function PlannerPickerSheet({
         <DialogHeader className="px-5 pt-5 pb-3 border-b border-border space-y-1.5">
           <div className="flex items-center justify-between gap-2 pr-6">
             <DialogTitle className="text-base font-bold">
-              {presco ? 'Placer des axes' : 'Placer des notions'}
+              Placer des notions
             </DialogTitle>
             {selEntry && (
               <Button
@@ -184,6 +185,9 @@ export default function PlannerPickerSheet({
                       <ul className="divide-y divide-border/70">
                         {g.notions.map((n) => {
                           const inTarget = data.targetSets[targetTerm]?.has(n.id);
+                          const portee = n.portee?.[niveauId]
+                            || Object.values(n.portee || {}).find(Boolean)
+                            || '';
                           return (
                             <li key={n.id} className="py-2 flex items-start justify-between gap-2.5">
                               <div className="min-w-0">
@@ -196,8 +200,8 @@ export default function PlannerPickerSheet({
                                     />
                                   )}
                                 </p>
-                                {n.portee && (
-                                  <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">{n.portee}</p>
+                                {portee && (
+                                  <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">{portee}</p>
                                 )}
                               </div>
                               <Button

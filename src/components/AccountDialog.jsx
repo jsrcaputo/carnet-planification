@@ -442,7 +442,9 @@ export default function AccountDialog() {
                 <Card className="gap-0 border-amber-500/40 py-0 shadow-xs">
                   <CardHeader className="px-4 py-3">
                     <CardTitle className="text-sm font-bold">Deux versions de votre planification</CardTitle>
-                    <p className="text-xs text-muted-foreground">Choisissez la version à conserver. Vous pouvez d’abord exporter une copie locale.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Choisissez la version à ouvrir. La version non retenue sera d’abord archivée dans votre compte cloud; si cette sauvegarde échoue, rien ne sera remplacé.
+                    </p>
                   </CardHeader>
                   <CardContent className="grid gap-2 border-t border-border px-4 py-3 sm:grid-cols-2">
                     <div className="rounded-md bg-muted/50 p-3 text-sm">

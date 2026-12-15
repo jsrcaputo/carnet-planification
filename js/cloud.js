@@ -145,6 +145,7 @@ export function createCloudClient(config, deps = {}) {
   const baseUrl = String(config?.url || '').trim().replace(/\/+$/, '');
   const anonKey = String(config?.anonKey || '').trim();
   const googleClientId = String(config?.googleClientId || '').trim();
+  const oauthRedirectUrl = String(config?.oauthRedirectUrl || '').trim();
   const configured = Boolean(baseUrl && anonKey);
 
   const fetchFn = deps.fetchFn || globalThis.fetch?.bind(globalThis);
@@ -369,7 +370,7 @@ export function createCloudClient(config, deps = {}) {
   }
 
   async function signUp(email, password, { redirectTo } = {}) {
-    const target = redirectTo || cleanUrl(location);
+    const target = redirectTo || oauthRedirectUrl || cleanUrl(location);
     const qs = target ? `?redirect_to=${encodeURIComponent(target)}` : '';
     const data = await requestJson(`/auth/v1/signup${qs}`, {
       method: 'POST',
@@ -417,7 +418,7 @@ export function createCloudClient(config, deps = {}) {
 
   async function startGoogleOAuth({ redirectTo, navigate = true } = {}) {
     if (!configured) throw new Error('Synchronisation cloud non configurée.');
-    const target = redirectTo || cleanUrl(location);
+    const target = redirectTo || oauthRedirectUrl || cleanUrl(location);
     const { verifier, challenge, method } = await generatePkcePair(cryptoObj);
     writeJson(storage, PKCE_STORAGE_KEY, { verifier, redirectTo: target, createdAt: now() });
     const params = new URLSearchParams({
@@ -436,7 +437,7 @@ export function createCloudClient(config, deps = {}) {
   }
 
   async function resetPassword(email, { redirectTo } = {}) {
-    const target = redirectTo || cleanUrl(location);
+    const target = redirectTo || oauthRedirectUrl || cleanUrl(location);
     const qs = target ? `?redirect_to=${encodeURIComponent(target)}` : '';
     await requestJson(`/auth/v1/recover${qs}`, {
       method: 'POST',
