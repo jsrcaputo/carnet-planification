@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Search } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { usePlanif } from '@/context/PlanifContext';
 import { entryOf, niveauName, trackedSubjects } from '../../js/catalog.js';
 import {
@@ -20,8 +20,8 @@ import { Toggle } from '@/components/ui/toggle';
 export default function DashboardView() {
   const { cat, doc, activeGroupId, commit } = usePlanif();
   const [query, setQuery] = useState('');
-  const [subjectId, setSubjectId] = useState('');
   const [niveauId, setNiveauId] = useState('');
+  const [openSubjects, setOpenSubjects] = useState(() => new Set());
 
   const group = doc.groups.find((item) => item.id === activeGroupId);
   const levels = group?.niveauIds?.length ? group.niveauIds : doc.profile.niveauIds;
@@ -49,9 +49,8 @@ export default function DashboardView() {
   const acquiredCount = notions.filter((notion) => (mastery.counts.get(notion.id) || 0) > 0).length;
   const filteredNotions = useMemo(() => {
     const terms = normalizeText(query).split(/\s+/).filter(Boolean);
-    return notions.filter((notion) => (!subjectId || notion.matiereId === subjectId)
-      && terms.every((term) => notion._searchNorm.includes(term)));
-  }, [notions, query, subjectId]);
+    return notions.filter((notion) => terms.every((term) => notion._searchNorm.includes(term)));
+  }, [notions, query]);
   const groupedNotions = useMemo(() => {
     const grouped = new Map();
     filteredNotions.forEach((notion) => {
@@ -89,7 +88,7 @@ export default function DashboardView() {
 
       <Card className="gap-0 py-0 shadow-xs">
         <CardHeader className="border-b border-border px-4 py-3">
-          <CardTitle className="text-sm font-bold">Synthèse du programme</CardTitle>
+          <CardTitle className="text-base sm:text-lg font-bold">Progression</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 px-4 py-3">
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -108,7 +107,7 @@ export default function DashboardView() {
         <CardHeader className="border-b border-border px-4 py-3">
           <CardTitle className="text-sm font-bold">Notions du programme</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-3 px-4 py-3 sm:grid-cols-2">
+        <CardContent className="grid gap-3 px-4 py-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
@@ -121,15 +120,6 @@ export default function DashboardView() {
               className="pl-9"
             />
           </div>
-          <Select name="dashboardSubject" value={subjectId || '__all'} onValueChange={(value) => setSubjectId(value === '__all' ? '' : value)}>
-            <SelectTrigger id="dashboard-subject" className="w-full" aria-label="Filtrer par matière">
-              <SelectValue placeholder="Toutes les matières" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Toutes les matières</SelectItem>
-              {subjects.map((item) => <SelectItem key={item.id} value={item.id}>{item.nom}</SelectItem>)}
-            </SelectContent>
-          </Select>
           {levels.length > 1 && (
             <Select name="dashboardLevel" value={selectedLevel || '__all'} onValueChange={(value) => setNiveauId(value === '__all' ? '' : value)}>
               <SelectTrigger id="dashboard-level" className="w-full" aria-label="Filtrer par niveau">
@@ -157,15 +147,32 @@ export default function DashboardView() {
             <TableBody>
               {groupedNotions.map(([id, items]) => {
                 const subject = entryOf(cat, doc, id);
+                const isOpen = Boolean(query.trim()) || openSubjects.has(id);
                 return (
                   <React.Fragment key={id}>
                     <TableRow className="bg-muted/50 hover:bg-muted/50">
-                      <TableCell colSpan={3} className="py-2 font-semibold">
-                        <span className="mr-2 inline-block size-2 rounded-full" style={{ backgroundColor: subject.couleur }} />
-                        {subject.nom}
+                      <TableCell colSpan={3} className="p-0">
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left font-semibold hover:bg-muted"
+                          aria-expanded={isOpen}
+                          onClick={() => setOpenSubjects((current) => {
+                            const next = new Set(current);
+                            if (next.has(id)) next.delete(id);
+                            else next.add(id);
+                            return next;
+                          })}
+                        >
+                          {isOpen
+                            ? <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            : <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                          <span className="inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: subject.couleur }} />
+                          <span>{subject.nom}</span>
+                          <span className="ml-auto text-xs font-normal text-muted-foreground num">{items.length}</span>
+                        </button>
                       </TableCell>
                     </TableRow>
-                    {items.map((notion) => {
+                    {isOpen && items.map((notion) => {
                       const count = visits.get(notion.id) || 0;
                       const acquired = (mastery.counts.get(notion.id) || 0) > 0;
                       return (
