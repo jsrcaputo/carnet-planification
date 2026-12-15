@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, Cloud, Info, Sparkles } from 'lucide-react';
 import { usePlanif } from '@/context/PlanifContext';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,41 @@ const SLOT_COLORS = {
 function MiniPlanner() {
   const todayIndex = (new Date().getDay() + 6) % 7;
   const activeDay = todayIndex < 5 ? todayIndex : 4;
+  const [slots, setSlots] = useState(() => MINI_WEEK.flatMap((column) => (
+    column.slots.map((tone) => ({ tone, revision: 0 }))
+  )));
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    let timer;
+    let active = true;
+    const tones = ['primary', 'accent', 'empty'];
+    const animate = () => {
+      setSlots((current) => {
+        const next = current.map((slot) => ({ ...slot }));
+        const first = Math.floor(Math.random() * next.length);
+        let second = Math.floor(Math.random() * next.length);
+        if (second === first) second = (second + 1) % next.length;
+
+        if (Math.random() < 0.58) {
+          const firstTone = next[first].tone;
+          next[first].tone = next[second].tone;
+          next[second].tone = firstTone;
+        } else {
+          next[first].tone = tones[Math.floor(Math.random() * tones.length)];
+        }
+        next[first].revision += 1;
+        next[second].revision += 1;
+        return next;
+      });
+      if (active) timer = window.setTimeout(animate, 1000 + Math.random() * 3000);
+    };
+    timer = window.setTimeout(animate, 1000 + Math.random() * 3000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   return (
     <svg
@@ -59,35 +94,23 @@ function MiniPlanner() {
             >
               {column.day}
             </text>
-            {column.slots.map((slot, slotIndex) => {
+            {column.slots.map((_, slotIndex) => {
+              const slot = slots[columnIndex * column.slots.length + slotIndex];
               const y = 45 + slotIndex * 31;
-              const animationIndex = columnIndex * 4 + slotIndex;
               return (
-                <g key={`${columnIndex}-${slotIndex}`} className={`planner-slot slot-${animationIndex % 5}`}>
+                <g key={`${columnIndex}-${slotIndex}-${slot.revision}`} className="planner-slot">
                   <rect
                     x={x}
                     y={y}
                     width="60"
                     height="23"
                     rx={5 + (slotIndex % 2)}
-                    fill={SLOT_COLORS[slot]}
-                    className={slot === 'empty' ? 'planner-slot-card is-empty' : 'planner-slot-card'}
-                    stroke={slot === 'empty' ? 'var(--input)' : 'var(--planner-stroke)'}
-                    style={{ '--slot-color': SLOT_COLORS[slot], '--slot-delay': `${animationIndex * 0.31}s` }}
+                    fill={SLOT_COLORS[slot.tone]}
+                    className={slot.tone === 'empty' ? 'planner-slot-card is-empty' : 'planner-slot-card'}
+                    stroke={slot.tone === 'empty' ? 'var(--input)' : 'var(--planner-stroke)'}
+                    style={{ '--slot-color': SLOT_COLORS[slot.tone] }}
                     filter="url(#planner-paper)"
                   />
-                  {slot !== 'empty' && (
-                    <path
-                      className="planner-scribble"
-                      d={`M${x + 9} ${y + 15}q7 -7 13 0t13 0t13 0`}
-                      fill="none"
-                      stroke="var(--planner-ink)"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeDasharray="32"
-                      style={{ '--slot-delay': `${animationIndex * 0.31 + 0.7}s` }}
-                    />
-                  )}
                 </g>
               );
             })}
@@ -170,7 +193,7 @@ export default function Landing() {
         {/* Hero */}
         <section className="grid grid-cols-1 md:grid-cols-[1.25fr_1fr] items-center gap-6 md:gap-10">
           <div className="space-y-3">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.04em] text-foreground leading-[1.02]">
+            <h1 className="whitespace-nowrap text-[clamp(1.875rem,4vw,3rem)] font-extrabold tracking-[-0.04em] text-foreground leading-[1.02]">
               Planifiez, simplement
             </h1>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-xl">
