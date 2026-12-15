@@ -9,9 +9,10 @@ import {
   normalizeDoc,
   STORAGE_KEY,
 } from '../../js/storage.js';
-import { todayISO, inYear, mondayOf } from '../../js/calendar.js';
+import { todayISO, inYear, mondayOf, lessonIndex } from '../../js/calendar.js';
 import { buildDemoDoc } from '../../js/demo.js';
 import { search as runGlobalSearch } from '../../js/search.js';
+import { newLesson } from '../../js/moves.js';
 import { openJsonFile, saveJsonFile, attachFileHandle } from '../../js/ui/file-save.js';
 
 const THEME_KEY = 'maplanif.theme';
@@ -44,6 +45,7 @@ export function PlanifProvider({ children }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [toolsSheet, setToolsSheet] = useState({ open: false, tab: 'memo' });
   const [settingsState, setSettingsState] = useState({ open: false, tab: 'profil' });
+  const [lessonEditor, setLessonEditor] = useState(null);
 
   const openSettings = useCallback((tab = 'profil') => {
     setSettingsState({ open: true, tab });
@@ -51,6 +53,19 @@ export function PlanifProvider({ children }) {
   const closeSettings = useCallback(() => {
     setSettingsState((s) => ({ ...s, open: false }));
   }, []);
+  const openLessonEditor = useCallback((lessonId, date, slotId) => {
+    if (!doc) return;
+    const lesson = (lessonId && doc.lessons.find((item) => item.id === lessonId))
+      || (date && slotId ? lessonIndex(doc).byCell.get(`${date}|${slotId}`) : null)
+      || (date && slotId ? newLesson(doc, date, slotId, { groupId: activeGroupId }) : null);
+    if (lesson) {
+      setLessonEditor({
+        lesson,
+        isNew: !doc.lessons.some((item) => item.id === lesson.id),
+      });
+    }
+  }, [doc, activeGroupId]);
+  const closeLessonEditor = useCallback(() => setLessonEditor(null), []);
 
   const storeRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -298,6 +313,9 @@ export function PlanifProvider({ children }) {
     settingsState,
     openSettings,
     closeSettings,
+    lessonEditor,
+    openLessonEditor,
+    closeLessonEditor,
     pendingRemindersCount,
     storageKey: STORAGE_KEY,
   }), [
@@ -307,6 +325,7 @@ export function PlanifProvider({ children }) {
     replaceImportedDoc, planningHasData,
     toastMsg, showToast, searchOpen,
     searchItems, toolsSheet, settingsState, openSettings, closeSettings, pendingRemindersCount,
+    lessonEditor, openLessonEditor, closeLessonEditor,
   ]);
 
   return <PlanifContext.Provider value={value}>{children}</PlanifContext.Provider>;

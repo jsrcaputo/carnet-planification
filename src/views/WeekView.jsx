@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/dialog';
 
 export default function WeekView() {
-  const { cat, doc, date, setDate, setView, activeGroupId, commit, showToast } = usePlanif();
+  const { cat, doc, date, setDate, setView, activeGroupId, commit, showToast, openLessonEditor } = usePlanif();
   const monday = mondayOf(date);
   const days = useMemo(() => weekDates(monday), [monday]);
   const today = todayISO();
@@ -257,7 +257,7 @@ export default function WeekView() {
               <div
                 key={p.id}
                 style={{ '--c': entry?.couleur || '#4338ca' }}
-                onClick={() => showToast(`Édition de séance (${entry?.nom || p.id.toUpperCase()}) prévue à l’étape 3.`)}
+                onClick={() => openLessonEditor(lesson?.id, activeMobileDay, p.id)}
                 className={`${
                   blank ? 'lesson-card-blank' : `lesson-card-surface ${done ? 'is-done' : ''}`
                 } rounded-xl p-3 flex items-start gap-3 cursor-pointer transition-shadow hover:shadow-sm`}
@@ -456,7 +456,7 @@ export default function WeekView() {
                         '--c': entry?.couleur || '#4338ca',
                         gridRow: span > 1 ? `span ${span}` : undefined,
                       }}
-                      onClick={() => showToast(`Édition de séance (${entry?.nom || pLabel}) prévue à l’étape 3.`)}
+                      onClick={() => openLessonEditor(lesson?.id, d, p.id)}
                       className={`${
                         blank ? 'lesson-card-blank' : `lesson-card-surface ${done ? 'is-done' : ''}`
                       } ${otherGroup ? 'opacity-65 saturate-50' : ''} group min-h-[96px] rounded-lg p-2 flex flex-col gap-1 cursor-pointer transition-all hover:shadow-sm`}

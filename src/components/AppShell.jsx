@@ -37,6 +37,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import CommandSearch from '@/components/CommandSearch';
 import ToolsSheet from '@/components/ToolsSheet';
 import SettingsDialog from '@/components/SettingsDialog';
+import LessonDialog from '@/components/LessonDialog';
 import {
   Dialog,
   DialogContent,
@@ -481,6 +482,7 @@ export default function AppShell({ children }) {
       <CommandSearch />
       <ToolsSheet />
       <SettingsDialog />
+      <LessonDialog />
 
       <Dialog open={Boolean(pendingImport)} onOpenChange={(open) => !open && setPendingImport(null)}>
         <DialogContent className="sm:max-w-lg">
