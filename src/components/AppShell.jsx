@@ -70,12 +70,15 @@ export default function AppShell({ children }) {
     canUndo,
     undo,
     toastMsg,
-    showToast,
     setSearchOpen,
     toolsSheet,
     setToolsSheet,
     openSettings,
     pendingRemindersCount,
+    openAccount,
+    cloudUser,
+    cloudStatus,
+    cloudConfigured,
     exportJson,
     openJsonBackup,
     replaceImportedDoc,
@@ -167,13 +170,17 @@ export default function AppShell({ children }) {
         <button
           type="button"
           onClick={() => {
-            showToast('Connexion cloud & synchronisation (étape 3).');
+            openAccount(cloudUser ? 'account' : 'login');
             onSelect?.();
           }}
           className="flex items-center gap-2.5 w-full rounded-lg px-2.5 py-2 text-xs font-semibold text-sidebar-foreground hover:bg-card hover:text-foreground transition-colors cursor-pointer"
         >
           <Cloud className="size-4 text-muted-foreground" />
-          <span>Se connecter (synchro)</span>
+          <span className="truncate">
+            {cloudUser?.email || (cloudConfigured
+              ? cloudStatus.state === 'conflict' ? 'Conflit de synchro' : 'Se connecter (synchro)'
+              : 'Synchro à configurer')}
+          </span>
         </button>
         <button
           type="button"
@@ -369,6 +376,10 @@ export default function AppShell({ children }) {
                 <DropdownMenuItem onSelect={() => openSettings('profil')}>
                   <Settings className="size-4 mr-2" />
                   Paramètres
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openAccount(cloudUser ? 'account' : 'login')}>
+                  <Cloud className="size-4 mr-2" />
+                  {cloudUser ? 'Mon compte cloud' : 'Se connecter (synchro)'}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void exportJson()}>
                   <Save className="size-4 mr-2" />

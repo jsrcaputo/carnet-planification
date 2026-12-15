@@ -48,6 +48,7 @@ import {
   themesFor,
 } from '../../js/coverage.js';
 import { uid } from '../../js/util.js';
+import { printHtml } from '../../js/print.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -86,7 +87,7 @@ function shortCompLabel(nom) {
 }
 
 export default function AnnualView() {
-  const { cat, doc, activeGroupId, commit } = usePlanif();
+  const { cat, doc, activeGroupId, commit, showToast } = usePlanif();
   const [subMode, setSubMode] = useState('planner'); // 'planner' | 'suivi'
   const [selectedSubject, setSelectedSubject] = useState('');
   const [prioOnly, setPrioOnly] = useState(false);
@@ -739,8 +740,17 @@ export default function AnnualView() {
     return true;
   };
 
+  const printPlan = () => {
+    const content = document.querySelector('[data-print-content="annual"]');
+    if (!content) {
+      showToast('Impossible de préparer le plan annuel pour l’impression.');
+      return;
+    }
+    printHtml('annual', `<section class="print-annual">${content.innerHTML}</section>`);
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-print-content="annual">
       {/* En-tête de vue unifié */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -786,7 +796,7 @@ export default function AnnualView() {
           variant="outline"
           size="sm"
           className="h-8 bg-card gap-1.5 text-xs font-semibold"
-          onClick={() => window.print()}
+          onClick={printPlan}
         >
           <Printer className="size-3.5 text-muted-foreground" />
           Imprimer le plan

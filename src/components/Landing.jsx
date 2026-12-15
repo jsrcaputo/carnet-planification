@@ -21,7 +21,10 @@ const MINI_WEEK = [
 ];
 
 export default function Landing() {
-  const { cat, doc, bootError, enterLocal, enterDemo, skipNextTime, toggleSkipNextTime, showToast } = usePlanif();
+  const {
+    cat, doc, bootError, enterLocal, enterDemo, skipNextTime, toggleSkipNextTime,
+    showToast, openAccount, cloudUser, cloudStatus,
+  } = usePlanif();
   const yearLabel = doc?.year?.libelle || '2026-2027';
 
   return (
@@ -148,7 +151,7 @@ export default function Landing() {
                   <Cloud className="size-4" />
                 </span>
                 <Badge variant="secondary" className="rounded-md bg-accent text-accent-foreground border border-primary/20 font-semibold">
-                  Synchronisé
+                {cloudUser ? (cloudStatus.state === 'synced' ? 'Synchronisé' : 'Compte connecté') : 'Compte facultatif'}
                 </Badge>
               </div>
               <CardTitle className="text-lg font-bold">Avec un compte</CardTitle>
@@ -160,10 +163,7 @@ export default function Landing() {
             <CardFooter className="flex flex-wrap items-center gap-2.5 pt-2">
               <Button
                 className="shadow-xs"
-                onClick={() => {
-                  showToast('Dialogue de connexion cloud prévu à l’étape 3 — ouverture en mode local.');
-                  enterLocal();
-                }}
+                onClick={() => openAccount('login')}
               >
                 Se connecter
               </Button>
@@ -171,10 +171,7 @@ export default function Landing() {
                 variant="ghost"
                 size="sm"
                 className="text-primary hover:text-primary hover:bg-accent"
-                onClick={() => {
-                  showToast('Création de compte cloud prévue à l’étape 3 — ouverture en mode local.');
-                  enterLocal();
-                }}
+                onClick={() => openAccount('signup')}
               >
                 Créer un compte par courriel
               </Button>

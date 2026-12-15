@@ -175,4 +175,37 @@
 
 @media print {
   .no-print { display: none !important; }
+  html, body {
+    overflow: visible !important;
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+  #root {
+    min-height: 0 !important;
+  }
+  body:not([data-print]) #root {
+    display: none !important;
+  }
+  #print-root {
+    --background: #fff;
+    --foreground: #0f172a;
+    --card: #fff;
+    --card-foreground: #0f172a;
+    --muted: #f8fafc;
+    --muted-foreground: #475569;
+    --border: #cbd5e1;
+    color: #0f172a;
+    background: #fff;
+  }
+  #print-root .print-annual {
+    width: 100%;
+    color: #0f172a;
+    background: #fff;
+    font-size: 9pt;
+  }
+  #print-root .print-annual button,
+  #print-root .print-annual input,
+  #print-root .print-annual [role="tablist"] {
+    display: none !important;
+  }
 }

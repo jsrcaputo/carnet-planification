@@ -8,6 +8,7 @@ import AnnualView from '@/views/AnnualView';
 import DashboardView from '@/views/DashboardView';
 import MonthView from '@/views/MonthView';
 import DayView from '@/views/DayView';
+import AccountDialog from '@/components/AccountDialog';
 
 function ViewRouter() {
   const { view } = usePlanif();
@@ -30,12 +31,15 @@ function PlanifRoot() {
     );
   }
 
-  if (showLanding) return <Landing />;
-
   return (
-    <AppShell>
-      <ViewRouter />
-    </AppShell>
+    <>
+      {showLanding ? <Landing /> : (
+        <AppShell>
+          <ViewRouter />
+        </AppShell>
+      )}
+      <AccountDialog />
+    </>
   );
 }
 

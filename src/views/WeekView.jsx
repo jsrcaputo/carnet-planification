@@ -29,6 +29,7 @@ import {
 } from '../../js/calendar.js';
 import { applyTemplate, duplicateWeek, isBlankLesson } from '../../js/moves.js';
 import { EVAL_TAG } from '../../js/storage.js';
+import { printHtml, projectWeek, weekHtml } from '../../js/print.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -91,6 +92,21 @@ export default function WeekView() {
       showToast(`${result.created} séance(s) copiée(s)${result.skipped ? `, ${result.skipped} ignorée(s) (case occupée ou bloquée)` : ''}.`);
       setActionDialog('');
     }
+  };
+
+  const printCurrentWeek = () => {
+    const title = `Semaine du ${formatDate(monday, { day: 'numeric', month: 'long', year: 'numeric' })}`;
+    printHtml(
+      'week',
+      weekHtml(
+        doc,
+        cat,
+        projectWeek(doc, cat, monday, activeGroupId),
+        title,
+        doc.weekMemos?.[monday] || '',
+        { groupId: activeGroupId },
+      ),
+    );
   };
 
   let periodNum = 0;
@@ -166,7 +182,7 @@ export default function WeekView() {
                 <Copy className="size-4 mr-2" />
                 Dupliquer la semaine
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => window.print()}>
+              <DropdownMenuItem onSelect={printCurrentWeek}>
                 <Printer className="size-4 mr-2" />
                 Imprimer
               </DropdownMenuItem>
